@@ -68,6 +68,8 @@ for item in missing:
         print(f"repli snapshot.debian.org : {item}")
     except Exception as error:  # noqa: BLE001 — toute erreur fait échouer la collecte, avec son motif
         failed.append(f"{item} ({error})")
+# manquants.txt a été écrit par root dans le conteneur : le remplacer, pas le réécrire (le dossier est à nous).
+(out / "manquants.txt").unlink()
 (out / "manquants.txt").write_text("\n".join(failed))
 PY
 fi
