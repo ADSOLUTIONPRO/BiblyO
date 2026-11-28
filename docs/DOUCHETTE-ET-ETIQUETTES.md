@@ -1,7 +1,7 @@
 # Mettre en service la douchette et les étiquettes
 
-Pour une bénévole ou un bénévole, sur un ordinateur de la bibliothèque, à partir de la version 1.2.0. Comptez une heure
-la première fois, à deux. Rien ici ne demande de compétence technique ; chaque étape se vérifie à l'écran avant la
+Pour une bénévole ou un bénévole, sur un ordinateur de la bibliothèque, à partir de la version 1.2.0 (1.2.1 conseillée :
+correctif du scanner). Comptez une heure la première fois, à deux. Rien ici ne demande de compétence technique ; chaque étape se vérifie à l'écran avant la
 suivante.
 
 **À avoir sous la main** : la douchette (USB ou Bluetooth) et **son manuel** (les codes de réglage y sont imprimés), une
@@ -16,8 +16,9 @@ appairez-la en mode « clavier » (HID). Ouvrez biblyO et connectez-vous avec **
 ## 2. Vérifier ce qu'elle envoie
 
 biblyO → bouton **Scanner** (en haut) → **Configurer ma douchette**. Cliquez dans **Scannez ici**, puis scannez les
-codes d'essai affichés à l'écran (ou sur la feuille test de l'étape 4 si la douchette lit mal un écran). La **liste de
-mise en service** se coche au fil des lectures :
+codes d'essai affichés à l'écran. Si la douchette lit mal l'écran, **Imprimer les codes d'essai (A4)** les donne en
+grand sur une feuille ordinaire (imprimer en « taille réelle »), sans planche d'étiquettes ni droit d'impression. La
+**liste de mise en service** se coche au fil des lectures :
 
 | Point | Ce qu'il faut scanner |
 |---|---|
@@ -28,7 +29,7 @@ mise en service** se coche au fil des lectures :
 | Code inconnu | le code « BIBLYO-INCONNU » : biblyO doit dire « Code inconnu » |
 | Trois lectures de suite | trois codes d'affilée, sans attendre |
 | Touche finale | vient tout seul si la douchette envoie Entrée ou Tab |
-| Clavier | vient tout seul quand le tiret et les chiffres arrivent tels quels |
+| Clavier | le code d'essai du clavier « AZQWM-0123456789 » (lettres, tiret et chiffres) |
 
 Si un message apparaît :
 
@@ -39,6 +40,11 @@ Si un message apparaît :
 | « Le dernier chiffre … de l'EAN-13 n'a pas été transmis » | activer « Transmettre le chiffre de contrôle » pour l'EAN-13 |
 | « entouré d'autres caractères » | désactiver le préfixe et l'identifiant de symbologie (« AIM ID ») |
 | « lentement » | c'était une saisie au clavier : normal sans douchette |
+| « Deux touches finales reçues : Tabulation puis entrée » (ou « Entrée puis entrée ») | biblyO n'en garde qu'une ; si possible, scanner le code de réglage « Suffixe : Entrée » **seul** (« Add CR » plutôt que « Add CR+LF ») |
+| « Un peu lente pour la lecture partout » | cocher **Douchette lente** dans « Sur ce poste » (certaines douchettes Bluetooth) |
+
+Chaque essai affiche aussi la **cadence** mesurée (écart moyen et plus grand écart entre deux caractères, durée de la
+lecture), et dit si elle convient à la lecture partout.
 
 Deux douchettes, même de la même marque, ne se règlent pas forcément pareil. **Notez le modèle exact et les réglages
 faits** : ils serviront pour une deuxième douchette.
@@ -89,3 +95,7 @@ déjà décollées, ou indiquer la case où commencer.
   « Impression des étiquettes ») ; un bénévole peut toujours donner un code à un livre depuis sa fiche.
 - **Une étiquette abîmée** : depuis la fiche du livre, **Imprimer son étiquette** : le même code, jamais un nouveau.
 - **Sans douchette**, tout se fait au clavier : taper le code ou le numéro d'inventaire, puis Entrée.
+- **Si un scan n'aboutit pas** (réseau coupé, session expirée, erreur du serveur), biblyO l'écrit sous le champ, avec
+  le code lu et un bouton **Réessayer** : le code n'est jamais effacé en silence. Session expirée : recharger la page.
+- **« Même code lu deux fois de suite »** : la douchette a relu la même étiquette aussitôt (mode continu) ; la
+  seconde lecture est ignorée.

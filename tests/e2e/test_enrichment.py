@@ -123,7 +123,9 @@ def test_real_comic_cases_are_never_confirmed_silently(page: Page, server: Serve
     page.get_by_role("link", name="Choisir cette proposition").first.click()
     page.get_by_role("button", name="Ajouter les informations manquantes").click()
     expect(page.locator("#toasts")).to_contain_text("J’ai vérifié")  # validation explicite exigée
-    page.go_back()
+    # A15 : on reste sur la proposition (l'envoi y revient). Pas de « page précédente » : Firefox ne crée pas d'entrée
+    # d'historique quand un formulaire revient à la même adresse, Chromium et WebKit si ; l'application est la même.
+    expect(page).to_have_url(re.compile(rf"/catalogue/notices/{talon}/enrichir/propositions/\d+$"))
     page.get_by_role("link", name="Retour aux propositions").click()
     page.get_by_role("button", name="Ce n’est pas mon livre").first.click()
     expect(page.locator("#toasts")).to_contain_text("ne sera plus montrée")

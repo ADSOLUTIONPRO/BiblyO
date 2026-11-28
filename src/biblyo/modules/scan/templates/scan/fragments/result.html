@@ -3,6 +3,7 @@
 {% from "components/feedback.html" import alert, badge %}
 {% from "components/icons.html" import icon %}
 {% if found is none %}
+{% if submitted %}<div class="scan-hit scan-due" data-annonce><p class="m0"><b>{{ _("Aucun code reçu") }}</b> — {{ _("le champ était vide au moment de l’envoi. Scannez de nouveau, le curseur dans le champ ; si cela se répète, passez par « Configurer ma douchette ».") }}</p></div>{% endif %}
 {% elif found.kind == "copy" %}
 <div class="scan-hit scan-ok" data-annonce>
   <p class="sr">{{ _("Livre trouvé : {t}").format(t=found.copy.title) }}</p>
@@ -11,6 +12,11 @@
   <div class="scan-actions">
     {% for action in actions_list %}{{ link_button(action.label, action.href, "p" if action.primary else "s", action.icon, "sm" if not action.primary else "") }}{% endfor %}
   </div>
+  {% if more_actions %}
+  <nav class="scan-more" aria-label="{{ _('Autres actions sur cet exemplaire') }}">
+    {% for action in more_actions %}{{ link_button(action.label, action.href, "g", action.icon, "sm") }}{% endfor %}
+  </nav>
+  {% endif %}
 </div>
 {% elif found.kind == "isbn" %}
 <div class="scan-hit scan-info" data-annonce>
@@ -82,6 +88,12 @@
     {% if found.keyboard_found %}
     <form hx-post="/scanner/identifier" hx-target="closest .scan-result" hx-swap="innerHTML" method="post" action="/scanner/identifier"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="mode" value="{{ mode }}"><input type="hidden" name="code" value="{{ found.keyboard }}">{{ button(_("Chercher « {c} »").format(c=found.keyboard), "s", "search", size="sm", type="submit") }}</form>
     {% endif %}
+    {{ link_button(_("Configurer ma douchette"), "/scanner/douchette", "s", "scan", "sm") }}
+  </div>
+  {% elif found.embedded %}
+  <p class="m0">{{ _("Le texte reçu contient le code « {c} », entouré d’autres caractères : la douchette ajoute peut-être un préfixe, ou deux lectures se sont collées.").format(c=found.embedded) }}</p>
+  <div class="scan-actions">
+    <form hx-post="/scanner/identifier" hx-target="closest .scan-result" hx-swap="innerHTML" method="post" action="/scanner/identifier"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="mode" value="{{ mode }}"><input type="hidden" name="code" value="{{ found.embedded }}">{{ button(_("Chercher « {c} »").format(c=found.embedded), "s", "search", size="sm", type="submit") }}</form>
     {{ link_button(_("Configurer ma douchette"), "/scanner/douchette", "s", "scan", "sm") }}
   </div>
   {% else %}

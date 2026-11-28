@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: biblyO VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-18 19:13+0100\n"
+"POT-Creation-Date: 2026-11-27 18:21+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -688,6 +688,14 @@ msgstr ""
 msgid "Arrêtée"
 msgstr ""
 
+msgid "Assez rapide pour la lecture partout de ce poste."
+msgstr ""
+
+msgid ""
+"Assez rapide pour la lecture partout, avec le réglage « douchette lente »"
+" de ce poste."
+msgstr ""
+
 msgid "Associez d'abord une colonne à « Code-barres déjà attribué »."
 msgstr ""
 
@@ -758,6 +766,9 @@ msgid "Aucun changement de couverture à défaire."
 msgstr ""
 
 msgid "Aucun changement de statut n’est possible pour votre compte."
+msgstr ""
+
+msgid "Aucun code reçu"
 msgstr ""
 
 msgid ""
@@ -1155,6 +1166,9 @@ msgstr ""
 msgid "Autre édition — couverture à vérifier"
 msgstr ""
 
+msgid "Autres actions sur cet exemplaire"
+msgstr ""
+
 msgid "Autres couvertures trouvées"
 msgstr ""
 
@@ -1203,6 +1217,12 @@ msgstr ""
 msgid "Barre"
 msgstr ""
 
+msgid ""
+"Barres de 0,5 mm : toute douchette les lit, laser comprise. Si un code "
+"n’est pas lu, vérifiez que l’impression n’a pas été réduite (« Ajuster à "
+"la page » désactivé)."
+msgstr ""
+
 #, python-brace-format
 msgid ""
 "Bibliothèque nationale de France, service Couvertures, récupérée le "
@@ -1248,6 +1268,12 @@ msgid "Brutes gardées"
 msgstr ""
 
 msgid "Bénévole"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Cadence : {a} ms en moyenne entre deux caractères, {m} ms au plus ; code "
+"reçu en {t} ms."
 msgstr ""
 
 msgid ""
@@ -1684,8 +1710,9 @@ msgid "Cellules modifiées dans biblyO"
 msgstr ""
 
 msgid ""
-"Certaines douchettes (laser) lisent mal un écran : utilisez alors la "
-"feuille test imprimée, qui porte les trois mêmes codes."
+"Certaines douchettes (laser) lisent mal un écran : imprimez alors les "
+"codes d’essai en grand, sur une feuille A4 ordinaire. Augmentez aussi la "
+"luminosité de l’écran et tenez la douchette à 10–20 cm."
 msgstr ""
 
 msgid ""
@@ -2492,7 +2519,12 @@ msgid ""
 "format .xls sont refusés."
 msgstr ""
 
-msgid "Clavier : les chiffres et le tiret arrivent tels quels (AZERTY bien réglé)"
+msgid ""
+"Clavier : les lettres, les chiffres et le tiret arrivent tels quels "
+"(AZERTY bien réglé)"
+msgstr ""
+
+msgid "Clavier : lettres, chiffres et tiret"
 msgstr ""
 
 msgid "Cliquez dans le champ d’essai"
@@ -2570,6 +2602,13 @@ msgstr ""
 
 #, python-brace-format
 msgid "Code d’essai EAN-13 : {c}"
+msgstr ""
+
+msgid "Code d’essai du clavier"
+msgstr ""
+
+#, python-brace-format
+msgid "Code d’essai du clavier : {c}"
 msgstr ""
 
 msgid "Code inconnu"
@@ -2659,6 +2698,9 @@ msgid "Codes"
 msgstr ""
 
 msgid "Codes d’essai"
+msgstr ""
+
+msgid "Codes d’essai de la douchette"
 msgstr ""
 
 msgid "Codes générés (non retenu)"
@@ -3518,6 +3560,12 @@ msgid ""
 "pareil : gardez le manuel de la vôtre."
 msgstr ""
 
+#, python-brace-format
+msgid ""
+"Deux touches finales reçues : {first} puis {second}. biblyO n’en garde "
+"qu’une et ne valide le code qu’une fois."
+msgstr ""
+
 msgid "Devient"
 msgstr ""
 
@@ -3630,6 +3678,15 @@ msgstr ""
 msgid ""
 "Douchette : lisez les trois codes ci-dessous dans « Configurer ma "
 "douchette »."
+msgstr ""
+
+msgid "Douchette lente (certaines douchettes Bluetooth)"
+msgstr ""
+
+msgid "Douchette lente : réglage actif sur ce poste."
+msgstr ""
+
+msgid "Douchette lente : réglage standard sur ce poste."
 msgstr ""
 
 msgid "Douchette ou clavier : carte, numéro de lecteur, code d’exemplaire, ISBN."
@@ -4123,6 +4180,18 @@ msgstr ""
 msgid "Erreur de scan"
 msgstr ""
 
+#, python-brace-format
+msgid ""
+"Erreur du serveur : le code « {code} » n’a pas été traité. Réessayez ; si"
+" l’erreur revient, signalez-la à l’administrateur."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Erreur du serveur : le code « {code} » n’a pas été vérifié. Réessayez ; "
+"si l’erreur revient, signalez-la à l’administrateur."
+msgstr ""
+
 msgid "Erreur à corriger."
 msgstr ""
 
@@ -4307,6 +4376,9 @@ msgid "Feuille neuve ou entamée ?"
 msgstr ""
 
 msgid "Feuille test"
+msgstr ""
+
+msgid "Feuille test de la planche d’étiquettes"
 msgstr ""
 
 #, python-brace-format
@@ -4823,11 +4895,11 @@ msgstr ""
 msgid "Imprimer des étiquettes de codes-barres"
 msgstr ""
 
-msgid "Imprimer la feuille test"
-msgstr ""
-
 #, python-brace-format
 msgid "Imprimer la feuille test : {name}"
+msgstr ""
+
+msgid "Imprimer les codes d’essai (A4)"
 msgstr ""
 
 msgid "Imprimer les étiquettes"
@@ -5324,6 +5396,13 @@ msgstr ""
 msgid "La hiérarchie est trop profonde."
 msgstr ""
 
+msgid ""
+"La lecture partout tolère alors jusqu’à 120 ms entre deux caractères, "
+"pour des codes d’au moins six caractères. À cocher seulement si le "
+"diagnostic le conseille. Les champs de formulaire et de mot de passe ne "
+"sont jamais lus par la lecture partout."
+msgstr ""
+
 msgid "La liste a été mise à jour."
 msgstr ""
 
@@ -5603,14 +5682,69 @@ msgstr ""
 
 #, python-brace-format
 msgid ""
+"Le code d’essai du clavier est arrivé sous la forme « {got} » au lieu de "
+"« {want} » : la disposition du clavier de la douchette ne correspond pas "
+"à celle de l’ordinateur."
+msgstr ""
+
+#, python-brace-format
+msgid ""
 "Le code est entouré d’autres caractères : « {got} ». La douchette ajoute "
 "un préfixe ou un identifiant de symbologie."
 msgstr ""
 
 #, python-brace-format
 msgid ""
+"Le code « {code} » a été refusé : il est peut-être mal transmis. Vérifiez"
+" l’étiquette, puis réessayez."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Le code « {code} » a été refusé : il est peut-être mal transmis. Vérifiez"
+" l’étiquette, puis scannez-le de nouveau."
+msgstr ""
+
+#, python-brace-format
+msgid ""
 "Le code « {code} » ne tient pas sur une étiquette de cette largeur à une "
 "taille lisible."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Le code « {code} » n’a pas pu être vérifié : la session a expiré ou la "
+"page est trop ancienne. Rechargez la page, puis scannez-le de nouveau."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Le code « {code} » n’a pas pu être vérifié : le serveur met trop de temps"
+" à répondre. Réessayez."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Le code « {code} » n’a pas pu être vérifié : le serveur ne répond pas. "
+"Vérifiez la connexion, puis réessayez."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Le code « {code} » n’a pas été traité : la session a expiré ou la page "
+"est trop ancienne. Rechargez la page, puis scannez-le de nouveau."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Le code « {code} » n’a pas été traité : le serveur met trop de temps à "
+"répondre. Vérifiez la liste avant de le scanner de nouveau."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Le code « {code} » n’a pas été traité : le serveur ne répond pas. "
+"Vérifiez la connexion, puis scannez-le de nouveau."
 msgstr ""
 
 msgid "Le code, son numéro et la cote : pour les petites étiquettes."
@@ -5880,6 +6014,12 @@ msgstr ""
 msgid "Le statut de l’exemplaire a été mis à jour."
 msgstr ""
 
+#, python-brace-format
+msgid ""
+"Le texte reçu contient le code « {c} », entouré d’autres caractères : la "
+"douchette ajoute peut-être un préfixe, ou deux lectures se sont collées."
+msgstr ""
+
 msgid ""
 "Le thème clair ou sombre se choisit par chaque personne, depuis le menu "
 "de l’application. Les couvertures de remplacement reprennent le titre, la"
@@ -6059,6 +6199,11 @@ msgstr ""
 msgid ""
 "Les informations manquantes ont été ajoutées aux livres choisis. Chaque "
 "ajout s’annule depuis sa fiche."
+msgstr ""
+
+msgid ""
+"Les lettres A, Q, Z, W, M, le tiret et les dix chiffres arrivent tels "
+"quels."
 msgstr ""
 
 msgid ""
@@ -6677,6 +6822,11 @@ msgstr ""
 msgid "Mode Rangement."
 msgstr ""
 
+msgid ""
+"Mode clavier USB ou Bluetooth (HID) : c’est le mode standard, rien "
+"d’autre n’est nécessaire."
+msgstr ""
+
 msgid "Mode d’acquisition"
 msgstr ""
 
@@ -6709,6 +6859,9 @@ msgid "Modifier"
 msgstr ""
 
 msgid "Modifier la fiche"
+msgstr ""
+
+msgid "Modifier la notice"
 msgstr ""
 
 msgid "Modifier la planche ou les cases"
@@ -6750,6 +6903,9 @@ msgid "Modifier l’exemplaire"
 msgstr ""
 
 msgid "Modifier l’identité de la bibliothèque"
+msgstr ""
+
+msgid "Modifier l’état physique"
 msgstr ""
 
 msgid ""
@@ -6823,6 +6979,12 @@ msgid ""
 "Même ISBN que votre livre : vous pouvez ajouter les informations "
 "manquantes à plusieurs livres d’un coup. Rien de ce qui est renseigné "
 "n’est remplacé."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Même code lu deux fois de suite (« {code} ») : la seconde lecture est "
+"ignorée."
 msgstr ""
 
 msgid "Même code lu deux fois de suite : le second est ignoré."
@@ -7671,6 +7833,12 @@ msgid ""
 "techniques."
 msgstr ""
 
+msgid ""
+"Pour plus de netteté, scannez dans le manuel le code de configuration « "
+"Suffixe : Entrée » seul (souvent « Add CR » plutôt que « Add CR+LF »), ou"
+" « Tabulation » seule."
+msgstr ""
+
 msgid "Pour qui ?"
 msgstr ""
 
@@ -8096,6 +8264,9 @@ msgstr ""
 msgid "Rattacher à un foyer ?"
 msgstr ""
 
+msgid "Recharger la page"
+msgstr ""
+
 msgid "Recherche"
 msgstr ""
 
@@ -8112,6 +8283,10 @@ msgid "Recherche bibliographique"
 msgstr ""
 
 msgid "Recherche de couverture"
+msgstr ""
+
+#, python-brace-format
+msgid "Recherche de « {code} »…"
 msgstr ""
 
 msgid ""
@@ -8590,6 +8765,9 @@ msgstr ""
 msgid "Récupérée le"
 msgstr ""
 
+msgid "Réessayer"
+msgstr ""
+
 msgid "Référence"
 msgstr ""
 
@@ -8624,8 +8802,9 @@ msgid "Réglages techniques des sources"
 msgstr ""
 
 msgid ""
-"Réglages utiles : clavier français (AZERTY), suffixe Entrée, Code 128 et "
-"EAN-13 activés, clé de contrôle transmise, aucun préfixe."
+"Réglages utiles : clavier français (AZERTY), suffixe Entrée seul (pas Tab"
+" puis Entrée, ni CR+LF), Code 128 et EAN-13 activés, clé de contrôle "
+"transmise, aucun préfixe."
 msgstr ""
 
 msgid "Régler les durées, les plafonds et les seuils"
@@ -8656,6 +8835,17 @@ msgstr ""
 
 #, python-brace-format
 msgid "Répond du prêt : {name}"
+msgstr ""
+
+msgid "Réponse attendue : « Code inconnu »"
+msgstr ""
+
+msgid "Réponse attendue : « Douchette prête »"
+msgstr ""
+
+msgid ""
+"Réponse attendue : « Douchette prête » ; sinon, le réglage du clavier à "
+"faire"
 msgstr ""
 
 msgid "Réponse illisible"
@@ -8956,6 +9146,9 @@ msgstr ""
 msgid "Se déconnecter"
 msgstr ""
 
+msgid "Se reconnecter"
+msgstr ""
+
 msgid "Second"
 msgstr ""
 
@@ -8977,6 +9170,12 @@ msgstr ""
 msgid ""
 "Service de couvertures indisponible : réessayez plus tard. Les autres "
 "champs restent applicables."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Session expirée : le code « {code} » n’a pas été traité. Reconnectez-"
+"vous, puis scannez-le de nouveau."
 msgstr ""
 
 msgid "Sessions ouvertes"
@@ -9226,6 +9425,12 @@ msgid "Supprimer le profil"
 msgstr ""
 
 msgid "Sur ce poste"
+msgstr ""
+
+msgid ""
+"Sur ce poste, cochez « Douchette lente » plus bas : la lecture partout "
+"tolérera cette cadence. Les champs de formulaire restent toujours "
+"protégés."
 msgstr ""
 
 msgid ""
@@ -9674,6 +9879,11 @@ msgstr ""
 msgid "Trop lente : délai dépassé"
 msgstr ""
 
+msgid ""
+"Trop lente pour la lecture partout (saisie au clavier ?) : dans un champ "
+"de scan, le code passe quand même."
+msgstr ""
+
 msgid "Trouver les exemplaires"
 msgstr ""
 
@@ -9876,6 +10086,11 @@ msgid "Un numéro ne contient que des chiffres, et éventuellement + au début."
 msgstr ""
 
 msgid "Un numéro sera attribué à l’enregistrement"
+msgstr ""
+
+msgid ""
+"Un peu lente pour la lecture partout : dans un champ de scan, elle "
+"fonctionne normalement."
 msgstr ""
 
 msgid ""
@@ -10274,6 +10489,9 @@ msgstr ""
 msgid "Voir l’emprunteur, l’historique des prêts et les rappels"
 msgstr ""
 
+msgid "Voir l’état physique"
+msgstr ""
+
 msgid "Vos dépôts en cours"
 msgstr ""
 
@@ -10493,6 +10711,18 @@ msgid ""
 msgstr ""
 
 msgid "biblyO est en maintenance"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"biblyO est en maintenance : le code « {code} » n’a pas été traité. "
+"Réessayez dans quelques minutes."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"biblyO est en maintenance : le code « {code} » n’a pas été vérifié. "
+"Réessayez dans quelques minutes."
 msgstr ""
 
 msgid ""
@@ -10844,6 +11074,12 @@ msgid "jusqu’au"
 msgstr ""
 
 msgid "la racine"
+msgstr ""
+
+msgid ""
+"le champ était vide au moment de l’envoi. Scannez de nouveau, le curseur "
+"dans le champ ; si cela se répète, passez par « Configurer ma douchette "
+"»."
 msgstr ""
 
 msgid "le prêt reste possible"
@@ -11792,6 +12028,11 @@ msgid "À choisir : rapprochement non établi"
 msgstr ""
 
 msgid "À contacter"
+msgstr ""
+
+msgid ""
+"À imprimer sur une feuille A4 ordinaire, en « taille réelle », sans "
+"réduction, puis à scanner dans « Configurer ma douchette »."
 msgstr ""
 
 msgid "À joindre"

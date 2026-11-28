@@ -1,4 +1,5 @@
 {% extends layout %}
+{% from "scan/fragments/status.html" import scan_status %}
 {% from "components/layout.html" import page_header %}
 {% from "components/icons.html" import icon %}
 {% block title %}{{ _("Retour rapide") }} — biblyO{% endblock %}
@@ -20,6 +21,7 @@
       </div>
     </div>
     <p class="small muted m0 scan-echo" aria-live="polite" data-double-scan="{{ _('Même code lu deux fois de suite : le second est ignoré.') }}"></p>
+    {{ scan_status("cp-envoi", writes=True) }}
     <div class="card return-search">
       <label class="counter-label" for="cp-retour-q">{{ _("Sans code : chercher le livre rendu") }}</label>
       <div class="in-icon">

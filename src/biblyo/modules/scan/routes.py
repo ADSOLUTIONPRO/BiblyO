@@ -13,6 +13,7 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from starlette.datastructures import FormData
 
+from biblyo.core.barcodes import code128
 from biblyo.core.i18n import _
 from biblyo.core.permissions import require
 from biblyo.core.security.sessions import AuthContext
@@ -56,12 +57,16 @@ def _mode(value: str) -> str:
     return value if value in actions.MODES else "recherche"
 
 
-def _result_context(found: resolver.Identification | None, auth: AuthContext, mode: str) -> dict[str, Any]:
+def _result_context(
+    found: resolver.Identification | None, auth: AuthContext, mode: str, *, submitted: bool = False
+) -> dict[str, Any]:
     copy_actions = actions.copy_actions(found.copy, auth, mode) if found and found.copy else []
     return {
         "found": found,
+        "submitted": submitted,  # un envoi a eu lieu : un code vide est alors dit, jamais rendu comme une page vide
         "mode": mode,
-        "actions_list": copy_actions,
+        "actions_list": [action for action in copy_actions if action.main],
+        "more_actions": [action for action in copy_actions if not action.main],
         "can_search_sources": auth.can("enrichment.search"),
         "can_create": auth.can("catalogue.edit"),
         "can_lend": auth.can("circulation.lend"),
@@ -89,7 +94,7 @@ def identify(request: Request, auth: CanScan, form: Form) -> HTMLResponse:
             found: resolver.Identification | None = resolver.by_copy(session, chosen, auth)
         else:
             found = resolver.identify(session, code, auth) if code else None
-    context = _result_context(found, auth, mode)
+    context = _result_context(found, auth, mode, submitted=True)
     if request.headers.get("HX-Request"):
         return _render(request, RESULT, context)
     return _render(request, "scan/pages/scanner.html", {**context, "modes": actions.modes_for(auth), "code": code})
@@ -190,17 +195,36 @@ def inventory_scan(request: Request, auth: CanScan, form: Form) -> HTMLResponse:
 
 
 # --- Configurer ma douchette ---------------------------------------------------------------------------------------
-def _setup_context(auth: AuthContext, progress: diagnosis.Progress) -> dict[str, Any]:
+#: Largeur d'une barre élémentaire des codes d'essai : en pixels entiers à l'écran, en millimètres sur la page à
+#: imprimer. Assez large pour toute douchette, y compris laser lisant un écran (lot L9).
+SCREEN_MODULE_PX = 2
+PRINT_MODULE_MM = 0.5
+
+
+def _test_codes(*, module_px: int = 0, module_mm: float = 0.0) -> list[tuple[Any, str, str]]:
+    """Les quatre codes d'essai : dessin, nom, ce que l'assistant doit répondre. L'EAN-13, plus court, est dessiné
+    une taille au-dessus à l'écran."""
     code, isbn, unknown = test_symbols()
+    keys = code128(diagnosis.TEST_KEYS)
+    wide = module_px + 1 if module_px else 0
+    ready = _("Réponse attendue : « Douchette prête »")
+    return [
+        (symbol_svg(code, label=_("Code d’essai Code 128 : {c}").format(c=code.text), module_px=module_px,
+                    module_mm=module_mm), _("Code 128 : celui des étiquettes de biblyO"), ready),
+        (symbol_svg(isbn, label=_("Code d’essai EAN-13 : {c}").format(c=isbn.text), module_px=wide,
+                    module_mm=module_mm), _("EAN-13 : celui des ISBN au dos des livres"), ready),
+        (symbol_svg(keys, label=_("Code d’essai du clavier : {c}").format(c=keys.text), module_px=module_px,
+                    module_mm=module_mm), _("Clavier : lettres, chiffres et tiret"),
+         _("Réponse attendue : « Douchette prête » ; sinon, le réglage du clavier à faire")),
+        (symbol_svg(unknown, label=_("Code inconnu d’essai : {c}").format(c=unknown.text), module_px=module_px,
+                    module_mm=module_mm), _("Code inconnu : aucun livre ne le porte"),
+         _("Réponse attendue : « Code inconnu »")),
+    ]  # fmt: skip
+
+
+def _setup_context(auth: AuthContext, progress: diagnosis.Progress) -> dict[str, Any]:
     return {
-        "test_svgs": [
-            (symbol_svg(code, label=_("Code d’essai Code 128 : {c}").format(c=code.text)),
-             _("Code 128 : celui des étiquettes de biblyO")),
-            (symbol_svg(isbn, label=_("Code d’essai EAN-13 : {c}").format(c=isbn.text)),
-             _("EAN-13 : celui des ISBN au dos des livres")),
-            (symbol_svg(unknown, label=_("Code inconnu d’essai : {c}").format(c=unknown.text)),
-             _("Code inconnu : aucun livre ne le porte")),
-        ],
+        "test_svgs": _test_codes(module_px=SCREEN_MODULE_PX),
         "modes": actions.modes_for(auth),
         "can_print": auth.can("labels.print"),
         "checks": diagnosis.CHECKS,
@@ -222,16 +246,27 @@ def setup_page(request: Request, auth: CanScan) -> HTMLResponse:
     return _render(request, "scan/pages/setup.html", _setup_context(auth, diagnosis.Progress(frozenset(), 0, 0)))
 
 
+@router.get("/scanner/douchette/codes", include_in_schema=False)
+def test_codes_page(request: Request, auth: CanScan) -> HTMLResponse:
+    """Les codes d'essai en grand, à imprimer sur une feuille A4 ordinaire : aucune planche d'étiquettes nécessaire."""
+    return _render(request, "scan/pages/test_codes.html", {"codes": _test_codes(module_mm=PRINT_MODULE_MM)})
+
+
 @router.post("/scanner/douchette/essai", include_in_schema=False)
 def setup_try(request: Request, auth: CanScan, form: Form) -> HTMLResponse:
     """Le diagnostic d'un essai et la liste de mise en service mise à jour. N'écrit rien en base."""
     raw = form.get("essai")
     raw = raw[:128] if isinstance(raw, str) else ""
-    suffix = _text(form, "suffixe", 8)
-    suffix = suffix if suffix in ("enter", "tab", "none") else ""
+    suffix = diagnosis.valid_suffix(_text(form, "suffixe", 12))
     interval = _int(_text(form, "intervalle", 6)) or 0
+    cadence = diagnosis.Cadence(
+        average=interval,
+        longest=_int(_text(form, "ecart_max", 6)) or 0,
+        total=_int(_text(form, "duree", 7)) or 0,
+        slow_setting=_text(form, "lente", 3) == "oui",
+    )
     with request.app.state.database.session() as session:
-        found = diagnosis.diagnose(session, raw, suffix, interval, auth)
+        found = diagnosis.diagnose(session, raw, suffix, interval, auth, cadence)
     progress = diagnosis.progress(_progress(form), found, suffix, int(time.time()))
     context = {
         **_setup_context(auth, progress),

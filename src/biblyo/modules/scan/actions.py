@@ -45,6 +45,10 @@ PRIMARY: dict[str, str] = {
 }
 
 
+#: Toujours au premier rang de la fiche scannée ; les autres actions viennent dessous, en plus petit.
+MAIN = frozenset({"lend", "return", "open", "notice"})
+
+
 @dataclass(frozen=True)
 class Action:
     code: str
@@ -52,6 +56,7 @@ class Action:
     href: str
     icon: str
     primary: bool = False
+    main: bool = False
 
 
 def modes_for(auth: AuthContext) -> list[tuple[str, str, str]]:
@@ -64,6 +69,8 @@ def modes_for(auth: AuthContext) -> list[tuple[str, str, str]]:
 
 
 def copy_actions(view: CopyView, auth: AuthContext, mode: str = "recherche") -> list[Action]:
+    """Lot L9 : toutes les actions demandées après un scan, chacune seulement si le compte y a droit **et** si l'état
+    réel de l'exemplaire la permet. Aucune n'agit d'elle-même : chacune ouvre l'écran qui l'accomplit."""
     actions: list[Action] = []
     on_loan = view.loan_id is not None
     shelvable = view.status not in ("lost", "withdrawn", "missing")
@@ -72,15 +79,25 @@ def copy_actions(view: CopyView, auth: AuthContext, mode: str = "recherche") -> 
     if on_loan and auth.can("circulation.lend"):
         target = f"/comptoir/livre/{view.work_id}#retour-{view.id}" if auth.can("patrons.view") else "/comptoir/retours"
         actions.append(Action("return", _("Enregistrer le retour"), target, "ret"))
-    actions.append(Action("open", _("Ouvrir la fiche"), f"/catalogue/notices/{view.work_id}", "book"))
+    actions.append(Action("open", _("Ouvrir la fiche"), f"/exemplaires/{view.id}", "copy"))
+    actions.append(Action("notice", _("Voir la notice"), f"/catalogue/notices/{view.work_id}", "book"))
     if auth.can("holdings.edit"):
         actions.append(Action("edit", _("Modifier l’exemplaire"), f"/exemplaires/{view.id}#titre-fiche", "edit"))
-    else:
-        actions.append(Action("copy", _("Fiche de l’exemplaire"), f"/exemplaires/{view.id}", "copy"))
+    if auth.can("catalogue.edit"):
+        actions.append(
+            Action(
+                "edit_notice",
+                _("Modifier la notice"),
+                f"/catalogue/notices/{view.work_id}?onglet=notice&modifier=identification#sec-identification",
+                "edit",
+            )
+        )
     if auth.can("enrichment.search"):
         actions.append(
             Action("enrich", _("Enrichir les informations"), f"/catalogue/notices/{view.work_id}/enrichir", "enrich")
         )
+    condition = _("Modifier l’état physique") if auth.can("holdings.edit") else _("Voir l’état physique")
+    actions.append(Action("condition", condition, f"/exemplaires/{view.id}#titre-fiche", "eye"))
     if auth.can("holdings.edit") and not on_loan:
         if view.status == "in_processing" and view.location_id is not None:
             actions.append(
@@ -100,4 +117,6 @@ def copy_actions(view: CopyView, auth: AuthContext, mode: str = "recherche") -> 
         actions.append(Action("label", _("Générer son code-barres"), f"/exemplaires/{view.id}#titre-code", "tag"))
     wanted = PRIMARY.get(mode) or ("lend" if any(a.code == "lend" for a in actions) else "return")
     chosen = next((action.code for action in actions if action.code == wanted), "open")
-    return [Action(a.code, a.label, a.href, a.icon, a.code == chosen) for a in actions]
+    return [
+        Action(a.code, a.label, a.href, a.icon, a.code == chosen, a.code in MAIN or a.code == chosen) for a in actions
+    ]

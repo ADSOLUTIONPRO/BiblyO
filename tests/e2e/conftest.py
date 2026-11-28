@@ -23,8 +23,9 @@ from biblyo.core.migrate import upgrade
 from ..factories import PASSWORD, make_user
 
 ROOT = Path(__file__).resolve().parents[2]
-#: Formulation de l'annulation d'une requête par Chromium, WebKit et Firefox.
-CANCELLED = {"net::ERR_ABORTED", "Load request cancelled", "cancelled", "NS_BINDING_ABORTED"}
+#: Formulation de l'annulation d'une requête par Chromium, WebKit et Firefox. « Frame load interrupted » : WebKit sous
+#: macOS, quand une navigation devient un téléchargement (PDF d'étiquettes).
+CANCELLED = {"net::ERR_ABORTED", "Load request cancelled", "cancelled", "NS_BINDING_ABORTED", "Frame load interrupted"}
 #: Moteur des tests : `make e2e-navigateurs` le fait varier, `make e2e` reste sur Chromium.
 ENGINE = os.environ.get("BIBLYO_E2E_NAVIGATEUR", "chromium")
 #: Sous macOS, WebKit saute les liens à la touche Tab : Option+Tab parcourt tous les éléments, comme Safari.

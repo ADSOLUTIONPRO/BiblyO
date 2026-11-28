@@ -1064,7 +1064,21 @@ fieldset.card>legend.card-h+*{clear:both}
 .setup-check.is-ok .setup-mark{border-color:var(--ok);color:var(--ok-ink)}
 .setup-done{display:flex;gap:8px;align-items:center;font-weight:700;color:var(--ok-ink)}
 .lbl-certify{padding-top:12px;border-top:1px solid var(--line)}
-.setup-codes figure{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.setup-codes{display:flex;flex-direction:column;gap:18px}
+.setup-codes figure{display:flex;flex-direction:column;gap:6px;align-items:flex-start;max-width:100%}
+.code-svg.code-fixed{width:auto;max-width:100%;height:auto;border-radius:0}
+/* L9 : état d'un scan. Un échec garde le code à l'écran, avec l'explication et « Réessayer ». */
+.scan-status{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0;padding:8px 12px;border-radius:var(--r-md);border-left:4px solid var(--line-strong);background:var(--surface-2);font-size:14px}
+.scan-status[hidden]{display:none}
+.scan-status-pending{color:var(--muted)}
+.scan-status-info{border-left-color:var(--info)}
+.scan-status-error{border-left-color:var(--late);background:var(--late-soft);color:var(--late-ink);font-weight:600}
+.scan-result[aria-busy=true]{opacity:.6}
+.test-codes-list{display:flex;flex-direction:column;gap:22px}
+.test-code{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px dashed var(--line-strong);border-radius:var(--r-md);break-inside:avoid}
+.test-code .code-svg{background:var(--paper)}
+@media print{.test-code{border-color:var(--ink)}}
+.scan-more{display:flex;flex-wrap:wrap;gap:6px;padding-top:8px;border-top:1px solid var(--line)}
 .setup-verdict .badge{font-size:15px}
 .inv-lines li{padding:8px 0;border-bottom:1px solid var(--line)}
 .inv-lines li:last-child{border-bottom:0}

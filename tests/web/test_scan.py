@@ -201,7 +201,8 @@ def test_assistant_de_la_douchette(client_as, settings, database):
     _book(settings, database)
     browser = client_as("volunteer")
     page = browser.get("/scanner/douchette")
-    assert page.status_code == 200 and page.text.count('class="code-svg"') == 3 and "BIBLYO-TEST" in page.text
+    assert page.status_code == 200 and "BIBLYO-TEST" in page.text
+    assert page.text.count('class="code-svg code-fixed"') == 4
 
     def essai(text, suffix="enter", interval="12"):
         response = browser.post(
@@ -290,7 +291,7 @@ def test_liste_de_mise_en_service_de_la_douchette(client_as, settings, database)
     _execute(settings, "UPDATE copies SET inventory_number = '354' WHERE id = ?", copy_id)
     browser = client_as("volunteer")
     page = browser.get("/scanner/douchette").text
-    assert page.count('class="code-svg"') == 3 and "BIBLYO-INCONNU" in page
+    assert page.count('class="code-svg code-fixed"') == 4 and "BIBLYO-INCONNU" in page
     assert page.count('class="setup-check"') == 8  # rien n'est coché d'avance
     state: list[tuple[str, str]] = []
 

@@ -52,6 +52,25 @@ intégrité et schéma. Sur un échec, la base n'est pas modifiée.
 - Supprimer les dossiers `data` ou `sauvegardes`.
 - Utiliser l'étiquette `latest` : chaque installation désigne une version précise.
 
+## De la version 1.2.0 à la version 1.2.1
+
+Correctif du scanner, **sans migration** : la base reste en révision **0014**, rien n'y est écrit par la mise à jour.
+
+1. **Sauvegarder** (étape 2) et vérifier la sauvegarde : « révision 0014 ». Noter le nombre de livres, de codes-barres
+   et de prêts en cours.
+2. **Changer de version** (étape 3) : `ghcr.io/adsolutionpro/biblyo:1.2.0` → `ghcr.io/adsolutionpro/biblyo:1.2.1`.
+3. **Pas d'étape 4** : le conteneur 1.2.1 démarre **sain** directement ; `biblyo db status` affiche « Révision
+   courante : 0014 ». Ne pas lancer `biblyo db upgrade` (il n'aurait rien à faire).
+4. **Vérifier** : état sain ; mêmes chiffres qu'avant ; **Scanner** → taper le code d'un livre puis Entrée : la fiche
+   s'ouvre avec ses actions ; **Configurer ma douchette** : refaire l'essai de la douchette
+   ([`DOUCHETTE-ET-ETIQUETTES.md`](DOUCHETTE-ET-ETIQUETTES.md), étape 2).
+
+### Retour à la version 1.2.0
+
+YAML : remettre `ghcr.io/adsolutionpro/biblyo:1.2.0`, **Construire**. Même révision 0014 : **aucune restauration**,
+les codes-barres et les prêts faits sous 1.2.1 restent. Cette suite (1.2.0 publiée → 1.2.1 → redémarrage → retour à
+1.2.0) a été éprouvée avant la publication : voir [`rapports/RECETTE-1.2.1.md`](rapports/RECETTE-1.2.1.md).
+
 ## De la version 1.1.0 à la version 1.2.0
 
 Ce qui change pour la base : la révision **0014** ajoute deux tables (lots d'impression d'étiquettes) et un rôle

@@ -179,17 +179,26 @@ def label_svg(plan: Plan, *, title: str, logo_url: str = "") -> Markup:
     return Markup("".join(parts))  # noqa: S704 : tout texte venu des données passe par `escape`
 
 
-def symbol_svg(symbol: Symbol, *, label: str = "") -> Markup:
+def symbol_svg(symbol: Symbol, *, label: str = "", module_px: int = 0, module_mm: float = 0.0) -> Markup:
     """Un code dessiné à l'écran (Code 128 ou EAN-13), lisible par une douchette ou une caméra : barres noires sur
-    fond blanc, zones blanches comprises, numéro lisible dessous."""
+    fond blanc, zones blanches comprises, numéro lisible dessous.
+
+    Sans taille, le dessin occupe la largeur disponible. Avec `module_px` (écran) ou `module_mm` (papier), chaque
+    barre élémentaire a une largeur fixe et entière : un code d'essai ne se retrouve jamais réduit sous ce qu'une
+    douchette sait lire (lot L9)."""
     module = 1.0
     height = 30.0
     guard = 4.0 if symbol.guards else 0.0
     width = symbol.total_width * module
     bars = Bars(symbol.quiet_left * module, 0, height, module, symbol, guard)
     total = height + guard + 12
+    size, kind = "", "code-svg"
+    if module_px:
+        size, kind = f' width="{_f(width * module_px)}" height="{_f(total * module_px)}"', "code-svg code-fixed"
+    elif module_mm:
+        size, kind = f' width="{_f(width * module_mm)}mm" height="{_f(total * module_mm)}mm"', "code-svg code-fixed"
     parts = [
-        f'<svg class="code-svg" viewBox="0 0 {_f(width)} {_f(total)}" role="img" '
+        f'<svg class="{kind}"{size} viewBox="0 0 {_f(width)} {_f(total)}" shape-rendering="crispEdges" role="img" '
         f'aria-label="{escape(label or _("Code-barres {code}").format(code=symbol.text))}" '
         'xmlns="http://www.w3.org/2000/svg">',
         f'<rect class="code-bg" x="0" y="0" width="{_f(width)}" height="{_f(total)}"/>',

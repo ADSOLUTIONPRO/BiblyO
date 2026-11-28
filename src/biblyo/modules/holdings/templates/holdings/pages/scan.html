@@ -12,7 +12,7 @@
   <section class="card" aria-labelledby="titre-scan">
     <div class="card-h"><h2 id="titre-scan">{{ _("Scanner") }}</h2></div>
     <div class="card-b">
-      <form class="form" method="post" action="/emplacements/scanner">
+      <form class="form" method="post" action="/emplacements/scanner" data-scan-form>
         <input type="hidden" name="_csrf" value="{{ csrf_token }}">
         <div class="grid g2">
           {{ select("lieu", _("Étagère à remplir"), place_options, selected, required=True) }}

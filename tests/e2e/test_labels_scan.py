@@ -33,7 +33,9 @@ def _capture(page: Page, name: str) -> None:
 
 
 def _axe(page: Page) -> list[str]:
-    """Violations graves ou critiques de l'écran tel qu'il est, données et fenêtre ouvertes comprises."""
+    """Violations graves ou critiques de l'écran tel qu'il est, données et fenêtre ouvertes comprises. Les animations
+    (ouverture d'une fenêtre) sont d'abord terminées : un texte à demi transparent fausserait le contraste mesuré."""
+    page.evaluate("() => Promise.all(document.getAnimations().map((animation) => animation.finished))")
     results = Axe().run(page).response["violations"]
     return [
         f"{violation['id']} : {node['target']}"
@@ -189,6 +191,7 @@ def test_un_isbn_scanne_demande_le_choix_de_l_exemplaire(browser: Browser, serve
     page = context.new_page()
     searches = _sql(server, "SELECT COUNT(*) FROM enrichment_searches")
     page.goto(f"{server.base_url}/scanner")
+    expect(page.locator("#scan-page-code")).to_be_focused()  # WebKit pose l'autofocus un instant après le chargement
     _scanner(page, "9782800109015")
     expect(page.get_by_text("pas l’étiquette d’un exemplaire")).to_be_visible()
     expect(page.get_by_role("link", name="Prêter")).to_have_count(0)

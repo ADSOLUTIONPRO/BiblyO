@@ -1,5 +1,24 @@
 # Notes de version
 
+## 1.2.1
+
+**Correctif du scanner.** Avec une douchette qui envoie deux touches finales après le code (Tab puis Entrée, ou CR+LF),
+la fiche du livre ne s'affichait pas : le champ se vidait aussitôt. C'est corrigé, quel que soit le réglage de la
+douchette. Aucun changement de schéma (révision **0014** inchangée) : la mise à jour ne change que l'image.
+
+- Le code est pris dès la première touche finale ; une touche en trop ne fait plus rien et n'emmène plus le focus
+  ailleurs (fenêtre « Scanner », page Scanner, lecture partout, inventaire, comptoir, retours, rangement).
+- Un scan qui n'aboutit pas (réseau, session expirée, maintenance, erreur du serveur) n'efface plus le code : il reste
+  affiché avec l'explication et « Réessayer ».
+- La même étiquette relue aussitôt (douchette en mode continu) est ignorée, et c'est dit.
+- La fiche ouverte par un scan propose toutes les actions permises : prêter, enregistrer le retour, ouvrir la fiche,
+  voir ou modifier la notice, modifier l'exemplaire, enrichir, état physique, statut, présence, ranger ou déplacer,
+  étiquette. Un code entouré d'autres caractères est suggéré, jamais appliqué.
+- « Configurer ma douchette » : touches finales simples ou doubles, cadence de lecture mesurée, code d'essai du
+  clavier (`AZQWM-0123456789`), codes d'essai lisibles à l'écran et page A4 à imprimer, réglage « Douchette lente »
+  par poste. Le mode clavier USB ou Bluetooth (HID) reste le mode standard.
+- Aucun code-barres existant n'est modifié ; scanner n'écrit toujours rien.
+
 ## 1.2.0
 
 **Codes-barres, étiquettes A4 et scanner universel.** Pour un bénévole : générer en une fois les codes-barres des

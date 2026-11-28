@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
+from datetime import date, timedelta
 
 import pytest
 
@@ -190,7 +191,8 @@ def test_the_holder_is_visible_with_the_history_right(client_as, desk):
 def test_the_journal_of_loans_holds_no_title_reader_or_card(client_as, settings, desk):
     browser = client_as("librarian")
     browser.post(f"/prets/{desk['loan']}/rappel", data={"canal": "phone", "resultat": "reached"})
-    browser.post(f"/prets/{desk['loan']}/echeance", data={"echeance": "2026-11-20"})
+    later = (date.today() + timedelta(days=20)).isoformat()  # une échéance future, quel que soit le jour du test
+    browser.post(f"/prets/{desk['loan']}/echeance", data={"echeance": later})
     browser.post("/comptoir/retours/scan", data={"code": desk["code"]})
     rows = _rows(settings, "SELECT action, details FROM audit_log WHERE action LIKE 'loan.%'")
     assert {row[0] for row in rows} >= {"loan.lend", "loan.reminder", "loan.due_changed", "loan.return"}

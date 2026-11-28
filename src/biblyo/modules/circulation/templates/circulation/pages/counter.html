@@ -1,4 +1,5 @@
 {% extends layout %}
+{% from "scan/fragments/status.html" import scan_status %}
 {% from "components/layout.html" import page_header %}
 {% from "components/icons.html" import icon %}
 {% block title %}{{ _("Comptoir de prêt") }} — biblyO{% endblock %}
@@ -29,6 +30,7 @@
     </div>
     {# Région d'annonce permanente : un message inséré par htmx n'est pas lu de façon sûre par un lecteur d'écran. #}
     <div class="sr" id="cp-annonce" aria-live="polite" aria-atomic="true" x-ref="announce"></div>
+    {{ scan_status("cp-envoi", writes=True) }}
     <div id="comptoir-etat">{% include "circulation/fragments/counter_state.html" %}</div>
   </form>
 </div>

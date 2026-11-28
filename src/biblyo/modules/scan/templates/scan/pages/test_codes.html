@@ -1,0 +1,23 @@
+{% extends layout %}
+{# Codes d'essai de la douchette en grand (lot L9) : une feuille A4 ordinaire, imprimée à 100 %, sans planche. #}
+{% from "components/layout.html" import page_header %}
+{% from "components/buttons.html" import link_button %}
+{% from "components/icons.html" import icon %}
+{% block title %}{{ _("Codes d’essai de la douchette") }} — biblyO{% endblock %}
+{% block content %}
+{% call page_header(_("Codes d’essai de la douchette"), _("À imprimer sur une feuille A4 ordinaire, en « taille réelle », sans réduction, puis à scanner dans « Configurer ma douchette »."), "cat", "scan") %}
+  <span class="no-print row gap-s"><button type="button" class="btn btn-p" data-print>{{ icon("print", 16) }}<span>{{ _("Imprimer") }}</span></button>{{ link_button(_("Configurer ma douchette"), "/scanner/douchette", "g", "undo") }}</span>
+{% endcall %}
+<section class="card test-codes" aria-label="{{ _('Codes d’essai') }}"><div class="card-b">
+  <ol class="plain-list test-codes-list">
+    {% for svg, caption, expected in codes %}
+    <li class="test-code">
+      <p class="m0"><b>{{ loop.index }}. {{ caption }}</b></p>
+      {{ svg }}
+      <p class="m0 small">{{ expected }}</p>
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="small muted m0">{{ _("Barres de 0,5 mm : toute douchette les lit, laser comprise. Si un code n’est pas lu, vérifiez que l’impression n’a pas été réduite (« Ajuster à la page » désactivé).") }}</p>
+</div></section>
+{% endblock %}

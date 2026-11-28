@@ -16,6 +16,7 @@ douchette réglée en QWERTY est relu, mais seulement montré comme suggestion, 
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from sqlalchemy import select
@@ -41,6 +42,9 @@ KIND_AMBIGUOUS = "ambiguous"
 KIND_UNKNOWN = "unknown"
 MAX_EDITIONS = 12
 MAX_COPIES_PER_EDITION = 30
+#: Un code interne au milieu d'autres caractères : préfixe de douchette, identifiant de symbologie (« ]C1 »), ou deux
+#: lectures collées dans le champ (« CSN000001CSN000001 »). Lettres puis chiffres, avec ou sans tiret.
+_EMBEDDED = re.compile(r"[A-Z]{1,8}-?\d{3,12}")
 
 
 @dataclass(frozen=True)
@@ -102,6 +106,7 @@ class Identification:
     readers: list[ReaderMatch] = field(default_factory=list)
     keyboard: str | None = None  # même code relu « en AZERTY » quand la douchette écrit en QWERTY
     keyboard_found: bool = False  # ce code relu désigne bien quelque chose
+    embedded: str | None = None  # code d'un exemplaire trouvé à l'intérieur d'un texte inconnu : suggestion seulement
 
     @property
     def text(self) -> str:
@@ -284,7 +289,22 @@ def identify(session: Session, raw: str, auth: AuthContext) -> Identification:
             (again.internal and holdings.find_copy_by_code(session, again.text) is not None)
             or _isbn_editions(session, again)
         )
+    if result.kind == KIND_UNKNOWN and not result.keyboard_found:
+        result.embedded = _embedded_code(session, found.text)
     return result
+
+
+def _embedded_code(session: Session, text: str) -> str | None:
+    """Le code d'un seul exemplaire contenu dans un texte reçu mal transmis, ou `None`. Montré, jamais appliqué."""
+    tokens = list(dict.fromkeys(_EMBEDDED.findall(text)))[:4]
+    if not tokens or tokens == [text]:
+        return None
+    hits = {}
+    for token in tokens:
+        copy = holdings.find_copy_by_code(session, token)
+        if copy is not None:
+            hits[copy.id] = token
+    return next(iter(hits.values())) if len(hits) == 1 else None
 
 
 def by_copy(session: Session, copy_id: int, auth: AuthContext) -> Identification:

@@ -1,0 +1,27 @@
+{# État d'un scan (lot L9) : « Recherche de… », puis, en cas d'échec, l'explication avec le code lu et « Réessayer ».
+   Les textes sont ici, traduits ; scanner.js les remplit (`{code}`). `writes` : le scan enregistre quelque chose
+   (comptoir, retours), le message dit alors « traité » au lieu de « vérifié ». #}
+{% macro scan_status(id, writes=False) -%}
+<p class="scan-status" id="{{ id }}" hidden data-scan-status
+   data-msg-pending="{{ _('Recherche de « {code} »…') }}"
+   data-msg-double="{{ _('Même code lu deux fois de suite (« {code} ») : la seconde lecture est ignorée.') }}"
+   data-msg-retry="{{ _('Réessayer') }}"
+   data-msg-login="{{ _('Se reconnecter') }}"
+   data-msg-reload="{{ _('Recharger la page') }}"
+   data-msg-expired="{{ _('Session expirée : le code « {code} » n’a pas été traité. Reconnectez-vous, puis scannez-le de nouveau.') }}"
+   {% if writes %}
+   data-msg-network="{{ _('Le code « {code} » n’a pas été traité : le serveur ne répond pas. Vérifiez la connexion, puis scannez-le de nouveau.') }}"
+   data-msg-timeout="{{ _('Le code « {code} » n’a pas été traité : le serveur met trop de temps à répondre. Vérifiez la liste avant de le scanner de nouveau.') }}"
+   data-msg-denied="{{ _('Le code « {code} » n’a pas été traité : la session a expiré ou la page est trop ancienne. Rechargez la page, puis scannez-le de nouveau.') }}"
+   data-msg-refused="{{ _('Le code « {code} » a été refusé : il est peut-être mal transmis. Vérifiez l’étiquette, puis scannez-le de nouveau.') }}"
+   data-msg-maintenance="{{ _('biblyO est en maintenance : le code « {code} » n’a pas été traité. Réessayez dans quelques minutes.') }}"
+   data-msg-server="{{ _('Erreur du serveur : le code « {code} » n’a pas été traité. Réessayez ; si l’erreur revient, signalez-la à l’administrateur.') }}"
+   {% else %}
+   data-msg-network="{{ _('Le code « {code} » n’a pas pu être vérifié : le serveur ne répond pas. Vérifiez la connexion, puis réessayez.') }}"
+   data-msg-timeout="{{ _('Le code « {code} » n’a pas pu être vérifié : le serveur met trop de temps à répondre. Réessayez.') }}"
+   data-msg-denied="{{ _('Le code « {code} » n’a pas pu être vérifié : la session a expiré ou la page est trop ancienne. Rechargez la page, puis scannez-le de nouveau.') }}"
+   data-msg-refused="{{ _('Le code « {code} » a été refusé : il est peut-être mal transmis. Vérifiez l’étiquette, puis réessayez.') }}"
+   data-msg-maintenance="{{ _('biblyO est en maintenance : le code « {code} » n’a pas été vérifié. Réessayez dans quelques minutes.') }}"
+   data-msg-server="{{ _('Erreur du serveur : le code « {code} » n’a pas été vérifié. Réessayez ; si l’erreur revient, signalez-la à l’administrateur.') }}"
+   {% endif %}></p>
+{%- endmacro %}

@@ -3,8 +3,11 @@
 // par un dans l'ordre. Le serveur décide de tout le reste, y compris de faire attendre les codes pendant un choix.
 // Un scan part de `scanner`, pas du formulaire : sous WebKit et Firefox, un bouton cliqué ne prend pas le focus, et
 // htmx enverrait le scan suivant à l'adresse de ce bouton (« Valider », « Annuler »…).
+// L9 : une douchette qui envoie deux touches finales (Entrée puis Tab) ne doit pas emmener le focus sur un bouton
+// (« Confirmer le prêt ») où l'Entrée du scan suivant l'activerait ; un envoi en échec est dit, avec le code.
 document.addEventListener("alpine:init", function () {
   var DOUBLE_SCAN_MS = 1500;
+  var SETTLE_MS = 300;
   Alpine.data("counter", function () {
     return {
       queue: [],
@@ -12,10 +15,11 @@ document.addEventListener("alpine:init", function () {
       lastAt: 0,
       busy: false,
       after: null,
+      current: "",
       init: function () {
         var self = this;
         // « Nouveau prêt » : la préparation gardée dans cet onglet est oubliée, rien n'est proposé ensuite.
-        if (this.$el.hasAttribute("data-nouveau")) {
+        if (this.$root.hasAttribute("data-nouveau")) {
           try { sessionStorage.removeItem("biblyo.comptoir"); } catch (error) { /* stockage indisponible */ }
         }
         this.resume();
@@ -25,7 +29,24 @@ document.addEventListener("alpine:init", function () {
           if (elt && elt.tagName === "BUTTON") self.lastValue = "";
         });
         this.$refs.form.addEventListener("htmx:afterRequest", function (event) {
-          if (event.detail.elt === self.$refs.scanner) self.done();
+          if (event.detail.elt !== self.$refs.scanner) return;
+          if (event.detail.successful) self.status("clear");
+          self.done();
+        });
+        // Session expirée : le code reste affiché, avec « Se reconnecter », au lieu d'un départ silencieux.
+        self.$refs.scanner.addEventListener("htmx:beforeOnLoad", function (event) {
+          var status = window.biblyoScanStatus;
+          if (!status || !status.expired(event)) return;
+          event.preventDefault();
+          self.status("expired", self.current);
+        });
+        ["htmx:responseError", "htmx:sendError", "htmx:timeout"].forEach(function (name) {
+          self.$refs.scanner.addEventListener(name, function (event) {
+            var code = self.current;
+            var status = window.biblyoScanStatus;
+            if (!status) return;
+            self.status(status.kind(event), code, function () { self.lastValue = ""; self.queue.push(code); self.pump(); });
+          });
         });
         // Un bouton qui envoie sa requête se désactive et perd le focus : sans ceci, un code scanné à cet instant
         // partirait dans le vide. Le focus revient au champ tout de suite ; le scan attend son tour (hx-sync).
@@ -54,12 +75,13 @@ document.addEventListener("alpine:init", function () {
       enter: function () {
         var value = this.$refs.field.value.trim();
         this.$refs.field.value = "";
-        if (!value) return;
+        if (!value) return;  // seconde touche finale d'une même lecture (CR+LF, Tab puis Entrée) : rien ne part
         // Retours (L8) : le même code lu deux fois de suite (douchette qui rebondit) est ignoré la seconde fois, au
         // lieu d'afficher « rien à rendre ». Un clic sur un bouton (« Annuler »…) réarme la lecture. Au comptoir,
         // le serveur répond déjà « déjà dans la liste ».
         var now = Date.now();
-        var guarded = this.$el.querySelector("[data-double-scan]") !== null;
+        // `$root` : le composant, et non le champ qui reçoit la touche (`$el` dans une méthode appelée par un événement).
+        var guarded = this.$root.querySelector("[data-double-scan]") !== null;
         if (guarded && value === this.lastValue && now - this.lastAt < DOUBLE_SCAN_MS) { this.echo(); return; }
         this.lastValue = value;
         this.lastAt = now;
@@ -68,12 +90,24 @@ document.addEventListener("alpine:init", function () {
       },
       // Une douchette réglée pour finir par Tab : le code part comme avec Entrée, le focus reste dans le champ.
       tab: function (event) {
-        if (!this.$refs.field.value.trim()) return;
+        if (!this.$refs.field.value.trim()) {
+          // Entrée puis Tab : ce Tab appartient à la lecture (il arrive avant la réponse), il ne quitte pas le champ.
+          // Un Tab tapé à la main après la réponse garde son rôle : aller au bouton suivant.
+          if (this.busy && Date.now() - this.lastAt < SETTLE_MS) event.preventDefault();
+          return;
+        }
         event.preventDefault();
         this.enter();
       },
+      // Message d'état d'un scan (scanner.js) : en cours, ou échec expliqué avec le code et « Réessayer ».
+      status: function (kind, code, retry) {
+        var zone = this.$root.querySelector("[data-scan-status]");
+        var status = window.biblyoScanStatus;
+        if (!zone || !status) return;
+        if (kind === "clear") status.clear(zone); else status.show(zone, kind, code, retry);
+      },
       echo: function () {
-        var zone = this.$el.querySelector("[data-double-scan]");
+        var zone = this.$root.querySelector("[data-double-scan]");
         if (!zone) return;
         zone.textContent = "";
         window.setTimeout(function () { zone.textContent = zone.getAttribute("data-double-scan"); }, 40);
@@ -81,7 +115,8 @@ document.addEventListener("alpine:init", function () {
       pump: function () {
         if (this.busy || !this.queue.length) return;
         this.busy = true;
-        this.$refs.code.value = this.queue.shift();
+        this.current = this.queue.shift();
+        this.$refs.code.value = this.current;
         htmx.trigger(this.$refs.scanner, "scan");
       },
       // Le champ garde le focus, même quand un choix est demandé : un code scanné ensuite va en attente. Si le focus
@@ -102,7 +137,7 @@ document.addEventListener("alpine:init", function () {
         var self = this;
         var saved = null;
         try { saved = JSON.parse(sessionStorage.getItem("biblyo.comptoir") || "null"); } catch (error) { saved = null; }
-        if (!this.$el.hasAttribute("data-reprise") || !saved || Date.now() - saved.at > 30 * 60 * 1000) { this.remember(); return; }
+        if (!this.$root.hasAttribute("data-reprise") || !saved || Date.now() - saved.at > 30 * 60 * 1000) { this.remember(); return; }
         var reader = saved.fields.filter(function (pair) { return pair[0] === "lecteur"; });
         if (!reader.length) { this.remember(); return; }
         // Proposée, jamais reprise : le serveur affiche « Reprendre ce lecteur » ou « Choisir un autre lecteur ».
