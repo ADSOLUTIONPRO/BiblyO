@@ -52,6 +52,27 @@ intégrité et schéma. Sur un échec, la base n'est pas modifiée.
 - Supprimer les dossiers `data` ou `sauvegardes`.
 - Utiliser l'étiquette `latest` : chaque installation désigne une version précise.
 
+## De la version 1.2.0 ou 1.2.1 à la version 1.2.2
+
+Correctif de sécurité de l'image, **sans migration** : la base reste en révision **0014**, rien n'y est écrit par la
+mise à jour. Depuis 1.2.0, on passe directement à 1.2.2 (elle contient le correctif du scanner de 1.2.1).
+
+1. **Sauvegarder** (étape 2) et vérifier la sauvegarde : « révision 0014 ». Noter le nombre de livres, de codes-barres
+   et de prêts en cours.
+2. **Changer de version** (étape 3) : `ghcr.io/adsolutionpro/biblyo:1.2.0` (ou `1.2.1`) →
+   `ghcr.io/adsolutionpro/biblyo:1.2.2`.
+3. **Pas d'étape 4** : le conteneur 1.2.2 démarre **sain** directement ; `biblyo db status` affiche « Révision
+   courante : 0014 ». Ne pas lancer `biblyo db upgrade` (il n'aurait rien à faire).
+4. **Vérifier** : état sain ; mêmes chiffres qu'avant ; **Scanner** → taper le code d'un livre puis Entrée : la fiche
+   s'ouvre avec ses actions ; un prêt et un retour au comptoir.
+
+### Retour à la version précédente
+
+YAML : remettre l'ancienne ligne `image:` (1.2.0 ou 1.2.1), **Construire**. Même révision 0014 : **aucune
+restauration**, les codes-barres et les prêts faits sous 1.2.2 restent. Cette suite (1.2.0 publiée → 1.2.2 → prêts et
+retours → retour à 1.2.0) a été éprouvée avant la publication, puis sur l'image publiée : voir
+[`rapports/RECETTE-1.2.2.md`](rapports/RECETTE-1.2.2.md).
+
 ## De la version 1.2.0 à la version 1.2.1
 
 Correctif du scanner, **sans migration** : la base reste en révision **0014**, rien n'y est écrit par la mise à jour.

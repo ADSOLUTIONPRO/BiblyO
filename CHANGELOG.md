@@ -1,5 +1,14 @@
 # Notes de version
 
+## 1.2.2
+
+**Correctif de sécurité de l'image.** La bibliothèque de compression Zstandard de Debian (`libzstd1`) passe à la
+version corrigée par Debian 13 (`1.5.7+dfsg-1+deb13u1`, CVE-2026-124851, divulgation de mémoire par un tampon non
+initialisé). OpenSSL est lié à cette bibliothèque (décompression des certificats TLS) : les appels
+HTTPS sortants de l'enrichissement peuvent y passer. Rien d'autre ne change : mêmes
+fonctions que 1.2.1 (dont le correctif du scanner), même socle épinglé, aucun autre paquet modifié. Aucun changement de
+schéma (révision **0014**) : de 1.2.0 ou de 1.2.1, la mise à jour ne change que l'image.
+
 ## 1.2.1
 
 **Correctif du scanner.** Avec une douchette qui envoie deux touches finales après le code (Tab puis Entrée, ou CR+LF),

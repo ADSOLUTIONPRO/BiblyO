@@ -1,7 +1,7 @@
 # Mettre en service la douchette et les étiquettes
 
-Pour une bénévole ou un bénévole, sur un ordinateur de la bibliothèque, à partir de la version 1.2.0 (1.2.1 conseillée :
-correctif du scanner). Comptez une heure la première fois, à deux. Rien ici ne demande de compétence technique ; chaque étape se vérifie à l'écran avant la
+Pour une bénévole ou un bénévole, sur un ordinateur de la bibliothèque, à partir de la version 1.2.0 (1.2.1 ou suivante
+conseillée : correctif du scanner). Comptez une heure la première fois, à deux. Rien ici ne demande de compétence technique ; chaque étape se vérifie à l'écran avant la
 suivante.
 
 **À avoir sous la main** : la douchette (USB ou Bluetooth) et **son manuel** (les codes de réglage y sont imprimés), une

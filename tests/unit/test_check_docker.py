@@ -114,6 +114,7 @@ def test_invalid_compose_is_reported(text):
         ("LABEL org.opencontainers.image.revision=$BIBLYO_COMMIT\n", "", "commit"),
         ('"zlib1g=${ZLIB1G_VERSION}"', "zlib1g", "version exacte"),
         ('"zlib1g=${ZLIB1G_VERSION}"', '"zlib1g=${ZLIB1G_VERSION}" curl', "version exacte"),
+        ('"libzstd1=${LIBZSTD1_VERSION}"', "libzstd1", "version exacte"),
         ("--only-upgrade ", "", "--only-upgrade"),
         ("/var/lib/apt/lists/* ", "", "index d'apt"),
     ],

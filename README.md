@@ -15,7 +15,7 @@ exports complets, codes-barres et étiquettes A4, scanner universel à la douche
 ## Image Docker
 
 ```sh
-docker pull ghcr.io/adsolutionpro/biblyo:1.2.1
+docker pull ghcr.io/adsolutionpro/biblyo:1.2.2
 ```
 
 Image `linux/amd64`, construite par GitHub Actions depuis l'étiquette de version, après les tests et une recette
