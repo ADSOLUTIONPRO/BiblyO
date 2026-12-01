@@ -30,8 +30,10 @@
 {{ textarea("notes", _("Notes internes"), values.get("notes", ""), error=errors.get("notes", "")) }}
 {%- endmacro %}
 
-{% macro edition_fields(values, errors, language_options, role_options, rows) %}
-{{ field("isbn", _("ISBN"), values.get("isbn", ""), error=errors.get("isbn", ""), help=_("10 ou 13 chiffres, avec ou sans tirets. Plusieurs : séparez-les par une virgule. Aucun : laissez vide."), inputmode="text") }}
+{% macro edition_fields(values, errors, language_options, role_options, rows, profile="book") %}
+{% if profile in ("book", "other") or values.get("isbn") %}
+{{ field("isbn", _("ISBN"), values.get("isbn", ""), error=errors.get("isbn", ""), help=_("10 ou 13 chiffres, avec ou sans tirets. Plusieurs : séparez-les par une virgule. Aucun : laissez vide (l’ISBN n’est jamais obligatoire)."), inputmode="text") }}
+{% endif %}
 <div class="grid g2">
   {{ suggest_field("editeur", _("Éditeur"), "editeurs", values.get("editeur", ""), errors.get("editeur", "")) }}
   {{ suggest_field("collection", _("Collection"), "collections", values.get("collection", ""), errors.get("collection", "")) }}
@@ -46,4 +48,22 @@
 </div>
 {{ contributor_rows("edition_contributeur", _("Contributeurs propres à cette édition : traducteur, illustrateur…"), role_options, rows, errors) }}
 {{ textarea("notes_edition", _("Notes sur l’édition"), values.get("notes_edition", "")) }}
+{%- endmacro %}
+
+{# Lot L10 : champs propres au profil du document. Absents du formulaire, ils restent tels quels. #}
+{% macro edition_profile_fields(values, errors, profile) %}
+{% if profile == "periodical" %}
+<fieldset class="fld"><legend>{{ _("Fascicule") }}</legend>
+<div class="grid g3">
+  {{ field("numero_fascicule", _("Numéro du fascicule"), values.get("numero_fascicule", ""), error=errors.get("numero_fascicule", ""), help=_("Tel qu’imprimé : « 312 », « 312-313 ».")) }}
+  {{ field("volume_periodique", _("Volume"), values.get("volume_periodique", ""), error=errors.get("volume_periodique", "")) }}
+  {{ field("hors_serie", _("Hors-série"), values.get("hors_serie", ""), error=errors.get("hors_serie", ""), help=_("Son numéro ou son titre.")) }}
+</div>
+</fieldset>
+{% elif profile == "rare_book" %}
+<div class="grid g2">
+  {{ field("imprimeur", _("Imprimeur"), values.get("imprimeur", ""), error=errors.get("imprimeur", "")) }}
+  {{ field("lieu", _("Lieu de publication"), values.get("lieu", ""), error=errors.get("lieu", ""), help=_("S’il est connu.")) }}
+</div>
+{% endif %}
 {%- endmacro %}

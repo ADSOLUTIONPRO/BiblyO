@@ -1,0 +1,63 @@
+{% extends layout %}
+{% from "components/layout.html" import page_header %}
+{% from "components/buttons.html" import button, link_button %}
+{% from "components/feedback.html" import alert, badge %}
+{% from "condition/fragments/book.html" import book as draw, finding_text, photos %}
+{% block title %}{{ _("Carnet d’état") }} — {{ state.title }} — biblyO{% endblock %}
+{% block content %}
+{% call page_header(_("Carnet d’état"), state.title ~ " · " ~ state.barcode, "she", "eye") %}
+  {{ link_button(_("Fiche de l’exemplaire"), "/exemplaires/" ~ state.copy_id, "g", "undo") }}
+{% endcall %}
+{% if state.inspection %}{{ alert(_("Le dernier constat demande une inspection (anomalie sanitaire, réserve au retour ou doute signalé)."), "late") }}{% endif %}
+<div class="grid g2">
+  <section class="card" aria-labelledby="carnet-etat"><div class="card-b stack">
+    <h2 class="m0" id="carnet-etat">{{ _("État actuel") }}</h2>
+    {% if state.reference %}
+    <p class="m0 row gap-s">{{ badge(state.reference.overall_label, state.reference.overall_badge) }}<span class="small muted">{{ _("constaté le {d}").format(d=state.reference.observed_at | datetime_short) }}</span></p>
+    {% if state.last and state.last.id != state.reference.id %}<p class="small m0">{{ _("Dernier constat ({k}, le {d}) : l’état n’y a pas été regardé.").format(k=state.last.kind_label, d=state.last.observed_at | datetime_short) }}</p>{% endif %}
+    {% else %}
+    <p class="m0">{{ _("Aucun constat d’état pour cet exemplaire. Rien n’est supposé : le premier constat se fait au prochain prêt, ou maintenant.") }}</p>
+    {% endif %}
+    {% if state.legacy_condition or state.legacy_note %}
+    <p class="small m0"><b>{{ _("État noté dans la fiche (ancien champ, non daté)") }}</b> : {{ state.legacy_condition or "—" }}{% if state.legacy_note %} · « {{ state.legacy_note }} »{% endif %}</p>
+    {% endif %}
+    <p class="m0 small muted">{{ _("Le statut administratif (« {s} ») est une autre chose : un livre peut être disponible et porter des défauts anciens.").format(s=status_label) }}</p>
+    <p class="m0 row gap-xs wrap"><b>{{ _("Pictogramme du catalogue") }} :</b> {{ badge(health.label, health.badge) }}{% if health.flags | length > 1 %} <span class="small muted">{{ _("et") }} {{ health.flag_labels[1:] | join(", ") | lower }}</span>{% endif %}</p>
+    {% if can_record %}
+    <div class="row gap-s wrap">
+      <form method="post" action="/exemplaires/{{ state.copy_id }}/etat/constat"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="type" value="{{ 'inspection' if state.reference else 'initial' }}">{{ button(_("Faire un contrôle") if state.reference else _("Faire le premier constat"), "p", "eye", type="submit") }}</form>
+      <form method="post" action="/exemplaires/{{ state.copy_id }}/etat/constat"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="type" value="repair">{{ button(_("Enregistrer une réparation"), "s", "gear", type="submit") }}</form>
+    </div>
+    {% for draft in state.drafts %}<p class="small m0">{{ _("Brouillon en cours ({k}) :").format(k=draft.kind_label) }} <a href="/etat/constats/{{ draft.id }}">{{ _("le reprendre") }}</a></p>{% endfor %}
+    {% endif %}
+    {% if can_repair and state.inspection %}
+    <form method="post" action="/exemplaires/{{ state.copy_id }}/etat/hors-pret" class="row gap-s wrap"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="motif" value="{{ _('Inspection demandée par le carnet d’état') }}">{{ button(_("Retirer temporairement du prêt (« En réparation »)"), "s", "alert", type="submit") }}</form>
+    {% endif %}
+  </div></section>
+  <section class="card" aria-labelledby="carnet-livre"><div class="card-b stack">
+    <h2 class="m0" id="carnet-livre">{{ _("Anomalies présentes") }}</h2>
+    {{ draw(book, _("Vues du livre")) }}
+    {% if present %}
+    <ul class="plain-list cond-list">{% for item in present %}<li class="cond-item" data-zone="{{ item.zone }}"><span class="cond-num" aria-hidden="true">{{ item.number }}</span><div class="min0">{{ finding_text(item) }}{{ photos(item.photos, _("Photo de l’anomalie n° {n}").format(n=item.number)) }}</div></li>{% endfor %}</ul>
+    {% else %}<p class="muted m0">{{ _("Aucune anomalie connue.") }}</p>{% endif %}
+  </div></section>
+</div>
+<section class="card mt-s" aria-labelledby="carnet-entretien"><div class="card-b stack">
+  <h2 class="m0" id="carnet-entretien">{{ _("Entretien") }}</h2>
+  <p class="small muted m0">{{ _("« À nettoyer », « réparation possible »… ne se déduisent jamais d’une note : une personne le décide ici, avec son nom et la date. La dernière décision fait foi.") }}</p>
+  {% if can_record %}
+  <form method="post" action="/exemplaires/{{ state.copy_id }}/etat/entretien" class="row gap-s wrap items-end">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    {% if state.last %}<input type="hidden" name="constat" value="{{ state.last.id }}">{% endif %}
+    <div class="fld"><label for="decision-entretien">{{ _("Décision") }}</label><select class="in" id="decision-entretien" name="decision">{% for code, label in care_actions %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></div>
+    <div class="fld grow"><label for="note-entretien">{{ _("Note (facultative)") }}</label><input class="in" id="note-entretien" name="note" maxlength="300"></div>
+    {{ button(_("Enregistrer la décision"), "s", "check", type="submit") }}
+  </form>
+  {% endif %}
+  {% if decisions %}<ul class="plain small">{% for item in decisions %}<li><b>{{ item.label }}</b> · {{ item.created_at | datetime_short }}{% if item.note %} · « {{ item.note }} »{% endif %}</li>{% endfor %}</ul>{% endif %}
+</div></section>
+<section class="card mt-s" aria-labelledby="carnet-histoire"><div class="card-b stack">
+  <h2 class="m0" id="carnet-histoire">{{ _("Historique des constats") }}</h2>
+  {% include "condition/fragments/timeline.html" %}
+</div></section>
+{% endblock %}

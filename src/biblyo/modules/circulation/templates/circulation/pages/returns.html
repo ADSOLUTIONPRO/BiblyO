@@ -36,4 +36,5 @@
     <div id="retours-lignes" aria-live="polite">{% for line in lines %}{% include "circulation/fragments/return_line.html" %}{% endfor %}</div>
   </form>
 </div>
+{% include "condition/fragments/dialog.html" ignore missing %}
 {% endblock %}

@@ -11,11 +11,9 @@ import pytest
 from biblyo.core.ids import new_public_id
 from biblyo.core.text import normalize, sort_name, split_terms, title_sort
 from biblyo.modules.catalogue.rules import (
-    COMPLETENESS_FIELDS,
     COVER_PALETTE_SIZE,
     InvalidVolume,
     Volume,
-    completeness,
     cover_color,
     format_volume,
     parse_volume,
@@ -102,18 +100,6 @@ def test_format_volume():
     assert format_volume(None, "HS 2") == "HS 2"
     assert format_volume(3.0, "Intégrale 3") == "Intégrale 3"
     assert format_volume(None, None) == ""
-
-
-def test_completeness_weights_add_up_to_100():
-    assert sum(weight for _key, _label, weight in COMPLETENESS_FIELDS) == 100
-
-
-def test_completeness_reports_what_is_missing():
-    assert completeness({})[0] == 0
-    score, missing = completeness({"isbn": True, "contributors": True})
-    assert score == 30
-    assert "ISBN" not in missing and "Résumé" in missing
-    assert completeness({key: True for key, _label, _weight in COMPLETENESS_FIELDS}) == (100, [])
 
 
 def test_cover_color_is_stable_and_ignores_accents():

@@ -32,6 +32,7 @@ FILTERS: dict[str, str] = {
     "a-verifier": _("À vérifier"),
     "completes": _("Complètes"),
     "doublons": _("Doublons et éditions"),
+    "metadonnees": _("Métadonnées incomplètes"),
 }
 PAGE_SIZE = 40
 
@@ -131,6 +132,29 @@ def tally(links: Iterable[LinkFact], confirmed: Iterable[float], is_multi: Calla
 
 
 @dataclass(frozen=True)
+class InfoStats:
+    """Second indicateur d'une série (L10-D) : la complétude de ses **notices**, chacune comptée une seule fois quels
+    que soient ses exemplaires et ses éditions. Les notices archivées n'entrent pas ; celles sans exemplaire, si."""
+
+    works: int = 0
+    average: int = 0
+    complete: int = 0  # 100 %, rien à vérifier
+    partial: int = 0  # des manques
+    to_check: int = 0  # rien ne manque, mais une information est incertaine
+    without_copy: int = 0
+    next_work_id: int | None = None  # la notice la moins complète : « compléter la suivante »
+    to_complete: tuple[tuple[int, str, int], ...] = ()  # (œuvre, titre, pourcentage), les moins complètes d'abord
+
+    @property
+    def caption(self) -> str:
+        if not self.works:
+            return _("Aucune notice")
+        return _("{percent} % des informations bibliographiques · {n} notices").format(
+            percent=self.average, n=self.works
+        )
+
+
+@dataclass(frozen=True)
 class SeriesCard:
     id: int
     title: str
@@ -142,6 +166,8 @@ class SeriesCard:
     copies: int
     counts: Tally
     strip: tuple[StripItem, ...]
+    info: InfoStats = InfoStats()
+    health: Any = None  # condition.care.HealthSummary : état physique de ses exemplaires
 
     @property
     def present(self) -> int:
@@ -210,6 +236,101 @@ class SeriesCard:
 
     def matches(self, filter_code: str) -> bool:
         return self.counts.matches(filter_code)
+
+
+def info_by_series(session: Session, series_ids: list[int]) -> dict[int, InfoStats]:
+    """Complétude des notices de chaque série : moyenne des pourcentages rangés (`works.completeness`), chaque œuvre une
+    fois ; les notices complètes, partielles, à vérifier ; les notices sans exemplaire actif."""
+    if not series_ids:
+        return {}
+    rows = list(
+        session.execute(
+            select(
+                WorkSeries.series_id, Work.id, Work.title, Work.completeness, Work.completeness_missing,
+                Work.completeness_review,
+            )
+            .join(Work, Work.id == WorkSeries.work_id)
+            .where(WorkSeries.series_id.in_(series_ids), Work.status == "active")
+            .order_by(Work.completeness, Work.title_sort, Work.id)
+        )
+    )  # fmt: skip
+    with_copy = set(
+        session.scalars(
+            select(Edition.work_id)
+            .join(Copy, Copy.edition_id == Edition.id)
+            .where(Edition.work_id.in_([row[1] for row in rows]), Copy.status.not_in(tuple(ACTIVE_COPY_EXCLUDED)))
+        )
+    )
+    grouped: dict[int, list[Any]] = defaultdict(list)
+    for row in rows:
+        grouped[row[0]].append(row)
+    out: dict[int, InfoStats] = {}
+    for series_id in series_ids:
+        mine = list({row[1]: row for row in grouped.get(series_id, [])}.values())  # une œuvre, une fois
+        if not mine:
+            out[series_id] = InfoStats()
+            continue
+        complete = [row for row in mine if row[3] >= 100 and not row[4] and not row[5]]
+        to_check = [row for row in mine if not row[4] and row[5]]
+        pending = [row for row in mine if row not in complete]
+        out[series_id] = InfoStats(
+            works=len(mine),
+            average=round(sum(row[3] for row in mine) / len(mine)),
+            complete=len(complete),
+            partial=len(mine) - len(complete) - len(to_check),
+            to_check=len(to_check),
+            without_copy=sum(1 for row in mine if row[1] not in with_copy),
+            next_work_id=pending[0][1] if pending else None,
+            to_complete=tuple((row[1], row[2], row[3]) for row in pending[:12]),
+        )
+    return out
+
+
+def health_by_series(session: Session, series_ids: list[int]) -> dict[int, Any]:
+    """État physique des exemplaires actifs de chaque série (carnet L9-B et décisions d'entretien)."""
+    from biblyo.modules.condition import care
+
+    rows = list(
+        session.execute(
+            select(WorkSeries.series_id, Copy.id)
+            .join(Edition, Edition.work_id == WorkSeries.work_id)
+            .join(Copy, Copy.edition_id == Edition.id)
+            .join(Work, Work.id == WorkSeries.work_id)
+            .where(
+                WorkSeries.series_id.in_(series_ids),
+                Work.status == "active",
+                Copy.status.not_in(tuple(ACTIVE_COPY_EXCLUDED)),
+            )
+        )
+    )
+    states = care.healths(session, [copy_id for _series, copy_id in rows])
+    by_series: dict[int, list[int]] = defaultdict(list)
+    for series_id, copy_id in rows:
+        by_series[series_id].append(copy_id)
+    from biblyo.modules.holdings.repository import on_loan
+
+    out_ids = set(on_loan(session, [copy_id for _series, copy_id in rows]))
+    statuses = dict(session.execute(select(Copy.id, Copy.status).where(Copy.id.in_([c for _s, c in rows]))).all())
+    available = {copy_id for copy_id, status in statuses.items() if status == "available" and copy_id not in out_ids}
+    summaries = {}
+    for series_id in series_ids:
+        mine = list(dict.fromkeys(by_series.get(series_id, [])))  # un exemplaire, une fois
+        summaries[series_id] = care.summarize((states[copy_id] for copy_id in mine), len(set(mine) & available))
+    return summaries
+
+
+def metadata_incomplete_ids(session: Session) -> set[int]:
+    """Séries dont au moins une notice active n'est pas entièrement documentée."""
+    return set(
+        session.scalars(
+            select(WorkSeries.series_id)
+            .join(Work, Work.id == WorkSeries.work_id)
+            .where(
+                Work.status == "active",
+                (Work.completeness < 100) | (Work.completeness_missing > 0) | (Work.completeness_review > 0),
+            )
+        )
+    )
 
 
 def _links_by_series(session: Session, series_ids: list[int] | None = None) -> dict[int, list[_Link]]:
@@ -302,6 +423,8 @@ def _build_card(
     editions: dict[int, int],
     copies: dict[int, int],
     states: Mapping[int, WorkCounts] | None = None,
+    info: InfoStats | None = None,
+    health: Any = None,
 ) -> SeriesCard:
     states = states or {}
     by_number: dict[float, list[_Link]] = defaultdict(list)
@@ -343,6 +466,8 @@ def _build_card(
         copies=sum(copies.get(link.work_id, 0) for link in links),
         counts=counts,
         strip=tuple(strip_items),
+        info=info or InfoStats(),
+        health=health,
     )
 
 
@@ -365,8 +490,19 @@ def _cards_of(session: Session, series_ids: list[int]) -> list[SeriesCard]:
     editions = _edition_counts(session, series_ids)
     copies = _copy_counts(session, series_ids)
     states = for_works(session, [link.work_id for items in links.values() for link in items])
+    info = info_by_series(session, series_ids)
+    health = health_by_series(session, series_ids)
     return [
-        _build_card(found[series_id], links.get(series_id, []), confirmed.get(series_id, {}), editions, copies, states)
+        _build_card(
+            found[series_id],
+            links.get(series_id, []),
+            confirmed.get(series_id, {}),
+            editions,
+            copies,
+            states,
+            info.get(series_id),
+            health.get(series_id),
+        )
         for series_id in series_ids
         if series_id in found
     ]
@@ -443,7 +579,11 @@ def list_series(session: Session, query: str = "", filter_code: str = "", page: 
     series_ids = ordered_series_ids(session, term)
     counts = classify(series_ids, load_facts(session, with_duplicates=filter_code == "doublons"))
     incomplete = sum(1 for item in counts.values() if item.missing > 0)
-    matching = [series_id for series_id in series_ids if counts[series_id].matches(filter_code)]
+    if filter_code == "metadonnees":
+        wanted = metadata_incomplete_ids(session)
+        matching = [series_id for series_id in series_ids if series_id in wanted]
+    else:
+        matching = [series_id for series_id in series_ids if counts[series_id].matches(filter_code)]
     pages = max(1, -(-len(matching) // PAGE_SIZE))
     current = min(max(page, 1), pages)
     start = (current - 1) * PAGE_SIZE
@@ -568,7 +708,8 @@ def detail(session: Session, series_id: int) -> SeriesDetail | None:
     confirmed = _confirmed_by_series(session, only).get(series_id, {})
     work_ids = [link.work_id for link in links]
     states = for_works(session, work_ids)
-    card = _build_card(series, links, confirmed, _edition_counts(session, only), _copy_counts(session, only), states)
+    card = _build_card(series, links, confirmed, _edition_counts(session, only), _copy_counts(session, only), states,
+                       info_by_series(session, only).get(series_id), health_by_series(session, only).get(series_id))
     editions, totals = _editions_of(session, work_ids)
     in_use = bool(
         session.scalar(select(func.count()).select_from(WorkSeries).where(WorkSeries.series_id == series_id))

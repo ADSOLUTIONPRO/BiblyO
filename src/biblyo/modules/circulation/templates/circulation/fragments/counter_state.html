@@ -141,6 +141,7 @@
       {% if line.due_on %}<input type="hidden" name="calcul_{{ line.copy_id }}" value="{{ line.computed_due or line.due_on }}"><label class="small nowrap">{{ _("Retour") }} <input class="in in-sm" type="date" name="retour_{{ line.copy_id }}" value="{{ line.chosen_due or line.due_on }}" aria-label="{{ _('Date de retour de') }} {{ line.title }}" hx-post="/comptoir/etat" hx-trigger="change"></label>{% endif %}
       <button type="submit" class="btn btn-g btn-sm" name="retirer" value="{{ line.copy_id }}" hx-post="/comptoir/etat" formaction="/comptoir/etat" aria-label="{{ _('Retirer de la sélection') }} {{ line.title }}">{{ icon("x", 14) }}<span>{{ _("Retirer") }}</span></button>
     </div>
+    {% if line.condition %}{% include "condition/fragments/counter_line.html" %}{% endif %}
     {% else %}
     <p class="muted m0">{{ _("Aucun livre choisi. Cherchez-le ci-dessous, ou scannez-le.") if view.books else _("Aucun livre choisi.") }}</p>
     {% endfor %}

@@ -6,7 +6,8 @@
 {% from "components/catalogue.html" import cover, mini, crumbs, fact %}
 {% from "components/icons.html" import icon %}
 {% from "components/availability.html" import copy_badge, work_summary %}
-{% from "catalogue/fragments/fields.html" import identity_fields, series_fields, content_fields, edition_fields %}
+{% from "catalogue/fragments/fields.html" import identity_fields, series_fields, content_fields, edition_fields, edition_profile_fields %}
+{% from "catalogue/fragments/metadata.html" import quality_panel, dates_section, identifiers_section with context %}
 {% set base = "/catalogue/notices/" ~ notice.id %}
 {% macro section_card(key, title, editable=True, extra="") %}
 <section class="card" id="sec-{{ key }}" aria-labelledby="titre-{{ key }}">
@@ -73,14 +74,16 @@
     <div class="hero-people">{% for person in notice.contributors %}<a class="b" href="/catalogue/contributeurs/{{ person.agent_id }}">{{ person.name }}</a> <span class="faint">{{ person.role_label | lower }}</span>{% if not loop.last %} · {% endif %}{% endfor %}</div>
     {% endif %}
     {% if notice.series %}
-    <a class="btn btn-g btn-sm self-start hero-series" href="/catalogue/series/{{ notice.series.series_id }}">{{ icon("series", 15) }}<span>{{ notice.series.title }}{% if notice.series.volume_text %} · {{ _("tome") }} {{ notice.series.volume_text }}{% endif %} — {{ _("voir la série") }}</span></a>
+    <a class="btn btn-g btn-sm self-start hero-series" href="/catalogue/series/{{ notice.series.series_id }}">{{ icon("series", 15) }}<span>{{ notice.series.title }}{% if notice.series.volume_text %} · {{ _("numéro") if notice.profile == "periodical" else _("tome") }} {{ notice.series.volume_text }}{% endif %} — {{ _("voir le périodique") if notice.profile == "periodical" else _("voir la série") }}</span></a>
     {% endif %}
     {% set counts = notice.availability %}
     <div class="hero-avail">{{ work_summary(counts) }}{% if counts.next_due and not counts.available and counts.out %}<span class="muted small">{{ _("Prochain retour prévu le") }} {{ counts.next_due[8:10] }}/{{ counts.next_due[5:7] }}/{{ counts.next_due[:4] }}</span>{% endif %}</div>
     <div class="notice-facts">
-      {% if edition.publisher %}<span><span class="faint">{{ _("Éditeur") }}</span> <b>{{ edition.publisher.label }}</b></span>{% endif %}
-      {% if edition.year %}<span><span class="faint">{{ _("Année") }}</span> <b>{{ edition.year }}</b></span>{% endif %}
-      {% if edition.isbn13 %}<span><span class="faint">{{ _("ISBN") }}</span> <b class="mono">{{ edition.isbn13[0] }}</b></span>{% endif %}
+      {% if edition.publisher %}<span><span class="faint">{{ _("Éditeur") }}</span> <b>{{ edition.publisher.label }}</b></span>{% elif edition.printer %}<span><span class="faint">{{ _("Imprimeur") }}</span> <b>{{ edition.printer }}</b></span>{% endif %}
+      {% if edition.issue_number or edition.special_issue %}<span><span class="faint">{{ _("Numéro") }}</span> <b>{{ edition.issue_number or edition.special_issue }}</b></span>{% endif %}
+      {% if principal_dates.get(edition.id) %}<span><span class="faint">{{ _("Publication") }}</span> <b>{{ principal_dates[edition.id] }}</b></span>{% elif edition.year %}<span><span class="faint">{{ _("Année") }}</span> <b>{{ edition.year }}</b></span>{% endif %}
+      {% set main_panel = panels[edition.id] %}
+      {% for family in main_panel.families if family.is_expected and family.values %}<span><span class="faint">{{ family.label }}</span> <b class="mono">{{ family.values[0].value }}</b></span>{% endfor %}
       <span><span class="faint">{{ _("Éditions") }}</span> <b>{{ notice.editions | length }}</b></span>
       <span><span class="faint">{{ _("Exemplaires") }}</span> <b>{{ notice.copies | length }}</b></span>
     </div>
@@ -170,13 +173,7 @@
   <section class="card" aria-labelledby="titre-qualite">
     <div class="card-h"><h2 id="titre-qualite">{{ _("Qualité de la notice") }}</h2></div>
     <div class="card-b">
-      <div class="row quality-row gap-m">
-        {{ ring(notice.completeness, _("Notice complète à") ~ " " ~ notice.completeness ~ " %", 76, "ok" if notice.completeness >= 80 else ("due" if notice.completeness >= 50 else "late")) }}
-        <div class="min0">
-          <b>{% if notice.completeness >= 80 %}{{ _("Notice complète") }}{% elif notice.completeness >= 50 %}{{ _("Notice à compléter") }}{% else %}{{ _("Notice très incomplète") }}{% endif %}</b>
-          <div class="muted small">{% if notice.missing %}{{ _("Manque :") }} {{ notice.missing | join(", ") }}{% else %}{{ _("Tous les champs clés sont renseignés.") }}{% endif %}</div>
-        </div>
-      </div>
+      {{ quality_panel(notice, base, can("catalogue.edit")) }}
       <div class="mt-s">
         <div class="eyebrow">{{ _("Provenance") }}</div>
         <span class="badge">{{ origin_label }}</span>
@@ -205,14 +202,14 @@
   {% endif %}
 
   {% if editing == "serie" %}
-    {% call section_card("serie", _("Série")) %}
+    {% call section_card("serie", _("Périodique") if notice.profile == "periodical" else _("Série")) %}
       {% call edit_form("serie", notice.version) %}{{ series_fields(values, errors) }}{% endcall %}
     {% endcall %}
   {% else %}
-    {% call section_card("serie", _("Série")) %}
+    {% call section_card("serie", _("Périodique") if notice.profile == "periodical" else _("Série")) %}
       <dl class="dlist">
-        {{ fact(_("Série"), notice.series.title if notice.series else "") }}
-        {{ fact(_("Tome"), notice.series.volume_text if notice.series else "") }}
+        {{ fact(_("Titre du périodique") if notice.profile == "periodical" else _("Série"), notice.series.title if notice.series else "") }}
+        {{ fact(_("Numéro (frise)") if notice.profile == "periodical" else _("Tome"), notice.series.volume_text if notice.series else "") }}
         {% if notice.series and notice.series.call_sequence %}{{ fact(_("Numéro interne de cote"), notice.series.call_sequence, mono=True) }}{% endif %}
       </dl>
     {% endcall %}
@@ -224,7 +221,8 @@
         <input type="hidden" name="_csrf" value="{{ csrf_token }}">
         <input type="hidden" name="version" value="{{ edition.version }}">
         <input type="hidden" name="edition_id" value="{{ edition.id }}">
-        {{ edition_fields(values, errors, language_options, role_options, rows.get("edition", [])) }}
+        {{ edition_fields(values, errors, language_options, role_options, rows.get("edition", []), notice.profile) }}
+        {{ edition_profile_fields(values, errors, notice.profile) }}
         <div class="form-actions">
           {{ button(_("Enregistrer"), "p", "check", type="submit") }}
           {{ link_button(_("Annuler"), base ~ "?onglet=notice&edition=" ~ edition.id ~ "#sec-publication", "g") }}
@@ -239,9 +237,20 @@
       </div>
       {% endif %}
       <dl class="dlist">
+        {% if notice.profile in ("book", "other") or edition.isbn13 %}
         {{ fact(_("ISBN-13"), edition.isbn13 | join(", "), mono=True) }}
         {{ fact(_("ISBN-10"), edition.isbn10 | join(", "), mono=True) }}
+        {% endif %}
+        {% if notice.profile == "periodical" or edition.issue_number or edition.special_issue %}
+        {{ fact(_("Numéro du fascicule"), edition.issue_number) }}
+        {{ fact(_("Volume"), edition.issue_volume) }}
+        {{ fact(_("Hors-série"), edition.special_issue) }}
+        {% endif %}
         {{ fact(_("Éditeur"), edition.publisher.label if edition.publisher else "") }}
+        {% if notice.profile == "rare_book" or edition.printer or edition.publication_place %}
+        {{ fact(_("Imprimeur"), edition.printer) }}
+        {{ fact(_("Lieu de publication"), edition.publication_place) }}
+        {% endif %}
         {{ fact(_("Collection"), (edition.collection.label ~ (" " ~ edition.collection_number if edition.collection_number else "")) if edition.collection else "") }}
         {{ fact(_("Édition"), edition.statement) }}
         {{ fact(_("Année"), edition.year) }}
@@ -256,6 +265,9 @@
       <p class="small mt-s"><a href="{{ base }}/couverture?edition={{ edition.id }}">{{ icon("upload", 14) }} {{ _("Couverture de cette édition : voir, ajouter, rechercher") }}</a></p>
     {% endcall %}
   {% endif %}
+
+  {{ dates_section(chronology, base, can("catalogue.edit") and not notice.is_archived, form_errors, form_values, open_form if not open_form.startswith("ident:") else "") }}
+  {{ identifiers_section(panels[edition.id], edition_label(edition) if notice.editions | length > 1 else "", base, can("catalogue.edit") and not notice.is_archived, form_errors, form_values, open_form[6:] if open_form.startswith("ident:") else "") }}
 
   {% if editing == "contenu" %}
     {% call section_card("contenu", _("Contenu")) %}
@@ -393,4 +405,9 @@
 <section class="card" aria-label="{{ _('Enrichissement') }}">{{ empty_state("enrich", _("Enrichissement indisponible"), _("Le module d’enrichissement est désactivé sur cette installation. Aucune donnée n’est simulée ici.")) }}</section>
 {% endif %}
 </div>
+{% if can("catalogue.edit") and not notice.is_archived %}
+<dialog class="modal modal-xl wiz-dialog" id="assistant-dialogue" aria-labelledby="assistant-titre">
+  <div id="assistant-corps"></div>
+</dialog>
+{% endif %}
 {% endblock %}

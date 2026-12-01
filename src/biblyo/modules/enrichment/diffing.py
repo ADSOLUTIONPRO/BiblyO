@@ -50,7 +50,9 @@ TEXT_ROLES: dict[str, str] = {
     "dessinateur": "artist",
     "coloriste": "colorist",
 }
-NEVER_PRECHECKED = frozenset({"isbn", "cover", "contributors", "summary", "keywords", "genres"})
+NEVER_PRECHECKED = frozenset({"isbn", "cover", "contributors", "summary", "keywords", "genres", "source_id"})
+#: Identifiant de la notice source, rangé parmi les identifiants de l'édition (L10-C4) : ARK BnF ou PPN Sudoc.
+SOURCE_SCHEMES = {"bnf": "ark_bnf", "sudoc": "ppn_sudoc"}
 
 
 @dataclass(frozen=True)
@@ -76,6 +78,7 @@ class LocalValues:
     physical_note: str = ""
     has_cover: bool = False
     cover_sha256: str = ""  # empreinte de la couverture actuelle : détecte un changement avant une annulation
+    source_ids: tuple[str, ...] = ()  # ARK BnF et PPN Sudoc déjà rangés parmi les identifiants de l'édition
     known_genres: tuple[str, ...] = ()  # genres de la taxonomie de la bibliothèque
 
 
@@ -415,6 +418,24 @@ def diff(local: LocalValues, candidate: Candidate, *, match_class: str, edition_
                     else _("Non annoncée par cette notice : la BnF sera interrogée, sans garantie d’image."),
                 )
             )
+
+    scheme = SOURCE_SCHEMES.get(candidate.source)
+    if scheme and candidate.external_id and edition_usable:
+        present = candidate.external_id in local.source_ids
+        diffs.append(
+            FieldDiff(
+                "edition",
+                "source_id",
+                _("ARK BnF") if scheme == "ark_bnf" else _("PPN Sudoc"),
+                ", ".join(local.source_ids),
+                candidate.external_id,
+                "001",
+                "identical" if present else "add",
+                False,
+                _("Identifiant de la notice source, ajouté aux identifiants de l’édition ; jamais précoché, il ne "
+                  "remplace aucun ISBN ni aucune date."),
+            )
+        )
 
     from_collection = (work.volume is not None and work.volume.origin.startswith("225")) or (
         work.volume is None and work.series is not None and work.series.origin.startswith("225")

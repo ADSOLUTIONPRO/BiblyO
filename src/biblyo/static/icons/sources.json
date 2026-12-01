@@ -57,6 +57,16 @@
     "upload": "upload",
     "users": "users",
     "x": "x",
-    "zoom": "zoom-in"
+    "zoom": "zoom-in",
+    "copies": "book-copy",
+    "wrench": "wrench",
+    "clean": "spray-can",
+    "examine": "scan-eye",
+    "damaged": "book-x",
+    "unknown": "circle-help",
+    "calendar": "calendar-days",
+    "hash": "hash",
+    "steps": "list-checks",
+    "good": "circle-check"
   }
 }

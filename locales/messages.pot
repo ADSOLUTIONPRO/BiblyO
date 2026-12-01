@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: biblyO VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-27 18:21+0100\n"
+"POT-Creation-Date: 2026-12-01 14:41+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,10 +17,20 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
+msgid " (prêt annulé)"
+msgstr ""
+
+msgid " (remarque, en attente de validation)"
+msgstr ""
+
 msgid " ; adresse de contact non renseignée : Open Library reste inactive"
 msgstr ""
 
 msgid " ; foyers et structures"
+msgstr ""
+
+#, python-brace-format
+msgid " du prêt n° {n}"
 msgstr ""
 
 #, python-brace-format
@@ -49,6 +59,74 @@ msgstr ""
 
 #, python-format
 msgid "%(n)s sélectionné(s)"
+msgstr ""
+
+#, python-format
+msgid "%(num)d aggravée"
+msgid_plural "%(num)d aggravées"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(num)d anomalie connue"
+msgid_plural "%(num)d anomalies connues"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(num)d champ encore à renseigner"
+msgid_plural "%(num)d champs encore à renseigner"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(num)d disponible"
+msgid_plural "%(num)d disponibles"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(num)d exemplaire"
+msgid_plural "%(num)d exemplaires"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(num)d exemplaire physique"
+msgid_plural "%(num)d exemplaires physiques"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(num)d information manque"
+msgid_plural "%(num)d informations manquent"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(num)d nouvelle"
+msgid_plural "%(num)d nouvelles"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(num)d photo est échue aujourd’hui."
+msgid_plural "%(num)d photos sont échues aujourd’hui."
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(num)d réparée"
+msgid_plural "%(num)d réparées"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid ""
+"(ouvre l’écran des couvertures ; la saisie non enregistrée est signalée "
+"avant de partir)"
+msgstr ""
+
+msgid "(principal pour ce document)"
 msgstr ""
 
 msgid "(vide)"
@@ -100,6 +178,9 @@ msgstr ""
 msgid "1. Donner un code-barres"
 msgstr ""
 
+msgid "1. L’anomalie"
+msgstr ""
+
 msgid "1. Saisir"
 msgstr ""
 
@@ -108,13 +189,22 @@ msgstr ""
 
 msgid ""
 "10 ou 13 chiffres, avec ou sans tirets. Plusieurs : séparez-les par une "
-"virgule. Aucun : laissez vide."
+"virgule. Aucun : laissez vide (l’ISBN n’est jamais obligatoire)."
 msgstr ""
 
 msgid "12, 12,5 ou un libellé : HS 2, Intégrale 1."
 msgstr ""
 
+msgid "12, 12,5 ou un libellé : HS 2."
+msgstr ""
+
+msgid "1er trimestre"
+msgstr ""
+
 msgid "2. Imprimer les étiquettes"
+msgstr ""
+
+msgid "2. Sa gravité"
 msgstr ""
 
 msgid "2. Sources interrogées"
@@ -126,6 +216,9 @@ msgstr ""
 msgid "2026, 03/2026 ou 14/03/2026."
 msgstr ""
 
+msgid "2e trimestre"
+msgstr ""
+
 msgid "2e édition, édition collector…"
 msgstr ""
 
@@ -135,13 +228,22 @@ msgstr ""
 msgid "3. Foyer créé"
 msgstr ""
 
+msgid "3. Position précise"
+msgstr ""
+
 msgid "3. Résultats"
 msgstr ""
 
 msgid "31/08/2027."
 msgstr ""
 
+msgid "3e trimestre"
+msgstr ""
+
 msgid "4. Comparer les éditions"
+msgstr ""
+
+msgid "4e trimestre"
 msgstr ""
 
 msgid "6. Aperçu avant application"
@@ -160,6 +262,9 @@ msgstr ""
 msgid "AAAA-MM ou AAAA-MM-JJ, si elle est connue."
 msgstr ""
 
+msgid "ARK BnF"
+msgstr ""
+
 msgid "Abandonner"
 msgstr ""
 
@@ -172,6 +277,12 @@ msgstr ""
 msgid "Abandonner cette préparation"
 msgstr ""
 
+msgid "Abandonner cette saisie"
+msgstr ""
+
+msgid "Abandonner le brouillon"
+msgstr ""
+
 msgid "Abandonné"
 msgstr ""
 
@@ -182,6 +293,9 @@ msgid "Abîmé"
 msgstr ""
 
 msgid "Abîmée"
+msgstr ""
+
+msgid "Acceptable"
 msgstr ""
 
 msgid "Accepter métadonnées et couvertures"
@@ -272,6 +386,9 @@ msgstr ""
 msgid "Administration"
 msgstr ""
 
+msgid "Administrer le référentiel des anomalies, la conservation et les réglages"
+msgstr ""
+
 msgid "Adolescents"
 msgstr ""
 
@@ -314,12 +431,24 @@ msgstr ""
 msgid "Afficher cette aide"
 msgstr ""
 
+msgid "Afficher la liste"
+msgstr ""
+
 msgid "Afficher les coordonnées"
 msgstr ""
 
 msgid ""
 "Affiché aux lecteurs. L’adresse de contact pour les sources "
 "bibliographiques se règle dans « Enrichissement et couvertures »."
+msgstr ""
+
+msgid "Affluence au comptoir : contrôle reporté"
+msgstr ""
+
+msgid "Aggravée"
+msgstr ""
+
+msgid "Agrafes dégradées"
 msgstr ""
 
 msgid "Agrandir"
@@ -346,6 +475,15 @@ msgstr ""
 msgid "Ajouter d’autres enfants"
 msgstr ""
 
+msgid "Ajouter la date"
+msgstr ""
+
+msgid "Ajouter la photo"
+msgstr ""
+
+msgid "Ajouter la remarque"
+msgstr ""
+
 #, python-brace-format
 msgid "Ajouter les informations manquantes ({n})"
 msgstr ""
@@ -353,7 +491,13 @@ msgstr ""
 msgid "Ajouter les informations manquantes aux livres cochés"
 msgstr ""
 
+msgid "Ajouter l’anomalie"
+msgstr ""
+
 msgid "Ajouter l’exemplaire"
+msgstr ""
+
+msgid "Ajouter l’identifiant"
 msgstr ""
 
 msgid "Ajouter l’édition"
@@ -365,10 +509,16 @@ msgstr ""
 msgid "Ajouter ma propre photo"
 msgstr ""
 
+msgid "Ajouter ou rechercher une couverture"
+msgstr ""
+
 msgid "Ajouter seulement la couverture"
 msgstr ""
 
 msgid "Ajouter un exemplaire"
+msgstr ""
+
+msgid "Ajouter un identifiant"
 msgstr ""
 
 msgid "Ajouter un livre"
@@ -386,13 +536,22 @@ msgstr ""
 msgid "Ajouter un second responsable"
 msgstr ""
 
+msgid "Ajouter un type d’anomalie"
+msgstr ""
+
 msgid "Ajouter un élément"
+msgstr ""
+
+msgid "Ajouter une anomalie, une photo"
 msgstr ""
 
 msgid "Ajouter une couverture"
 msgstr ""
 
 msgid "Ajouter une couverture à cette édition"
+msgstr ""
+
+msgid "Ajouter une date"
 msgstr ""
 
 msgid "Ajouter une personne"
@@ -442,6 +601,9 @@ msgid "Anglais"
 msgstr ""
 
 msgid "Anneau"
+msgstr ""
+
+msgid "Annotation"
 msgstr ""
 
 msgid "Annulation"
@@ -501,6 +663,9 @@ msgstr ""
 msgid "Année de parution"
 msgstr ""
 
+msgid "Année de publication"
+msgstr ""
+
 #, python-brace-format
 msgid "Année différente : {mine} contre {theirs}"
 msgstr ""
@@ -518,6 +683,9 @@ msgid "Année non renseignée par la source"
 msgstr ""
 
 msgid "Année sans mention « à vérifier » : à confirmer."
+msgstr ""
+
+msgid "Année seule"
 msgstr ""
 
 #, python-brace-format
@@ -545,6 +713,33 @@ msgid "Années proposées"
 msgstr ""
 
 msgid "Anomalies"
+msgstr ""
+
+msgid "Anomalies aggravées"
+msgstr ""
+
+msgid "Anomalies atténuées"
+msgstr ""
+
+msgid "Anomalies au départ"
+msgstr ""
+
+msgid "Anomalies connues avant ce prêt"
+msgstr ""
+
+msgid "Anomalies de ce constat"
+msgstr ""
+
+msgid "Anomalies disparues"
+msgstr ""
+
+msgid "Anomalies déjà connues, inchangées"
+msgstr ""
+
+msgid "Anomalies nouvelles ou aggravées constatées au retour"
+msgstr ""
+
+msgid "Anomalies présentes"
 msgstr ""
 
 msgid "Anonymisation"
@@ -613,6 +808,9 @@ msgid "Appliquer"
 msgstr ""
 
 msgid "Appliquer ce tri"
+msgstr ""
+
+msgid "Appliquer le profil"
 msgstr ""
 
 msgid "Appliquer l’import"
@@ -696,6 +894,12 @@ msgid ""
 " de ce poste."
 msgstr ""
 
+msgid "Assistant"
+msgstr ""
+
+msgid "Assistant de saisie"
+msgstr ""
+
 msgid "Associez d'abord une colonne à « Code-barres déjà attribué »."
 msgstr ""
 
@@ -717,10 +921,16 @@ msgstr ""
 msgid "Attribuer des codes-barres…"
 msgstr ""
 
+msgid "Atténuée"
+msgstr ""
+
 msgid ""
 "Au comptoir, il se retrouve par son numéro d’inventaire. Un code le rend "
 "scannable : il suit la numérotation de biblyO, sans toucher à "
 "l’inventaire."
+msgstr ""
+
+msgid "Au départ en prêt"
 msgstr ""
 
 #, python-brace-format
@@ -744,6 +954,9 @@ msgid ""
 "livre."
 msgstr ""
 
+msgid "Au retour"
+msgstr ""
+
 msgid "Aucun"
 msgstr ""
 
@@ -762,13 +975,42 @@ msgstr ""
 msgid "Aucun changement consigné pour cette édition."
 msgstr ""
 
+msgid "Aucun changement constaté"
+msgstr ""
+
+#, python-brace-format
+msgid "Aucun changement constaté{loan}"
+msgstr ""
+
 msgid "Aucun changement de couverture à défaire."
 msgstr ""
 
 msgid "Aucun changement de statut n’est possible pour votre compte."
 msgstr ""
 
+msgid "Aucun changement par rapport au constat de référence."
+msgstr ""
+
 msgid "Aucun code reçu"
+msgstr ""
+
+msgid ""
+"Aucun constat antérieur : ce livre ne peut pas être dit « inchangé ». "
+"Constatez son état."
+msgstr ""
+
+msgid "Aucun constat antérieur : l’état au départ est inconnu"
+msgstr ""
+
+msgid "Aucun constat d’état"
+msgstr ""
+
+msgid ""
+"Aucun constat d’état pour cet exemplaire. Rien n’est supposé : le premier"
+" constat se fait au prochain prêt, ou maintenant."
+msgstr ""
+
+msgid "Aucun constat pour l’instant."
 msgstr ""
 
 msgid ""
@@ -795,6 +1037,9 @@ msgid "Aucun enrichissement appliqué à cette édition."
 msgstr ""
 
 msgid "Aucun exemplaire"
+msgstr ""
+
+msgid "Aucun exemplaire : la cote et la date d’acquisition sont sans objet."
 msgstr ""
 
 msgid "Aucun exemplaire au catalogue pour cet ISBN."
@@ -827,6 +1072,9 @@ msgstr ""
 msgid "Aucun exemplaire physique : cette notice n’a pas encore d’exemplaire."
 msgstr ""
 
+msgid "Aucun exemplaire physique au fonds (ni retiré ni perdu)."
+msgstr ""
+
 msgid "Aucun exemplaire sur ce niveau."
 msgstr ""
 
@@ -854,6 +1102,9 @@ msgid "Aucun foyer ni aucune structure ne correspond à cette recherche."
 msgstr ""
 
 msgid "Aucun foyer."
+msgstr ""
+
+msgid "Aucun identifiant attribué"
 msgstr ""
 
 msgid "Aucun lecteur"
@@ -965,6 +1216,9 @@ msgstr ""
 msgid "Aucun tome pour l’instant."
 msgstr ""
 
+msgid "Aucun état connu de ce livre."
+msgstr ""
+
 msgid "Aucun état déduit : proposition à vérifier."
 msgstr ""
 
@@ -978,6 +1232,24 @@ msgid "Aucune"
 msgstr ""
 
 msgid "Aucune anomalie"
+msgstr ""
+
+msgid "Aucune anomalie au départ."
+msgstr ""
+
+msgid "Aucune anomalie connue."
+msgstr ""
+
+msgid "Aucune anomalie dans ce constat."
+msgstr ""
+
+msgid "Aucune anomalie sur cette partie."
+msgstr ""
+
+msgid "Aucune anomalie visible"
+msgstr ""
+
+msgid "Aucune anomalie."
 msgstr ""
 
 msgid "Aucune autorisation utilisable."
@@ -1017,10 +1289,21 @@ msgstr ""
 msgid "Aucune couverture annoncée."
 msgstr ""
 
+msgid "Aucune date."
+msgstr ""
+
+msgid ""
+"Aucune date. Une date de publication, d’impression ou d’acquisition "
+"s’ajoute ici, avec sa précision et sa source."
+msgstr ""
+
 msgid "Aucune différence dans les colonnes communes."
 msgstr ""
 
 msgid "Aucune donnée reprise d’une source"
+msgstr ""
+
+msgid "Aucune donnée."
 msgstr ""
 
 msgid "Aucune fiche ne correspond à ce filtre."
@@ -1049,6 +1332,9 @@ msgstr ""
 msgid ""
 "Aucune limite de débit n’est publiée par la BnF et le Sudoc : les "
 "planchers sont une précaution du projet."
+msgstr ""
+
+msgid "Aucune notice"
 msgstr ""
 
 msgid "Aucune notice active"
@@ -1108,6 +1394,9 @@ msgstr ""
 msgid "Auteur"
 msgstr ""
 
+msgid "Auteur et série"
+msgstr ""
+
 msgid "Auteur non renseigné"
 msgstr ""
 
@@ -1144,6 +1433,12 @@ msgstr ""
 msgid "Autre"
 msgstr ""
 
+msgid "Autre date"
+msgstr ""
+
+msgid "Autre identifiant"
+msgstr ""
+
 msgid "Autre motif"
 msgstr ""
 
@@ -1151,6 +1446,9 @@ msgid "Autre option : carte déjà imprimée"
 msgstr ""
 
 msgid "Autre origine, droit d’utilisation vérifié"
+msgstr ""
+
+msgid "Autre support"
 msgstr ""
 
 #, python-brace-format
@@ -1166,6 +1464,12 @@ msgstr ""
 msgid "Autre édition — couverture à vérifier"
 msgstr ""
 
+msgid "Autre élément endommagé"
+msgstr ""
+
+msgid "Autre élément manquant"
+msgstr ""
+
 msgid "Autres actions sur cet exemplaire"
 msgstr ""
 
@@ -1176,6 +1480,10 @@ msgid "Autres options : carte déjà imprimée, adhésion"
 msgstr ""
 
 msgid "Avant"
+msgstr ""
+
+#, python-brace-format
+msgid "Avant : {l}"
 msgstr ""
 
 msgid "Avant toute application"
@@ -1247,12 +1555,24 @@ msgstr ""
 msgid "Bon"
 msgstr ""
 
+msgid "Bon état"
+msgstr ""
+
 #, python-brace-format
 msgid "Bonjour, {name}"
 msgstr ""
 
 #, python-brace-format
 msgid "Bonsoir, {name}"
+msgstr ""
+
+msgid "Bordure extérieure de la première"
+msgstr ""
+
+msgid "Bordure inférieure de la première"
+msgstr ""
+
+msgid "Bordure supérieure de la première"
 msgstr ""
 
 msgid "Bouton icône"
@@ -1264,10 +1584,30 @@ msgstr ""
 msgid "Branchez la douchette"
 msgstr ""
 
+msgid "Brouillon"
+msgstr ""
+
+msgid "Brouillon abandonné : rien n’a été enregistré."
+msgstr ""
+
+#, python-brace-format
+msgid "Brouillon en cours ({k}) :"
+msgstr ""
+
+#, python-brace-format
+msgid "Brouillon, commencé le {d}"
+msgstr ""
+
 msgid "Brutes gardées"
 msgstr ""
 
 msgid "Bénévole"
+msgstr ""
+
+msgid "CD ou DVD endommagé"
+msgstr ""
+
+msgid "CD ou DVD manquant"
 msgstr ""
 
 #, python-brace-format
@@ -1282,6 +1622,9 @@ msgid ""
 msgstr ""
 
 msgid "Cadre"
+msgstr ""
+
+msgid "Cahier desserré"
 msgstr ""
 
 #, python-brace-format
@@ -1311,6 +1654,15 @@ msgstr ""
 msgid "Capacité de chaque étagère"
 msgstr ""
 
+msgid "Carnet de l’exemplaire"
+msgstr ""
+
+msgid "Carnet d’état"
+msgstr ""
+
+msgid "Carnet d’état des livres"
+msgstr ""
+
 msgid "Carte"
 msgstr ""
 
@@ -1320,7 +1672,13 @@ msgstr ""
 msgid "Carte de lecteur"
 msgstr ""
 
+msgid "Carte endommagée"
+msgstr ""
+
 msgid "Carte hors service"
+msgstr ""
+
+msgid "Carte manquante"
 msgstr ""
 
 msgid "Cartes"
@@ -1373,6 +1731,9 @@ msgstr ""
 msgid "Catégories de lecteurs"
 msgstr ""
 
+msgid "Ce brouillon a été commencé par une autre personne."
+msgstr ""
+
 msgid ""
 "Ce candidat décrit une autre édition : ses champs d’édition ne sont pas "
 "proposés. Les champs de l’œuvre restent utilisables."
@@ -1398,6 +1759,31 @@ msgid "Ce code est déjà attribué à {holder}."
 msgstr ""
 
 msgid "Ce code existe."
+msgstr ""
+
+msgid "Ce constat a déjà été corrigé : corrigez sa dernière révision."
+msgstr ""
+
+msgid ""
+"Ce constat a été corrigé : une révision plus récente le remplace. Il "
+"reste lisible tel qu’il a été validé."
+msgstr ""
+
+msgid ""
+"Ce constat est déjà validé : il ne se modifie plus. Une correction crée "
+"une révision."
+msgstr ""
+
+msgid "Ce constat ne concerne pas ce retour : refaites-le."
+msgstr ""
+
+msgid "Ce constat ne concerne pas cet exemplaire."
+msgstr ""
+
+msgid "Ce constat n’existe plus : rechargez la page."
+msgstr ""
+
+msgid "Ce constat se valide avec le prêt ou le retour, au comptoir."
 msgstr ""
 
 msgid "Ce droit ne concerne que les structures."
@@ -1437,6 +1823,9 @@ msgid "Ce foyer n’existe pas ou est archivé."
 msgstr ""
 
 msgid "Ce foyer n’existe pas."
+msgstr ""
+
+msgid "Ce jour n’existe pas dans ce mois."
 msgstr ""
 
 #, python-brace-format
@@ -1506,6 +1895,9 @@ msgid "Ce livre n’a encore aucun exemplaire physique : il n’y a rien à prê
 msgstr ""
 
 msgid "Ce livre n’est pas au catalogue."
+msgstr ""
+
+msgid "Ce livre n’est pas en prêt : rien à constater au retour."
 msgstr ""
 
 msgid "Ce lot d’étiquettes n’existe pas."
@@ -1614,6 +2006,11 @@ msgstr ""
 msgid "Ce prêt est terminé : son échéance ne change plus."
 msgstr ""
 
+msgid ""
+"Ce prêt n’a pas de constat de départ : il ne peut pas être dit « inchangé"
+" ». Faites un constat autonome (état initial non documenté)."
+msgstr ""
+
 msgid "Ce prêt n’a pas de retour à annuler."
 msgstr ""
 
@@ -1632,6 +2029,9 @@ msgstr ""
 msgid "Ce public n’existe pas."
 msgstr ""
 
+msgid "Ce qualificatif n’existe pas."
+msgstr ""
+
 msgid "Ce que cet adulte peut faire : chaque droit se coche"
 msgstr ""
 
@@ -1646,7 +2046,15 @@ msgid ""
 "catalogue, ni dans la base."
 msgstr ""
 
+msgid "Ce que vous voyez"
+msgstr ""
+
 msgid "Ce qui a été créé ou rejoint"
+msgstr ""
+
+msgid ""
+"Ce qui a été vu, sur le livre. Jamais de nom ni d’hypothèse sur une "
+"personne."
 msgstr ""
 
 msgid "Ce qui arrive à la carte"
@@ -1676,7 +2084,16 @@ msgstr ""
 msgid "Ce tri n’existe pas."
 msgstr ""
 
+msgid "Ce type a été modifié entre-temps : rechargez la page."
+msgstr ""
+
 msgid "Ce type d’emplacement n’existe pas."
+msgstr ""
+
+msgid "Ce type d’identifiant n’existe pas."
+msgstr ""
+
+msgid "Ce type n’existe plus."
 msgstr ""
 
 #, python-brace-format
@@ -1750,6 +2167,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "Certifiée sur une planche le {d}"
+msgstr ""
+
+#, python-brace-format
+msgid "Ces exemplaires appartiennent à {n} éditions différentes de cette œuvre."
 msgstr ""
 
 msgid ""
@@ -1868,7 +2289,13 @@ msgstr ""
 msgid "Cet export est inscrit au journal."
 msgstr ""
 
+msgid "Cet identifiant est déjà enregistré pour cette édition."
+msgstr ""
+
 msgid "Cet identifiant est déjà pris."
+msgstr ""
+
+msgid "Cet identifiant n’existe plus."
 msgstr ""
 
 msgid "Cet élément n’existe plus."
@@ -1900,6 +2327,18 @@ msgstr ""
 msgid "Cette année n’est pas plausible."
 msgstr ""
 
+msgid "Cette anomalie ne concerne pas cette partie du livre."
+msgstr ""
+
+msgid "Cette anomalie n’est plus dans le constat : rechargez la page."
+msgstr ""
+
+msgid "Cette anomalie n’est plus dans le constat."
+msgstr ""
+
+msgid "Cette anomalie était déjà connue."
+msgstr ""
+
 msgid ""
 "Cette carte n’est plus en service. Vérifiez l’identité, puis retrouvez la"
 " fiche par le nom."
@@ -1908,6 +2347,10 @@ msgstr ""
 msgid ""
 "Cette couverture vient d’un enrichissement : annulez-le depuis l’onglet «"
 " Enrichissement »."
+msgstr ""
+
+#, python-brace-format
+msgid "Cette date concerne : {entite}. Ajoutez-la à cet endroit."
 msgstr ""
 
 msgid "Cette date de naissance n’est pas plausible."
@@ -1922,7 +2365,20 @@ msgstr ""
 msgid "Cette date de retour n’existe pas."
 msgstr ""
 
+msgid ""
+"Cette date est aussi celle des champs « Année » et « Date précise » de "
+"l’édition : les deux restent identiques."
+msgstr ""
+
 msgid "Cette date n’existe pas."
+msgstr ""
+
+msgid "Cette date n’existe plus."
+msgstr ""
+
+msgid ""
+"Cette date reflète le champ « Année » de l’édition : son type ne change "
+"pas."
 msgstr ""
 
 msgid ""
@@ -1937,6 +2393,12 @@ msgid ""
 msgstr ""
 
 msgid "Cette fiche est archivée ou anonymisée : aucun prêt n’est possible."
+msgstr ""
+
+msgid "Cette fiche n’existe pas."
+msgstr ""
+
+msgid "Cette fiche n’existe plus."
 msgstr ""
 
 msgid ""
@@ -2056,6 +2518,9 @@ msgid ""
 " (Réglages des étiquettes)."
 msgstr ""
 
+msgid "Cette proposition a déjà été traitée : rechargez la page."
+msgstr ""
+
 msgid "Cette proposition a déjà été traitée."
 msgstr ""
 
@@ -2069,6 +2534,9 @@ msgid "Cette recherche ne peut pas changer d’état maintenant."
 msgstr ""
 
 msgid "Cette règle n’existe plus."
+msgstr ""
+
+msgid "Cette saisie est trop longue pour être mise de côté."
 msgstr ""
 
 msgid ""
@@ -2086,6 +2554,9 @@ msgid "Cette suppression est définitive."
 msgstr ""
 
 msgid "Cette série n’existe plus."
+msgstr ""
+
+msgid "Cette valeur est trop longue."
 msgstr ""
 
 msgid ""
@@ -2116,6 +2587,9 @@ msgstr ""
 msgid "Cette étagère est déjà dans cet ordre."
 msgstr ""
 
+msgid "Cette étape n’existe pas."
+msgstr ""
+
 msgid ""
 "Cette étiquette est trop basse pour un code lisible (6 mm de barres au "
 "moins)."
@@ -2125,6 +2599,9 @@ msgid "Champ"
 msgstr ""
 
 msgid "Champ d’essai"
+msgstr ""
+
+msgid "Champ d’origine de la notice"
 msgstr ""
 
 msgid "Champ en erreur"
@@ -2231,6 +2708,13 @@ msgid ""
 "bibliothèque, comptez quelques heures."
 msgstr ""
 
+#, python-brace-format
+msgid ""
+"Chaque notice compte une fois, quels que soient ses exemplaires et ses "
+"éditions ; les notices archivées n’entrent pas. Dont {n} sans exemplaire "
+"au fonds, comptées comme les autres."
+msgstr ""
+
 msgid ""
 "Chaque personne recevra un numéro de lecteur et une carte. Les droits "
 "cochés valent pour chaque enfant ; ils se règlent ensuite lien par lien."
@@ -2248,6 +2732,21 @@ msgstr ""
 msgid ""
 "Chaque valeur reste distincte, même entre noms proches ; rapprochement "
 "manuel avec une collection existante possible. Table à relire."
+msgstr ""
+
+msgid "Chargement du contrôle d’état…"
+msgstr ""
+
+msgid "Chargement…"
+msgstr ""
+
+msgid "Charnière arrière"
+msgstr ""
+
+msgid "Charnière avant"
+msgstr ""
+
+msgid "Charnière rompue"
 msgstr ""
 
 msgid "Chercher"
@@ -2302,6 +2801,9 @@ msgstr ""
 msgid "Chiffres clés"
 msgstr ""
 
+msgid "Choc"
+msgstr ""
+
 msgid "Choisir"
 msgstr ""
 
@@ -2321,6 +2823,9 @@ msgid "Choisir la couverture"
 msgstr ""
 
 msgid "Choisir la feuille"
+msgstr ""
+
+msgid "Choisir la partie dans une liste"
 msgstr ""
 
 msgid "Choisir la planche"
@@ -2376,6 +2881,9 @@ msgstr ""
 msgid "Choisissez au moins un rôle."
 msgstr ""
 
+msgid "Choisissez ce que la date concerne."
+msgstr ""
+
 msgid "Choisissez d’abord dans la liste."
 msgstr ""
 
@@ -2389,6 +2897,9 @@ msgid "Choisissez d’abord une autre édition principale."
 msgstr ""
 
 msgid "Choisissez famille ou structure."
+msgstr ""
+
+msgid "Choisissez la précision de la date."
 msgstr ""
 
 msgid "Choisissez la relation."
@@ -2409,6 +2920,15 @@ msgstr ""
 msgid "Choisissez le résultat du rappel."
 msgstr ""
 
+msgid "Choisissez le trimestre."
+msgstr ""
+
+msgid "Choisissez le type de date."
+msgstr ""
+
+msgid "Choisissez le type d’identifiant."
+msgstr ""
+
 msgid ""
 "Choisissez les exemplaires à prêter, ou enregistrez un retour. Rien n’est"
 " enregistré sans votre confirmation."
@@ -2423,7 +2943,16 @@ msgstr ""
 msgid "Choisissez l’élément dans lequel fusionner."
 msgstr ""
 
+msgid "Choisissez l’état général."
+msgstr ""
+
+msgid "Choisissez l’évolution de l’anomalie."
+msgstr ""
+
 msgid "Choisissez ou déposez un fichier image."
+msgstr ""
+
+msgid "Choisissez ou prenez une photo."
 msgstr ""
 
 msgid "Choisissez pourquoi la carte n’est plus en service."
@@ -2465,6 +2994,9 @@ msgstr ""
 msgid "Choisissez un modèle d’étiquette."
 msgstr ""
 
+msgid "Choisissez un mois."
+msgstr ""
+
 msgid "Choisissez un motif"
 msgstr ""
 
@@ -2472,6 +3004,9 @@ msgid "Choisissez un motif."
 msgstr ""
 
 msgid "Choisissez un nouveau mot de passe pour continuer."
+msgstr ""
+
+msgid "Choisissez un profil dans la liste."
 msgstr ""
 
 msgid "Choisissez un rôle."
@@ -2489,16 +3024,37 @@ msgstr ""
 msgid "Choisissez un état."
 msgstr ""
 
+msgid "Choisissez une anomalie de la liste."
+msgstr ""
+
 msgid "Choisissez une catégorie."
+msgstr ""
+
+msgid "Choisissez une décision dans la liste."
+msgstr ""
+
+msgid "Choisissez une famille."
 msgstr ""
 
 msgid "Choisissez une image (PNG, JPEG ou WebP)."
 msgstr ""
 
+msgid "Choisissez une issue."
+msgstr ""
+
+msgid "Choisissez une partie du livre."
+msgstr ""
+
 msgid "Choisissez une planche de la liste."
 msgstr ""
 
+msgid "Choisissez une position de la liste."
+msgstr ""
+
 msgid "Choisissez une rubrique. Chacune explique ses réglages en quelques mots."
+msgstr ""
+
+msgid "Choisissez « Proposé » ou « Obligatoire »."
 msgstr ""
 
 msgid "Choisissez à nouveau la personne : elle ne correspond plus au nom saisi."
@@ -2528,6 +3084,19 @@ msgid "Clavier : lettres, chiffres et tiret"
 msgstr ""
 
 msgid "Cliquez dans le champ d’essai"
+msgstr ""
+
+msgid ""
+"Cliquez sur la partie du livre concernée (changez de vue avec les "
+"onglets) ;"
+msgstr ""
+
+msgid ""
+"Cliquez sur une partie du livre (ou choisissez-la au clavier) pour y "
+"déclarer une anomalie."
+msgstr ""
+
+msgid "Cliquez sur une partie du livre pour en déclarer une."
 msgstr ""
 
 msgid "Cocher les champs vides admissibles"
@@ -2717,6 +3286,66 @@ msgstr ""
 msgid "Codes-barres et étiquettes"
 msgstr ""
 
+msgid "Coiffe de queue (bas du dos)"
+msgstr ""
+
+msgid "Coiffe de tête (haut du dos)"
+msgstr ""
+
+msgid "Coiffe endommagée"
+msgstr ""
+
+msgid "Coin corné"
+msgstr ""
+
+msgid "Coin déchiré"
+msgstr ""
+
+msgid "Coin délaminé"
+msgstr ""
+
+msgid "Coin inférieur droit de la première de couverture"
+msgstr ""
+
+msgid "Coin inférieur gauche de la quatrième de couverture"
+msgstr ""
+
+msgid "Coin inférieur, côté première"
+msgstr ""
+
+msgid "Coin inférieur, côté quatrième"
+msgstr ""
+
+msgid "Coin manquant"
+msgstr ""
+
+msgid "Coin plié"
+msgstr ""
+
+msgid "Coin supérieur droit de la première de couverture"
+msgstr ""
+
+msgid "Coin supérieur gauche de la quatrième de couverture"
+msgstr ""
+
+msgid "Coin supérieur, côté première"
+msgstr ""
+
+msgid "Coin supérieur, côté quatrième"
+msgstr ""
+
+msgid "Coin écrasé"
+msgstr ""
+
+msgid "Coins"
+msgstr ""
+
+msgid "Coins et bordures"
+msgstr ""
+
+msgid "Colle détachée"
+msgstr ""
+
 msgid "Collection"
 msgstr ""
 
@@ -2795,10 +3424,19 @@ msgstr ""
 msgid "Combien de livres, pour combien de temps, et quand rappeler."
 msgstr ""
 
+msgid "Comme neuf"
+msgstr ""
+
 msgid "Commencer à la case n°"
 msgstr ""
 
 msgid "Comment cet enfant emprunte-t-il ?"
+msgstr ""
+
+msgid "Commentaire"
+msgstr ""
+
+msgid "Commentaire (facultatif)"
 msgstr ""
 
 msgid "Commit de l’image"
@@ -2846,6 +3484,12 @@ msgid "Compléments et propositions"
 msgstr ""
 
 msgid "Compléter"
+msgstr ""
+
+msgid "Compléter avec l’assistant"
+msgstr ""
+
+msgid "Compléter la prochaine fiche"
 msgstr ""
 
 msgid "Complétude"
@@ -2904,6 +3548,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "Compté : « {t} »."
+msgstr ""
+
+msgid "Concerne"
 msgstr ""
 
 msgid "Concorde :"
@@ -2982,6 +3629,11 @@ msgstr ""
 msgid "Confirmez que cette image correspond bien à votre édition."
 msgstr ""
 
+msgid ""
+"Confirmez-vous le passage en réparation ? Le livre ne sortira plus en "
+"prêt."
+msgstr ""
+
 msgid "Connexion"
 msgstr ""
 
@@ -2991,10 +3643,63 @@ msgstr ""
 msgid "Conservation de l’historique"
 msgstr ""
 
+msgid "Conservation des photos"
+msgstr ""
+
 msgid "Conservation levée"
 msgstr ""
 
+msgid "Conservations justifiées (dossiers non résolus)"
+msgstr ""
+
+msgid "Conserver les photos"
+msgstr ""
+
 msgid "Conservée telle quelle"
+msgstr ""
+
+#, python-brace-format
+msgid "Conservées au-delà de la durée réglée : {m}. Réexamen le {d}."
+msgstr ""
+
+msgid "Constat de départ du prêt"
+msgstr ""
+
+#, python-brace-format
+msgid "Constat de départ du prêt n° {n}"
+msgstr ""
+
+#, python-brace-format
+msgid "Constat de départ manquant pour l’exemplaire n° {id}."
+msgstr ""
+
+msgid "Constat de départ à faire"
+msgstr ""
+
+#, python-brace-format
+msgid "Constat de retour{loan} — {mention}"
+msgstr ""
+
+msgid "Constat initial"
+msgstr ""
+
+#, python-brace-format
+msgid "Constat préparé : {n} anomalie(s) nouvelle(s) ou aggravée(s)"
+msgstr ""
+
+msgid ""
+"Constat validé. Il ne se modifie plus ; une correction créera une "
+"révision."
+msgstr ""
+
+msgid "Constater les anomalies"
+msgstr ""
+
+msgid "Constater l’état au retour"
+msgstr ""
+
+#, python-brace-format
+msgid "Constaté le {d} par {a}"
 msgstr ""
 
 msgid "Consultation"
@@ -3021,7 +3726,16 @@ msgstr ""
 msgid "Contenu par défaut"
 msgstr ""
 
+msgid "Continuer"
+msgstr ""
+
 msgid "Continuer vers le formulaire"
+msgstr ""
+
+msgid "Contre-plat et garde arrière"
+msgstr ""
+
+msgid "Contre-plat et garde avant"
 msgstr ""
 
 #, python-brace-format
@@ -3080,12 +3794,48 @@ msgstr ""
 msgid "Contrôle"
 msgstr ""
 
+#, python-brace-format
+msgid "Contrôle : {a}"
+msgstr ""
+
+msgid "Contrôle au comptoir"
+msgstr ""
+
+msgid ""
+"Contrôle au départ et au retour, référentiel des anomalies, conservation "
+"des photos."
+msgstr ""
+
 msgid ""
 "Contrôle de chaque réglage, informations techniques, réglages techniques "
 "des sources."
 msgstr ""
 
+msgid "Contrôle de l’état au retour"
+msgstr ""
+
 msgid "Contrôle des réglages"
+msgstr ""
+
+msgid "Contrôle d’état manquant"
+msgstr ""
+
+msgid ""
+"Contrôle d’état obligatoire : comparez l’état du livre avant "
+"d’enregistrer son retour."
+msgstr ""
+
+msgid ""
+"Contrôle d’état obligatoire : constatez l’état de chaque livre (« État "
+"vérifié », ou une anomalie)."
+msgstr ""
+
+msgid ""
+"Contrôle d’état obligatoire : constatez l’état de chaque livre avant le "
+"prêt."
+msgstr ""
+
+msgid "Contrôle hors prêt"
 msgstr ""
 
 msgid "Coordonnée erronée"
@@ -3119,6 +3869,12 @@ msgid "Coordonnées propres"
 msgstr ""
 
 msgid "Coordonnées réservées : votre compte ne permet pas de les voir."
+msgstr ""
+
+msgid "Copyright"
+msgstr ""
+
+msgid "Corps d’ouvrage (cahiers, couture, agrafes)"
 msgstr ""
 
 msgid "Correct"
@@ -3163,19 +3919,31 @@ msgstr ""
 msgid "Corriger"
 msgstr ""
 
+msgid "Corriger ce constat"
+msgstr ""
+
 msgid "Corriger la date de retour"
 msgstr ""
 
 msgid "Corriger ou annuler"
 msgstr ""
 
+msgid "Corriger un constat validé (révision journalisée), retirer une photo"
+msgstr ""
+
 msgid "Corrigez si besoin"
+msgstr ""
+
+msgid "Corrigé depuis"
 msgstr ""
 
 msgid "Cote"
 msgstr ""
 
 msgid "Cote commençant par"
+msgstr ""
+
+msgid "Cote des exemplaires"
 msgstr ""
 
 msgid "Cote modifiée dans biblyO"
@@ -3221,6 +3989,9 @@ msgstr ""
 msgid "Courrier"
 msgstr ""
 
+msgid "Couture défaite"
+msgstr ""
+
 msgid "Couverture"
 msgstr ""
 
@@ -3260,6 +4031,9 @@ msgstr ""
 msgid "Couverture d’une autre édition : {title}"
 msgstr ""
 
+msgid "Couverture et description"
+msgstr ""
+
 msgid "Couverture proposée"
 msgstr ""
 
@@ -3268,6 +4042,9 @@ msgid "Couverture proposée : {title}"
 msgstr ""
 
 msgid "Couverture précédente rétablie"
+msgstr ""
+
+msgid "Couverture présente."
 msgstr ""
 
 msgid "Couverture récupérée"
@@ -3286,6 +4063,9 @@ msgid ""
 msgstr ""
 
 msgid "Couverture à vérifier sur le livre"
+msgstr ""
+
+msgid "Couvertures"
 msgstr ""
 
 msgid "Couvertures :"
@@ -3329,6 +4109,9 @@ msgid "Créer une notice depuis la {source}"
 msgstr ""
 
 msgid "Créer une notice depuis une source"
+msgstr ""
+
+msgid "Créer une révision"
 msgstr ""
 
 msgid "Créer une sauvegarde maintenant"
@@ -3449,6 +4232,9 @@ msgstr ""
 msgid "Date de prêt antérieure à aujourd’hui."
 msgstr ""
 
+msgid "Date de publication"
+msgstr ""
+
 #, python-brace-format
 msgid "Date de retour au-delà de la durée prévue ({due})."
 msgstr ""
@@ -3462,13 +4248,25 @@ msgstr ""
 msgid "Date de retour erronée"
 msgstr ""
 
+msgid "Date de réexamen"
+msgstr ""
+
 msgid "Date d’acquisition"
+msgstr ""
+
+msgid "Date exacte"
 msgstr ""
 
 msgid "Date ou note d'acquisition"
 msgstr ""
 
 msgid "Date précise"
+msgstr ""
+
+msgid "Dates de cette édition et de l’œuvre"
+msgstr ""
+
+msgid "Dates et chronologie"
 msgstr ""
 
 msgid "Dates, facultatif"
@@ -3492,6 +4290,10 @@ msgid "Depuis une adresse web"
 msgstr ""
 
 #, python-brace-format
+msgid "Dernier constat ({k}, le {d}) : l’état n’y a pas été regardé."
+msgstr ""
+
+#, python-brace-format
 msgid "Dernier incident : {e}"
 msgstr ""
 
@@ -3499,6 +4301,9 @@ msgid "Dernier rappel"
 msgstr ""
 
 msgid "Dernier tome (facultatif)"
+msgstr ""
+
+msgid "Dernier état connu (pas de constat de départ pour ce prêt)"
 msgstr ""
 
 msgid "Derniers lots d’impression"
@@ -3524,6 +4329,11 @@ msgid "Dernière connexion"
 msgstr ""
 
 msgid "Dernières entrées au catalogue"
+msgstr ""
+
+msgid ""
+"Des anomalies sont déjà connues : indiquez si elles sont inchangées ou "
+"ont évolué."
 msgstr ""
 
 msgid "Des notices appartiennent à cette série : elle ne peut pas être supprimée."
@@ -3606,6 +4416,9 @@ msgstr ""
 msgid "Directeur de publication"
 msgstr ""
 
+msgid "Directeur de publication, rédacteurs (facultatif)"
+msgstr ""
+
 msgid "Discret"
 msgstr ""
 
@@ -3657,10 +4470,19 @@ msgstr ""
 msgid "Données impossibles à interpréter automatiquement"
 msgstr ""
 
+msgid "Dos"
+msgstr ""
+
+msgid "Dos décollé"
+msgstr ""
+
 msgid "Dossier des données"
 msgstr ""
 
 msgid "Dossier des sauvegardes"
+msgstr ""
+
+msgid "Dossier non résolu : motif"
 msgstr ""
 
 msgid "Doublon de tome"
@@ -3700,6 +4522,9 @@ msgid ""
 " activer la lecture partout, ci-dessous."
 msgstr ""
 
+msgid "Douze photos au plus par constat."
+msgstr ""
+
 msgid "Droit d’emprunter pour une structure modifié"
 msgstr ""
 
@@ -3725,6 +4550,9 @@ msgid "Dupliquer"
 msgstr ""
 
 msgid "Durée (jours)"
+msgstr ""
+
+msgid "Durée de conservation après la clôture du prêt (mois)"
 msgstr ""
 
 msgid "Durée de conservation dépassée"
@@ -3761,6 +4589,15 @@ msgstr ""
 msgid "Décalage vertical (mm)"
 msgstr ""
 
+msgid "Décennie"
+msgstr ""
+
+msgid "Déchirure"
+msgstr ""
+
+msgid "Décision"
+msgstr ""
+
 msgid "Décision du bibliothécaire"
 msgstr ""
 
@@ -3776,8 +4613,14 @@ msgstr ""
 msgid "Déclarer réparé"
 msgstr ""
 
+msgid "Déclarer une anomalie"
+msgstr ""
+
 #, python-brace-format
 msgid "Déclassé : {reason}"
+msgstr ""
+
+msgid "Décoloration"
 msgstr ""
 
 msgid "Décrivez la planche personnalisée."
@@ -3789,11 +4632,20 @@ msgstr ""
 msgid "Définir comme principale"
 msgstr ""
 
+msgid "Déformation"
+msgstr ""
+
 msgid "Déjà choisi :"
 msgstr ""
 
 #, python-brace-format
 msgid "Déjà compté : « {t} »."
+msgstr ""
+
+msgid "Déjà connue"
+msgstr ""
+
+msgid "Déjà connue, inchangée"
 msgstr ""
 
 msgid "Déjà ici : il change de rang."
@@ -3814,6 +4666,13 @@ msgid "Délai d’attente (ms)"
 msgstr ""
 
 msgid "Départ d’un foyer"
+msgstr ""
+
+msgid "Départ en prêt"
+msgstr ""
+
+#, python-brace-format
+msgid "Départ sans contrôle d’état{loan} : {why}"
 msgstr ""
 
 msgid "Dépasser un plafond de prêts bloquant, avec motif"
@@ -3847,6 +4706,18 @@ msgid ""
 msgstr ""
 
 msgid "Déposé"
+msgstr ""
+
+msgid "Dépôt légal"
+msgstr ""
+
+msgid "Dépôt légal (référence)"
+msgstr ""
+
+msgid "Dépôt légal : nature de la date"
+msgstr ""
+
+msgid "Dépôt vérifié (BnF ou registre)"
 msgstr ""
 
 msgid "Dérogation"
@@ -3916,6 +4787,14 @@ msgid "Effacer"
 msgstr ""
 
 msgid "Effacer les filtres"
+msgstr ""
+
+msgid "Elle montre"
+msgstr ""
+
+msgid ""
+"Elle s’ajoute à ce constat comme remarque, et l’administrateur décide si "
+"elle rejoint la liste commune."
 msgstr ""
 
 msgid ""
@@ -4079,6 +4958,9 @@ msgstr ""
 msgid "Enregistrer comme profil"
 msgstr ""
 
+msgid "Enregistrer et continuer"
+msgstr ""
+
 msgid "Enregistrer et simuler"
 msgstr ""
 
@@ -4086,6 +4968,9 @@ msgid "Enregistrer la correspondance"
 msgstr ""
 
 msgid "Enregistrer la couverture"
+msgstr ""
+
+msgid "Enregistrer la décision"
 msgstr ""
 
 msgid "Enregistrer le logo"
@@ -4097,7 +4982,13 @@ msgstr ""
 msgid "Enregistrer le retour ?"
 msgstr ""
 
+msgid "Enregistrer le retour avec ce constat"
+msgstr ""
+
 msgid "Enregistrer le retour de"
+msgstr ""
+
+msgid "Enregistrer le retour en signalant qu’une réparation est nécessaire ?"
 msgstr ""
 
 msgid "Enregistrer les droits"
@@ -4107,6 +4998,12 @@ msgid "Enregistrer les règles"
 msgstr ""
 
 msgid "Enregistrer les réglages"
+msgstr ""
+
+msgid "Enregistrer l’état général"
+msgstr ""
+
+msgid "Enregistrer une réparation"
 msgstr ""
 
 msgid "Enrichir"
@@ -4159,6 +5056,9 @@ msgstr ""
 msgid "Entre 1 et 200 étiquettes par feuille."
 msgstr ""
 
+msgid "Entre 1 et 240 mois."
+msgstr ""
+
 msgid ""
 "Entre parenthèses : places occupées et capacité. Une étagère pleine reste"
 " possible, le dépassement sera signalé."
@@ -4168,7 +5068,13 @@ msgstr ""
 msgid "Entre {low} et {high} mm."
 msgstr ""
 
+msgid "Entretien"
+msgstr ""
+
 msgid "Entrée"
+msgstr ""
+
+msgid "Entrée dans les collections"
 msgstr ""
 
 msgid "Environnement"
@@ -4242,6 +5148,10 @@ msgstr ""
 msgid "Exemplaire supprimé de biblyO : valeur d'origine gardée"
 msgstr ""
 
+#, python-brace-format
+msgid "Exemplaire {code}"
+msgstr ""
+
 msgid "Exemplaires"
 msgstr ""
 
@@ -4274,6 +5184,9 @@ msgid "Exemplaires et emplacements"
 msgstr ""
 
 msgid "Exemplaires par livre, conformes au plan"
+msgstr ""
+
+msgid "Exemplaires physiques"
 msgstr ""
 
 msgid "Exemplaires présents"
@@ -4330,6 +5243,9 @@ msgstr ""
 msgid "Exporté le"
 msgstr ""
 
+msgid "Facultatif : « page de titre », « achevé d’imprimer », « catalogue BnF »…"
+msgstr ""
+
 msgid "Facultatif, 12 au plus."
 msgstr ""
 
@@ -4339,7 +5255,19 @@ msgstr ""
 msgid "Facultative. Un dépassement sera signalé, jamais refusé."
 msgstr ""
 
+msgid "Faire le premier constat"
+msgstr ""
+
+msgid "Faire un constat d’état : départ, retour, contrôle, photos"
+msgstr ""
+
+msgid "Faire un contrôle"
+msgstr ""
+
 msgid "Famille"
+msgstr ""
+
+msgid "Fascicule"
 msgstr ""
 
 #, python-brace-format
@@ -4355,6 +5283,9 @@ msgid "Fermer"
 msgstr ""
 
 msgid "Fermer le catalogue"
+msgstr ""
+
+msgid "Fermer l’assistant"
 msgstr ""
 
 msgid "Feuille"
@@ -4403,6 +5334,9 @@ msgid "Fiche actuelle"
 msgstr ""
 
 msgid "Fiche de l’exemplaire"
+msgstr ""
+
+msgid "Fiche de l’exemplaire : cote, acquisition"
 msgstr ""
 
 msgid "Fiche du lecteur"
@@ -4477,6 +5411,9 @@ msgstr ""
 msgid "Fin :"
 msgstr ""
 
+msgid "Fissure"
+msgstr ""
+
 msgid "Fonds existant"
 msgstr ""
 
@@ -4547,6 +5484,9 @@ msgstr ""
 msgid "Français"
 msgstr ""
 
+msgid "Frottement"
+msgstr ""
+
 msgid "Fusionner"
 msgstr ""
 
@@ -4560,6 +5500,9 @@ msgid "Gabarit personnalisé (en millimètres)"
 msgstr ""
 
 msgid "Gabarit personnalisé : calibration nécessaire"
+msgstr ""
+
+msgid "Garder ce constat pour le prêt"
 msgstr ""
 
 msgid "Garder les valeurs actuelles"
@@ -4594,7 +5537,17 @@ msgstr ""
 msgid "Grand"
 msgstr ""
 
+msgid "Grave"
+msgstr ""
+
 msgid "Gravité"
+msgstr ""
+
+#, python-brace-format
+msgid "Gravité de l’anomalie n° {n}"
+msgstr ""
+
+msgid "Griffonnage"
 msgstr ""
 
 msgid "Grille"
@@ -4659,6 +5612,9 @@ msgstr ""
 msgid "Historique"
 msgstr ""
 
+msgid "Historique des constats"
+msgstr ""
+
 msgid "Historique des enrichissements"
 msgstr ""
 
@@ -4677,15 +5633,24 @@ msgstr ""
 msgid "Hors plan"
 msgstr ""
 
+msgid "Hors-série"
+msgstr ""
+
 msgid ""
 "Huit chiffres : un numéro de Polynésie française ? Pour l’étranger, "
 "écrivez l’indicatif (+44 …)."
+msgstr ""
+
+msgid "Humidité"
 msgstr ""
 
 msgid "Hypothèse, sans effet"
 msgstr ""
 
 msgid "ISBN"
+msgstr ""
+
+msgid "ISBN (10 ou 13 chiffres)"
 msgstr ""
 
 msgid "ISBN d’une édition"
@@ -4771,6 +5736,12 @@ msgstr ""
 msgid "ISBN-13 lu sans erreur (le code d’essai, ou le dos d’un livre)"
 msgstr ""
 
+msgid "ISMN"
+msgstr ""
+
+msgid "ISSN"
+msgstr ""
+
 msgid "Identifiant"
 msgstr ""
 
@@ -4781,6 +5752,11 @@ msgid "Identifiant biblyO de l'exemplaire"
 msgstr ""
 
 msgid "Identifiant d'origine de l'exemplaire."
+msgstr ""
+
+msgid ""
+"Identifiant de la notice source, ajouté aux identifiants de l’édition ; "
+"jamais précoché, il ne remplace aucun ISBN ni aucune date."
 msgstr ""
 
 msgid "Identifiant de l’opération"
@@ -4799,6 +5775,14 @@ msgid "Identifiant ou mot de passe incorrect."
 msgstr ""
 
 msgid "Identifiant permanent"
+msgstr ""
+
+msgid "Identifiants"
+msgstr ""
+
+msgid ""
+"Identifiants bibliographiques de l’édition. Le code-barres et le numéro "
+"d’inventaire, propres à chaque exemplaire, sont ailleurs."
 msgstr ""
 
 msgid ""
@@ -4847,7 +5831,13 @@ msgid ""
 "cette page."
 msgstr ""
 
+msgid "Il sera validé avec le prêt, au moment de « Confirmer le prêt »."
+msgstr ""
+
 msgid "Illustrateur"
+msgstr ""
+
+msgid "Illustration abîmée"
 msgstr ""
 
 msgid "Image de la BnF, récupérée à la confirmation"
@@ -4873,11 +5863,17 @@ msgstr ""
 msgid "Import et export"
 msgstr ""
 
+msgid "Important"
+msgstr ""
+
 msgid "Importés d’un classeur"
 msgstr ""
 
 #, python-brace-format
 msgid "Impossible depuis le statut « {status} »."
+msgstr ""
+
+msgid "Impression"
 msgstr ""
 
 msgid "Impression des étiquettes"
@@ -4918,6 +5914,9 @@ msgstr ""
 msgid "Imprimer une feuille test"
 msgstr ""
 
+msgid "Imprimeur"
+msgstr ""
+
 #, python-format
 msgid "Imprimez à 100 %%, sans « Ajuster à la page »."
 msgstr ""
@@ -4946,10 +5945,16 @@ msgstr ""
 msgid "Indicateur"
 msgstr ""
 
+msgid "Indication"
+msgstr ""
+
 msgid "Indication de contenu"
 msgstr ""
 
 msgid "Indiquez au moins un ISBN, un titre, un auteur ou une série."
+msgstr ""
+
+msgid "Indiquez ce qui a été constaté au retour."
 msgstr ""
 
 msgid "Indiquez comment l’enfant emprunte : avec un adulte, ou seul."
@@ -4961,13 +5966,28 @@ msgstr ""
 msgid "Indiquez entre 1 et 12 niveaux."
 msgstr ""
 
+msgid "Indiquez la date telle qu’elle est écrite."
+msgstr ""
+
+msgid "Indiquez la gravité."
+msgstr ""
+
 msgid "Indiquez la série de ce tome."
+msgstr ""
+
+msgid "Indiquez le libellé."
 msgstr ""
 
 msgid "Indiquez le motif de cette annulation."
 msgstr ""
 
 msgid "Indiquez le motif de cette correction."
+msgstr ""
+
+msgid "Indiquez le motif de la conservation."
+msgstr ""
+
+msgid "Indiquez le motif de la correction."
 msgstr ""
 
 msgid "Indiquez le motif du retrait."
@@ -4987,6 +6007,9 @@ msgid "Indiquez l’adresse de l’image, en https://."
 msgstr ""
 
 msgid "Indiquez l’origine de l’image et votre droit de l’utiliser."
+msgstr ""
+
+msgid "Indiquez pourquoi la photo est retirée."
 msgstr ""
 
 msgid "Indiquez un libellé."
@@ -5050,7 +6073,14 @@ msgstr ""
 msgid "Indiquez une année sur quatre chiffres."
 msgstr ""
 
+msgid "Indiquez une date de réexamen à venir."
+msgstr ""
+
 msgid "Indiquez une valeur."
+msgstr ""
+
+#, python-brace-format
+msgid "Indiquez {champ} en chiffres."
 msgstr ""
 
 msgid "Indisponible"
@@ -5069,10 +6099,35 @@ msgstr ""
 msgid "Informations"
 msgstr ""
 
+msgid "Informations bibliographiques complétées"
+msgstr ""
+
+#, python-brace-format, python-format
+msgid ""
+"Informations bibliographiques complétées : {p} %% en moyenne sur {n} "
+"notices"
+msgstr ""
+
+#, python-brace-format, python-format
+msgid "Informations bibliographiques complétées à {n} %%"
+msgstr ""
+
+msgid "Informations complémentaires"
+msgstr ""
+
+msgid "Informations complétées"
+msgstr ""
+
 msgid "Informations manquantes"
 msgstr ""
 
 msgid "Informations techniques"
+msgstr ""
+
+msgid "Informations à vérifier"
+msgstr ""
+
+msgid "Infos"
 msgstr ""
 
 msgid "Injoignable"
@@ -5103,6 +6158,15 @@ msgid "Inscrit comme adulte, mais a moins de 18 ans d’après sa naissance."
 msgstr ""
 
 msgid "Inscrivez un premier lecteur pour commencer."
+msgstr ""
+
+msgid "Insectes"
+msgstr ""
+
+msgid "Inspection demandée par le carnet d’état"
+msgstr ""
+
+msgid "Inspection à faire"
 msgstr ""
 
 msgid "Installation"
@@ -5173,6 +6237,27 @@ msgstr ""
 msgid "Japonais"
 msgstr ""
 
+msgid "Jaquette : face avant"
+msgstr ""
+
+msgid "Jaquette : rabat arrière"
+msgstr ""
+
+msgid "Jaquette : rabat avant"
+msgstr ""
+
+msgid "Jaquette endommagée"
+msgstr ""
+
+msgid "Jaquette et éléments annexes"
+msgstr ""
+
+msgid "Jaquette manquante"
+msgstr ""
+
+msgid "Jaunissement"
+msgstr ""
+
 msgid ""
 "Je comprends : les codes déjà attribués et leurs étiquettes ne changent "
 "pas, la numérotation continue sans revenir à zéro."
@@ -5205,6 +6290,9 @@ msgstr ""
 msgid "Joint"
 msgstr ""
 
+msgid "Jour"
+msgstr ""
+
 msgid "Jour de fermeture hebdomadaire"
 msgstr ""
 
@@ -5212,6 +6300,9 @@ msgid "Jusqu’au"
 msgstr ""
 
 msgid "Jusqu’au (facultatif)"
+msgstr ""
+
+msgid "Jusqu’à (année)"
 msgstr ""
 
 msgid "J’ai le livre en main : cette édition (éditeur, année, ISBN) est la sienne"
@@ -5277,6 +6368,11 @@ msgstr ""
 msgid "La catégorie ne correspond pas à la date de naissance."
 msgstr ""
 
+msgid ""
+"La clé de contrôle d’un ISBN, d’un ISSN, d’un EAN ou d’un ISMN est "
+"vérifiée, jamais corrigée."
+msgstr ""
+
 #, python-brace-format
 msgid "La collection n° {id}, choisie pour « {v} », n'existe plus."
 msgstr ""
@@ -5321,6 +6417,20 @@ msgstr ""
 msgid "La couverture précédente est rétablie."
 msgstr ""
 
+msgid "La date a été ajoutée."
+msgstr ""
+
+msgid "La date a été modifiée."
+msgstr ""
+
+msgid "La date a été supprimée."
+msgstr ""
+
+msgid ""
+"La date de copyright et la date de dépôt légal ne remplacent jamais la "
+"date de publication."
+msgstr ""
+
 msgid "La date de retour doit être postérieure à la date de prêt."
 msgstr ""
 
@@ -5345,6 +6455,9 @@ msgstr ""
 msgid ""
 "La douchette semble réglée en clavier américain : « {got} » voulait sans "
 "doute dire « {want} »."
+msgstr ""
+
+msgid "La décision d’entretien a été enregistrée."
 msgstr ""
 
 msgid "La famille a été inscrite."
@@ -5380,6 +6493,9 @@ msgid "La fiche du lecteur a été mise à jour."
 msgstr ""
 
 msgid "La fiche est complète."
+msgstr ""
+
+msgid "La fin de la période précède son début."
 msgstr ""
 
 msgid ""
@@ -5422,6 +6538,9 @@ msgstr ""
 msgid "La mise en conservation est levée."
 msgstr ""
 
+msgid "La note est trop longue."
+msgstr ""
+
 msgid "La notice a été archivée."
 msgstr ""
 
@@ -5429,6 +6548,9 @@ msgid "La notice a été créée."
 msgstr ""
 
 msgid "La notice a été mise à jour."
+msgstr ""
+
+msgid "La notice a été modifiée depuis : vérifiez avant d’enregistrer."
 msgstr ""
 
 msgid "La notice a été réactivée."
@@ -5443,6 +6565,9 @@ msgid ""
 msgstr ""
 
 msgid "La notice annonce une couverture, mais le service ne la fournit pas."
+msgstr ""
+
+msgid "La notice est entièrement documentée."
 msgstr ""
 
 msgid "La nouvelle carte est en service. L’ancien numéro ne sera jamais redonné."
@@ -5521,6 +6646,9 @@ msgid ""
 "liste, puis validez à nouveau."
 msgstr ""
 
+msgid "La source est trop longue."
+msgstr ""
+
 #, python-brace-format
 msgid ""
 "La source indique la série « {series} »{volume}. Elle n’est pas "
@@ -5556,6 +6684,9 @@ msgid ""
 "renseigné » : aucun état n’est déduit, la valeur devient une proposition "
 "à vérifier. Cette table ne dit que l’état physique : ni la disponibilité "
 "au prêt, ni la présence sur l’étagère."
+msgstr ""
+
+msgid "Laisser partir un livre sans contrôle d’état, avec un motif"
 msgstr ""
 
 msgid "Laissez vide : un an à partir d’aujourd’hui."
@@ -5764,7 +6895,23 @@ msgid ""
 "liste, puis vous confirmerez."
 msgstr ""
 
+#, python-brace-format
+msgid ""
+"Le constat préparé pour l’exemplaire n° {id} n’est plus valable : "
+"refaites-le."
+msgstr ""
+
+msgid ""
+"Le constat validé reste tel quel ; la correction crée une révision, avec "
+"votre motif, et elle est journalisée."
+msgstr ""
+
 msgid "Le dernier chiffre (la clé de contrôle) de l’EAN-13 n’a pas été transmis."
+msgstr ""
+
+msgid ""
+"Le dernier constat demande une inspection (anomalie sanitaire, réserve au"
+" retour ou doute signalé)."
 msgstr ""
 
 msgid "Le dernier tome doit suivre le premier."
@@ -5864,6 +7011,9 @@ msgid "Le lieu parent n’existe pas."
 msgstr ""
 
 msgid "Le livre"
+msgstr ""
+
+msgid "Le livre en général"
 msgstr ""
 
 msgid "Le logo a été enregistré."
@@ -5992,7 +7142,16 @@ msgstr ""
 msgid "Le responsable n’est pas encore inscrit"
 msgstr ""
 
+msgid "Le retour de ce prêt a déjà son constat."
+msgstr ""
+
 msgid "Le retour est enregistré. L’historique du prêt est conservé."
+msgstr ""
+
+msgid "Le retour n’est pas encore enregistré."
+msgstr ""
+
+msgid "Le retour sera enregistré avec le constat."
 msgstr ""
 
 msgid "Le résumé est trop long."
@@ -6009,6 +7168,12 @@ msgid "Le serveur est trop lent : téléchargement interrompu."
 msgstr ""
 
 msgid "Le serveur renvoie ailleurs sans dire où."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Le statut administratif (« {s} ») est une autre chose : un livre peut "
+"être disponible et porter des défauts anciens."
 msgstr ""
 
 msgid "Le statut de l’exemplaire a été mis à jour."
@@ -6041,6 +7206,11 @@ msgstr ""
 msgid ""
 "Le type de document et la section ne viennent pas de la source : "
 "choisissez-les."
+msgstr ""
+
+msgid ""
+"Le type décide de ce qui s’applique : ISBN, ISSN et numéro, référence "
+"d’un livre ancien…"
 msgstr ""
 
 msgid ""
@@ -6081,6 +7251,12 @@ msgid "Lecture partout : active sur ce poste."
 msgstr ""
 
 msgid "Lecture partout : désactivée sur ce poste."
+msgstr ""
+
+msgid ""
+"Les anomalies proposées dans les constats. Le code d’un type ne change "
+"jamais : renommer ou retirer un type ne change pas le sens des constats "
+"passés."
 msgstr ""
 
 msgid ""
@@ -6197,6 +7373,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Les identifiants s’ajoutent un par un ci-dessous ; cette étape n’a rien "
+"d’autre à enregistrer."
+msgstr ""
+
+msgid ""
 "Les informations manquantes ont été ajoutées aux livres choisis. Chaque "
 "ajout s’annule depuis sa fiche."
 msgstr ""
@@ -6223,6 +7404,9 @@ msgstr ""
 msgid ""
 "Les numéros d’inventaire, les ISBN, les cotes et les prêts en cours ne "
 "changent pas."
+msgstr ""
+
+msgid "Les numéros d’un même périodique se suivent comme les tomes d’une série."
 msgstr ""
 
 msgid "Les prêts de ce lecteur apparaîtront ici avec le module de prêt."
@@ -6319,6 +7503,10 @@ msgstr ""
 msgid "Libellé d'éditeur qui ressemble à une mention d'édition"
 msgstr ""
 
+#, python-brace-format
+msgid "Libellé de {c}"
+msgstr ""
+
 msgid "Libellé d’origine"
 msgstr ""
 
@@ -6332,6 +7520,9 @@ msgid "Liens avec un foyer"
 msgstr ""
 
 msgid "Liens de responsabilité"
+msgstr ""
+
+msgid "Lieu de publication"
 msgstr ""
 
 msgid "Lieu virtuel"
@@ -6425,7 +7616,22 @@ msgstr ""
 msgid "Livre (édition)"
 msgstr ""
 
+msgid "Livre ancien (sans ISBN)"
+msgstr ""
+
 msgid "Livre en plusieurs exemplaires"
+msgstr ""
+
+msgid "Livre entier"
+msgstr ""
+
+msgid "Livre imprimé (ISBN)"
+msgstr ""
+
+msgid "Livre ouvert"
+msgstr ""
+
+msgid "Livre sous film ou emballé"
 msgstr ""
 
 #, python-brace-format
@@ -6461,6 +7667,12 @@ msgstr ""
 
 #, python-brace-format
 msgid "Livres à {n} exemplaire(s)"
+msgstr ""
+
+msgid "Livret endommagé"
+msgstr ""
+
+msgid "Livret manquant"
 msgstr ""
 
 msgid "Localiser"
@@ -6534,6 +7746,12 @@ msgstr ""
 msgid "Légende"
 msgstr ""
 
+msgid "Légende des repères"
+msgstr ""
+
+msgid "Léger"
+msgstr ""
+
 msgid ""
 "L’ISBN est confirmé : il entre dans la recherche et le contrôle des "
 "doublons."
@@ -6556,6 +7774,10 @@ msgstr ""
 msgid "L’adresse compte 300 caractères au plus."
 msgstr ""
 
+#, python-brace-format
+msgid "L’année doit être comprise entre {a} et {b}."
+msgstr ""
+
 msgid "L’année suffit : 2014."
 msgstr ""
 
@@ -6563,6 +7785,9 @@ msgid "L’année suffit : 2014. Elle aide à distinguer deux personnes de même
 msgstr ""
 
 msgid "L’année suffit."
+msgstr ""
+
+msgid "L’anomalie n’est pas dans la liste ? Proposer une remarque"
 msgstr ""
 
 msgid "L’anonymisation est bloquée tant qu’elle court."
@@ -6622,7 +7847,22 @@ msgstr ""
 msgid "L’exemplaire a été supprimé. Ses codes ne seront jamais réattribués."
 msgstr ""
 
+msgid "L’exemplaire est « En réparation » : il ne sort plus en prêt."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"L’exemplaire n° {id} n’a aucun constat antérieur : il ne peut pas être "
+"dit inchangé."
+msgstr ""
+
 msgid "L’exemplaire n’a plus de place : il figure dans les « Non rangés »."
+msgstr ""
+
+msgid "L’identifiant a été ajouté."
+msgstr ""
+
+msgid "L’identifiant a été retiré."
 msgstr ""
 
 msgid ""
@@ -6690,13 +7930,23 @@ msgstr ""
 msgid "L’étagère a été triée."
 msgstr ""
 
+msgid "L’état de l’identifiant a été enregistré."
+msgstr ""
+
 msgid "L’œuvre"
+msgstr ""
+
+msgid "L’œuvre (toutes éditions)"
 msgstr ""
 
 msgid "Ma bibliothèque"
 msgstr ""
 
 msgid "Maintenance"
+msgstr ""
+
+#, python-brace-format
+msgid "Maintenant : {l}"
 msgstr ""
 
 msgid "Majorité confirmée"
@@ -6719,9 +7969,6 @@ msgstr ""
 msgid "Manquant confirmé"
 msgstr ""
 
-msgid "Manque :"
-msgstr ""
-
 msgid "Mardi"
 msgstr ""
 
@@ -6737,10 +7984,16 @@ msgid ""
 "{gy} mm entre lignes"
 msgstr ""
 
+msgid "Marquage effacé"
+msgstr ""
+
 msgid "Martinique"
 msgstr ""
 
 msgid "Masquer"
+msgstr ""
+
+msgid "Mauvais"
 msgstr ""
 
 msgid "Mauvais lecteur"
@@ -6764,6 +8017,9 @@ msgstr ""
 msgid "Mention d’édition"
 msgstr ""
 
+msgid "Mention imprimée sur l’ouvrage"
+msgstr ""
+
 msgid "Menu des pages"
 msgstr ""
 
@@ -6782,10 +8038,16 @@ msgstr ""
 msgid "Mesurez votre planche avec une règle et décrivez-la ci-dessous."
 msgstr ""
 
+msgid "Mettre de côté"
+msgstr ""
+
 msgid "Mettre en conservation"
 msgstr ""
 
 msgid "Mettre en pause"
+msgstr ""
+
+msgid "Mettre « En réparation »"
 msgstr ""
 
 msgid "Meuble"
@@ -6852,10 +8114,20 @@ msgstr ""
 msgid "Modes de travail du scanner"
 msgstr ""
 
+msgid "Modification signalée"
+msgstr ""
+
 msgid "Modifications"
 msgstr ""
 
 msgid "Modifier"
+msgstr ""
+
+msgid "Modifier la date"
+msgstr ""
+
+#, python-brace-format
+msgid "Modifier la date : {label}"
 msgstr ""
 
 msgid "Modifier la fiche"
@@ -6919,6 +8191,15 @@ msgstr ""
 msgid "Modifié le"
 msgstr ""
 
+msgid "Modéré"
+msgstr ""
+
+msgid "Mois"
+msgstr ""
+
+msgid "Mois et année"
+msgstr ""
+
 msgid "Mon compte"
 msgstr ""
 
@@ -6950,6 +8231,12 @@ msgstr ""
 msgid "Motif"
 msgstr ""
 
+msgid "Motif de la correction"
+msgstr ""
+
+msgid "Motif d’un départ sans contrôle"
+msgstr ""
+
 msgid "Motif, conservé au journal"
 msgstr ""
 
@@ -6963,6 +8250,9 @@ msgid "Moyen"
 msgstr ""
 
 msgid "Métadonnées"
+msgstr ""
+
+msgid "Métadonnées incomplètes"
 msgstr ""
 
 #, python-format
@@ -7055,6 +8345,9 @@ msgstr ""
 msgid "Ne peut pas emprunter"
 msgstr ""
 
+msgid "Nettoyage effectué"
+msgstr ""
+
 msgid "Neuf"
 msgstr ""
 
@@ -7076,6 +8369,9 @@ msgstr ""
 msgid "Nom d'organisation probable"
 msgstr ""
 
+msgid "Nom de cette date"
+msgstr ""
+
 msgid "Nom de la bibliothèque"
 msgstr ""
 
@@ -7092,6 +8388,12 @@ msgid "Nom du foyer ou de l’un de ses membres…"
 msgstr ""
 
 msgid "Nom du profil, pour le réutiliser"
+msgstr ""
+
+msgid "Nom du type (identifiant « autre »)"
+msgstr ""
+
+msgid "Nom du type (« autre »)"
 msgstr ""
 
 msgid "Nom inversé (« Nom, Prénom ») : forme à l'endroit proposée"
@@ -7128,6 +8430,12 @@ msgstr ""
 msgid "Nombre maximal de renouvellements atteint ({maximum})."
 msgstr ""
 
+msgid "Nommez ce type d’identifiant (par exemple « Numéro d’éditeur »)."
+msgstr ""
+
+msgid "Nommez cette date (par exemple « Date de traduction »)."
+msgstr ""
+
 msgid ""
 "Noms gardés tels qu'écrits ; nom inversé, noms multiples ou organisation "
 ": propositions à vérifier."
@@ -7147,6 +8455,13 @@ msgstr ""
 msgid "Non cochée"
 msgstr ""
 
+msgid "Non contrôlé"
+msgstr ""
+
+#, python-brace-format
+msgid "Non contrôlé : {m}"
+msgstr ""
+
 msgid "Non copiable"
 msgstr ""
 
@@ -7154,6 +8469,9 @@ msgid "Non déterminée"
 msgstr ""
 
 msgid "Non interrogée : la source prioritaire a tranché"
+msgstr ""
+
+msgid "Non précisée"
 msgstr ""
 
 msgid "Non rangé"
@@ -7180,7 +8498,13 @@ msgstr ""
 msgid "Non restitué"
 msgstr ""
 
+msgid "Non évalué"
+msgstr ""
+
 msgid "Note"
+msgstr ""
+
+msgid "Note (facultative)"
 msgstr ""
 
 msgid "Note de l'exemplaire modifiée dans biblyO"
@@ -7201,6 +8525,9 @@ msgstr ""
 msgid "Notes"
 msgstr ""
 
+msgid "Notes et particularités"
+msgstr ""
+
 msgid "Notes internes"
 msgstr ""
 
@@ -7210,10 +8537,14 @@ msgstr ""
 msgid "Notice"
 msgstr ""
 
-msgid "Notice complète"
+#, python-brace-format, python-format
+msgid "Notice complète à {n} %%"
 msgstr ""
 
-msgid "Notice complète à"
+#, python-brace-format, python-format
+msgid ""
+"Notice complète à {n} %%. Ce qui reste peut attendre : rien n’est perdu "
+"en fermant l’assistant."
 msgstr ""
 
 msgid "Notice d'ensemble : décrit la série entière, pas une édition"
@@ -7225,8 +8556,14 @@ msgstr ""
 msgid "Notice de référence"
 msgstr ""
 
+msgid "Notice entièrement documentée"
+msgstr ""
+
 #, python-brace-format
 msgid "Notice n° {id} : même série, même tome, même titre."
+msgstr ""
+
+msgid "Notice presque complète"
 msgstr ""
 
 msgid "Notice très incomplète"
@@ -7275,6 +8612,9 @@ msgid ""
 "les conditions de la BnF, avec mention de la source et de la date."
 msgstr ""
 
+msgid "Notices à compléter"
+msgstr ""
+
 msgid "Notification de réussite"
 msgstr ""
 
@@ -7318,6 +8658,9 @@ msgstr ""
 msgid "Nouvelle"
 msgstr ""
 
+msgid "Nouvelle anomalie constatée au retour"
+msgstr ""
+
 msgid "Nouvelle couverture proposée pour"
 msgstr ""
 
@@ -7342,7 +8685,16 @@ msgstr ""
 msgid "Nouvelle-Calédonie"
 msgstr ""
 
+msgid "Nouvelles anomalies"
+msgstr ""
+
 msgid "Numéro"
+msgstr ""
+
+msgid "Numéro (frise)"
+msgstr ""
+
+msgid "Numéro (pour la frise)"
 msgstr ""
 
 msgid "Numéro absent, parution non confirmée"
@@ -7369,6 +8721,9 @@ msgstr ""
 msgid "Numéro dans la collection"
 msgstr ""
 
+msgid "Numéro dans la série"
+msgstr ""
+
 msgid "Numéro de carte"
 msgstr ""
 
@@ -7379,6 +8734,9 @@ msgid "Numéro de lecteur"
 msgstr ""
 
 msgid "Numéro de tome différent"
+msgstr ""
+
+msgid "Numéro du fascicule"
 msgstr ""
 
 msgid "Numéro d’inventaire"
@@ -7418,10 +8776,16 @@ msgid ""
 "étiquettes, calibration de l’imprimante et douchette."
 msgstr ""
 
+msgid "Nécessite une réparation"
+msgstr ""
+
 msgid "Néerlandais"
 msgstr ""
 
 msgid "N’emprunte pas pour les enfants"
+msgstr ""
+
+msgid "Obligatoire"
 msgstr ""
 
 msgid ""
@@ -7433,6 +8797,9 @@ msgid "Observations"
 msgstr ""
 
 msgid "Observations internes"
+msgstr ""
+
+msgid "Odeur"
 msgstr ""
 
 msgid "Open Library"
@@ -7541,10 +8908,31 @@ msgstr ""
 msgid "PNG, JPEG ou WebP. Gardée dans la base : elle part avec les sauvegardes."
 msgstr ""
 
+msgid "PPN Sudoc"
+msgstr ""
+
 msgid "Page"
 msgstr ""
 
+msgid "Page (facultatif)"
+msgstr ""
+
+msgid "Page de droite"
+msgstr ""
+
+msgid "Page de gauche"
+msgstr ""
+
+msgid "Page détachée"
+msgstr ""
+
+msgid "Page gondolée"
+msgstr ""
+
 msgid "Page introuvable"
+msgstr ""
+
+msgid "Page manquante"
 msgstr ""
 
 msgid "Page précédente"
@@ -7560,8 +8948,14 @@ msgstr ""
 msgid "Pages"
 msgstr ""
 
+msgid "Pages collées"
+msgstr ""
+
 #, python-brace-format
 msgid "Pages différentes : {mine} contre {theirs}"
+msgstr ""
+
+msgid "Pages désolidarisées"
 msgstr ""
 
 msgid "Pages non renseignées par la source"
@@ -7595,6 +8989,12 @@ msgstr ""
 msgid "Par exemple « BD HER »."
 msgstr ""
 
+msgid "Par exemple « ISSN de la publication, pas du numéro »."
+msgstr ""
+
+msgid "Par exemple « s. d. [vers 1890] »."
+msgstr ""
+
 msgid "Par numéro d’inventaire"
 msgstr ""
 
@@ -7613,10 +9013,19 @@ msgstr ""
 msgid "Parties de la fiche"
 msgstr ""
 
+msgid "Partition (ISMN)"
+msgstr ""
+
 msgid "Pas de code-barres : à attribuer à l'étiquetage (D-L6-7)"
 msgstr ""
 
 msgid "Pas de couverture annoncée"
+msgstr ""
+
+msgid "Pas de couverture."
+msgstr ""
+
+msgid "Pas de photo"
 msgstr ""
 
 msgid "Pas de réponse"
@@ -7643,10 +9052,19 @@ msgstr ""
 msgid "Pas à contacter"
 msgstr ""
 
+msgid "Passer cette étape"
+msgstr ""
+
+msgid "Pelliculage abîmé"
+msgstr ""
+
 msgid "Perdu"
 msgstr ""
 
 msgid "Perdue"
+msgstr ""
+
+msgid "Perforation"
 msgstr ""
 
 msgid "Personnalisé"
@@ -7682,7 +9100,34 @@ msgstr ""
 msgid "Peut être contacté à son sujet"
 msgstr ""
 
+msgid "Photo"
+msgstr ""
+
+#, python-brace-format
+msgid "Photo au départ de l’anomalie n° {n}"
+msgstr ""
+
+#, python-brace-format
+msgid "Photo de l’anomalie n° {n}"
+msgstr ""
+
+msgid "Photo du constat"
+msgstr ""
+
 msgid "Photo prise pour le Club"
+msgstr ""
+
+#, python-brace-format
+msgid "Photo retirée le {d} : {r}"
+msgstr ""
+
+msgid "Photographies"
+msgstr ""
+
+msgid "Photos : avant et maintenant"
+msgstr ""
+
+msgid "Pictogramme du catalogue"
 msgstr ""
 
 msgid "Pilotage"
@@ -7740,6 +9185,15 @@ msgstr ""
 msgid "Planche, contenu, calibration de l’imprimante et numérotation des codes"
 msgstr ""
 
+msgid "Pli"
+msgstr ""
+
+msgid "Pli central (gouttière intérieure)"
+msgstr ""
+
+msgid "Pliure"
+msgstr ""
+
 msgid "Plus"
 msgstr ""
 
@@ -7750,6 +9204,11 @@ msgid "Plus sur les étagères."
 msgstr ""
 
 msgid "Plusieurs candidats"
+msgstr ""
+
+msgid ""
+"Plusieurs exemplaires d’un même tome comptent pour un tome. Un trou dans "
+"la numérotation n’est un manque que s’il est confirmé."
 msgstr ""
 
 msgid "Plusieurs langues"
@@ -7816,10 +9275,19 @@ msgstr ""
 msgid "Position {n} : {text}"
 msgstr ""
 
+msgid "Poster endommagé"
+msgstr ""
+
+msgid "Poster manquant"
+msgstr ""
+
 #, python-format
 msgid ""
 "Pour certifier une planche : la feuille test imprimée à 100 % doit tomber"
 " juste, et la douchette doit en avoir lu le code. Cochez les deux cases."
+msgstr ""
+
+msgid "Pour information : dernier état connu, avant ce prêt"
 msgstr ""
 
 msgid "Pour la structure"
@@ -7853,6 +9321,9 @@ msgstr ""
 msgid "Pour une structure"
 msgstr ""
 
+msgid "Pour « Autre date » seulement."
+msgstr ""
+
 msgid "Pourquoi ce score"
 msgstr ""
 
@@ -7863,6 +9334,12 @@ msgid "Premier responsable"
 msgstr ""
 
 msgid "Premier tome"
+msgstr ""
+
+msgid "Première de couverture"
+msgstr ""
+
+msgid "Première publication"
 msgstr ""
 
 #, python-brace-format
@@ -7876,7 +9353,13 @@ msgstr ""
 msgid "Première étiquette, agrandie : {w} × {h} mm sur la planche"
 msgstr ""
 
+msgid "Prendre ou choisir une photo"
+msgstr ""
+
 msgid "Principal"
+msgstr ""
+
+msgid "Principales informations manquantes"
 msgstr ""
 
 msgid "Prix (€)"
@@ -7892,6 +9375,13 @@ msgid "Prochaine échéance :"
 msgstr ""
 
 msgid "Profil"
+msgstr ""
+
+msgid "Profil : ce qui s’applique à ces notices"
+msgstr ""
+
+#, python-brace-format
+msgid "Profil : {p}"
 msgstr ""
 
 msgid "Profil de correspondance"
@@ -7914,6 +9404,9 @@ msgid "Prolongation en jours"
 msgstr ""
 
 msgid "Proposer ses couvertures"
+msgstr ""
+
+msgid "Proposer un type d’anomalie, utilisable comme remarque avant validation"
 msgstr ""
 
 msgid "Proposition"
@@ -7956,6 +9449,9 @@ msgstr ""
 msgid "Propositions à traiter"
 msgstr ""
 
+msgid "Propositions à valider"
+msgstr ""
+
 msgid "Propositions à vérifier"
 msgstr ""
 
@@ -7966,6 +9462,13 @@ msgid "Proposé :"
 msgstr ""
 
 msgid "Proposé par la source"
+msgstr ""
+
+msgid ""
+"Proposées par des bibliothécaires, déjà utilisées comme remarques. "
+"Validée, une proposition rejoint la liste commune ; écartée, elle n’est "
+"plus proposée, et les constats qui l’ont employée la gardent telle "
+"quelle."
 msgstr ""
 
 msgid "Proposés à l’archivage, jamais supprimés."
@@ -7980,7 +9483,13 @@ msgstr ""
 msgid "Provenance des données"
 msgstr ""
 
+msgid "Provenance non connue"
+msgstr ""
+
 msgid "Provisoire"
+msgstr ""
+
+msgid "Précisez : mention imprimée sur l’ouvrage, ou dépôt vérifié."
 msgstr ""
 
 msgid "Précisez le motif, sans donnée personnelle."
@@ -8002,6 +9511,9 @@ msgid "Précision sur l'état"
 msgstr ""
 
 msgid "Précision sur l’état"
+msgstr ""
+
+msgid "Précédent"
 msgstr ""
 
 msgid "Précédente"
@@ -8045,6 +9557,20 @@ msgstr ""
 msgid "Prérempli depuis la {source}"
 msgstr ""
 
+msgid "Présence"
+msgstr ""
+
+msgid "Présence physique"
+msgstr ""
+
+#, python-brace-format, python-format
+msgid "Présence physique : {p} %% des tomes attendus présents"
+msgstr ""
+
+#, python-brace-format, python-format
+msgid "Présence physique de la série : {p} %% des tomes attendus présents"
+msgstr ""
+
 msgid "Présence vérifiée : ces exemplaires sont « En place »."
 msgstr ""
 
@@ -8067,6 +9593,9 @@ msgid "Prêt"
 msgstr ""
 
 msgid "Prêt enregistré"
+msgstr ""
+
+msgid "Prêt enregistré à distance"
 msgstr ""
 
 msgid "Prêter"
@@ -8139,7 +9668,33 @@ msgstr ""
 msgid "Publication"
 msgstr ""
 
+msgid "Publication et dates"
+msgstr ""
+
+msgid "Publication, impression et dates"
+msgstr ""
+
+msgid ""
+"Purge faite : les photos échues sont retirées ; les constats écrits "
+"restent."
+msgstr ""
+
+msgid "Purger les photos échues"
+msgstr ""
+
 msgid "Python"
+msgstr ""
+
+msgid "Période (de… à…)"
+msgstr ""
+
+msgid "Périodique"
+msgstr ""
+
+msgid "Périodique : magazine, revue, journal (ISSN, numéro)"
+msgstr ""
+
+msgid "Périodique et numéro"
 msgstr ""
 
 msgid "Qualité de la notice"
@@ -8149,6 +9704,9 @@ msgid "Qualité du catalogue"
 msgstr ""
 
 msgid "Quand un plafond est dépassé"
+msgstr ""
+
+msgid "Quatrième de couverture"
 msgstr ""
 
 msgid "Que cherchez-vous ?"
@@ -8164,6 +9722,9 @@ msgid "Quel numéro est le bon ?"
 msgstr ""
 
 msgid "Quel résultat ?"
+msgstr ""
+
+msgid "Quel trimestre"
 msgstr ""
 
 msgid "Quelle personne ?"
@@ -8264,6 +9825,9 @@ msgstr ""
 msgid "Rattacher à un foyer ?"
 msgstr ""
 
+msgid "Rayure"
+msgstr ""
+
 msgid "Recharger la page"
 msgstr ""
 
@@ -8295,6 +9859,9 @@ msgid ""
 msgstr ""
 
 msgid "Recherche incomplète"
+msgstr ""
+
+msgid "Recherche à effectuer"
 msgstr ""
 
 msgid "Rechercher"
@@ -8392,6 +9959,15 @@ msgstr ""
 msgid ""
 "Relisez et corrigez chaque champ : rien n’est enregistré avant « Créer la"
 " notice ». Les champs gardés tels quels garderont leur provenance."
+msgstr ""
+
+msgid "Reliure"
+msgstr ""
+
+msgid "Reliure et charnières"
+msgstr ""
+
+msgid "Reliure, ex-libris, mentions manuscrites, état de l’exemplaire décrit…"
 msgstr ""
 
 msgid "Remarque"
@@ -8574,10 +10150,20 @@ msgstr ""
 msgid "Retirer du foyer"
 msgstr ""
 
+msgid "Retirer la photo"
+msgstr ""
+
 msgid "Retirer le logo"
 msgstr ""
 
+#, python-brace-format
+msgid "Retirer l’anomalie n° {n}"
+msgstr ""
+
 msgid "Retirer sans remplacer"
+msgstr ""
+
+msgid "Retirer temporairement du prêt (« En réparation »)"
 msgstr ""
 
 msgid "Retiré"
@@ -8599,6 +10185,18 @@ msgstr ""
 msgid "Retour aux propositions"
 msgstr ""
 
+msgid "Retour avec réserve"
+msgstr ""
+
+msgid "Retour constaté"
+msgstr ""
+
+msgid "Retour de prêt"
+msgstr ""
+
+msgid "Retour déjà enregistré : le constat s’y rattache."
+msgstr ""
+
 msgid "Retour enregistré"
 msgstr ""
 
@@ -8610,6 +10208,9 @@ msgid "Retour promis"
 msgstr ""
 
 msgid "Retour rapide"
+msgstr ""
+
+msgid "Retour refusé."
 msgstr ""
 
 msgid "Retour à la fiche"
@@ -8633,9 +10234,16 @@ msgstr ""
 msgid "Retours et renouvellements au comptoir"
 msgstr ""
 
+#, python-brace-format
+msgid "Retour{loan} enregistré avec réserve : inspection à faire"
+msgstr ""
+
 msgid ""
 "Retrouvez votre livre, choisissez sa couverture et complétez sa fiche. "
 "Rien ne change sans votre accord."
+msgstr ""
+
+msgid "Revenir au carnet de l’exemplaire"
 msgstr ""
 
 msgid "Revenir au catalogue"
@@ -8644,7 +10252,13 @@ msgstr ""
 msgid "Revenir au livre"
 msgstr ""
 
+msgid "Revenir au référentiel"
+msgstr ""
+
 msgid "Revenir aux choix"
+msgstr ""
+
+msgid "Revenir aux formulaires classiques"
 msgstr ""
 
 #, python-format
@@ -8670,6 +10284,11 @@ msgid ""
 msgstr ""
 
 msgid "Rien ici pour le moment"
+msgstr ""
+
+msgid ""
+"Rien ne manque à cette étape. Vous pouvez la vérifier ou passer à la "
+"suivante."
 msgstr ""
 
 msgid "Rien n’a changé : ces exemplaires sont déjà à cette place."
@@ -8708,6 +10327,9 @@ msgstr ""
 msgid "Rien à comparer."
 msgstr ""
 
+msgid "Rien à faire : état vérifié"
+msgstr ""
+
 msgid "Rien à prêter pour l’instant"
 msgstr ""
 
@@ -8715,6 +10337,9 @@ msgid "Rien à ranger ici"
 msgstr ""
 
 msgid "Rien à traiter."
+msgstr ""
+
+msgid "Risque sanitaire (signale une inspection)"
 msgstr ""
 
 msgid "Rubrique"
@@ -8765,16 +10390,39 @@ msgstr ""
 msgid "Récupérée le"
 msgstr ""
 
+msgid ""
+"Réduite, redressée et nettoyée de ses métadonnées (position, appareil). "
+"Évitez les visages et les documents personnels."
+msgstr ""
+
 msgid "Réessayer"
 msgstr ""
 
+#, python-brace-format
+msgid "Réexamen le {d}"
+msgstr ""
+
 msgid "Référence"
+msgstr ""
+
+msgid "Référence bibliographique"
+msgstr ""
+
+msgid "Référence bibliographique, ARK ou PPN"
 msgstr ""
 
 msgid "Référence de l’image"
 msgstr ""
 
 msgid "Référent"
+msgstr ""
+
+msgid "Référentiel des anomalies"
+msgstr ""
+
+msgid ""
+"Référentiel des anomalies mis à jour. Les constats passés gardent leur "
+"sens."
 msgstr ""
 
 msgid "Référents et membres"
@@ -8790,6 +10438,9 @@ msgid "Réglages des étiquettes"
 msgstr ""
 
 msgid "Réglages des étiquettes enregistrés."
+msgstr ""
+
+msgid "Réglages du carnet d’état enregistrés."
 msgstr ""
 
 #, python-brace-format
@@ -8827,7 +10478,33 @@ msgstr ""
 msgid "Réintégrer"
 msgstr ""
 
+msgid "Réparation"
+msgstr ""
+
+msgid "Réparation demandée au retour"
+msgstr ""
+
+msgid "Réparation faite"
+msgstr ""
+
+msgid "Réparation nécessaire"
+msgstr ""
+
+msgid "Réparation possible"
+msgstr ""
+
+msgid ""
+"Réparation à prévoir : un compte qui gère les exemplaires peut le passer "
+"« En réparation » depuis son carnet."
+msgstr ""
+
+msgid "Réparations"
+msgstr ""
+
 msgid "Répartition :"
+msgstr ""
+
+msgid "Réparée"
 msgstr ""
 
 msgid "Répond de"
@@ -8859,6 +10536,9 @@ msgstr ""
 msgid ""
 "Réservé à un exemplaire créé par erreur. Ses codes ne seront jamais "
 "réattribués."
+msgstr ""
+
+msgid "Résolue"
 msgstr ""
 
 msgid "Résultat"
@@ -8912,7 +10592,18 @@ msgstr ""
 msgid "Révision du schéma"
 msgstr ""
 
+#, python-brace-format
+msgid "Révision n° {n}"
+msgstr ""
+
+#, python-brace-format
+msgid "Révision n° {n} d’un constat validé. Motif : {m}"
+msgstr ""
+
 msgid "Révoquée"
+msgstr ""
+
+msgid "Réédition"
 msgstr ""
 
 msgid "Rôle"
@@ -8946,6 +10637,9 @@ msgstr ""
 msgid "Saint-Pierre-et-Miquelon"
 msgstr ""
 
+msgid "Saisie"
+msgstr ""
+
 msgid "Saisie différée"
 msgstr ""
 
@@ -8953,8 +10647,26 @@ msgid "Saisie manuelle"
 msgstr ""
 
 msgid ""
+"Saisie mise de côté : rien n’a été appliqué à la notice. Elle vous sera "
+"proposée à la réouverture de l’assistant."
+msgstr ""
+
+msgid "Saisie mise de côté abandonnée."
+msgstr ""
+
+#, python-brace-format
+msgid "Saisie reprise : mise de côté le {date}, pas encore enregistrée."
+msgstr ""
+
+msgid ""
 "Saisissez, vérifiez, puis enregistrez : rien n’est écrit avant la "
 "dernière étape."
+msgstr ""
+
+msgid "Salissure"
+msgstr ""
+
+msgid "Salissure importante"
 msgstr ""
 
 msgid "Salle"
@@ -8964,6 +10676,9 @@ msgid "Samedi"
 msgstr ""
 
 msgid "Sans ISBN"
+msgstr ""
+
+msgid "Sans ISBN (livres)"
 msgstr ""
 
 msgid ""
@@ -9015,7 +10730,22 @@ msgstr ""
 msgid "Sans image, un visuel de remplacement reprend le titre et la série."
 msgstr ""
 
+msgid "Sans indication (date certaine)"
+msgstr ""
+
 msgid "Sans lien"
+msgstr ""
+
+msgid "Sans objet (pas un dépôt légal)"
+msgstr ""
+
+msgid "Sans objet pour ce document"
+msgstr ""
+
+msgid "Sans objet pour ce document, hors calcul :"
+msgstr ""
+
+msgid "Sans objet pour ce type de document :"
 msgstr ""
 
 msgid "Sans place"
@@ -9190,6 +10920,9 @@ msgstr ""
 msgid "Seul un compte qui gère les paramètres peut changer le préfixe."
 msgstr ""
 
+msgid "Seul un constat validé se conserve."
+msgstr ""
+
 msgid ""
 "Seul un exemplaire rangé et « En préparation » peut être confirmé en "
 "place."
@@ -9239,6 +10972,12 @@ msgstr ""
 msgid "Signalements et propositions"
 msgstr ""
 
+msgid "Signaler pour inspection (doute, risque sanitaire)"
+msgstr ""
+
+msgid "Signaler une modification"
+msgstr ""
+
 msgid "Signalé"
 msgstr ""
 
@@ -9277,10 +11016,19 @@ msgid ""
 "Calédonie ? Choisissez."
 msgstr ""
 
+msgid "Siècle"
+msgstr ""
+
 msgid "Son courriel"
 msgstr ""
 
 msgid "Son nom"
+msgstr ""
+
+msgid "Son numéro ou son titre, s’il s’agit d’un hors-série."
+msgstr ""
+
+msgid "Son numéro ou son titre."
 msgstr ""
 
 msgid "Son prénom"
@@ -9330,6 +11078,9 @@ msgid "Source et empreintes"
 msgstr ""
 
 msgid "Source et remarque"
+msgstr ""
+
+msgid "Source ou justification"
 msgstr ""
 
 msgid "Source, facultatif"
@@ -9412,6 +11163,9 @@ msgstr ""
 msgid "Supprimer la couverture ?"
 msgstr ""
 
+msgid "Supprimer la date"
+msgstr ""
+
 msgid "Supprimer la recherche"
 msgstr ""
 
@@ -9442,6 +11196,14 @@ msgstr ""
 msgid ""
 "Sur ce poste, une lecture de douchette ouvre cette fenêtre depuis "
 "n’importe quelle page."
+msgstr ""
+
+msgid ""
+"Sur quatre chiffres. Une date approximative (« vers 1890 ») s’ajoute dans"
+" les dates ci-dessous."
+msgstr ""
+
+msgid "Surlignage"
 msgstr ""
 
 msgid "Suspendre"
@@ -9518,6 +11280,12 @@ msgstr ""
 msgid "Séries prévues"
 msgstr ""
 
+msgid "S’il est connu, tel qu’il figure : « Paris », « À Lyon »…"
+msgstr ""
+
+msgid "S’il est connu."
+msgstr ""
+
 #, python-brace-format
 msgid "T. {volume}"
 msgstr ""
@@ -9528,12 +11296,24 @@ msgstr ""
 msgid "Tabulation"
 msgstr ""
 
+msgid "Tache"
+msgstr ""
+
 msgid "Taille de la base"
 msgstr ""
 
 msgid ""
 "Tapez un nom, ou scannez une carte puis Entrée. Interroge les vraies "
 "fiches."
+msgstr ""
+
+msgid "Tel qu’imprimé : « 312 », « 312-313 »."
+msgstr ""
+
+msgid "Tel qu’imprimé : « 312 », « 312-313 »…"
+msgstr ""
+
+msgid "Telle qu’écrite"
 msgstr ""
 
 #, python-brace-format
@@ -9559,6 +11339,12 @@ msgid "Tester"
 msgstr ""
 
 msgid "Texte d’aide"
+msgstr ""
+
+msgid "Texte libre, conservé tel quel"
+msgstr ""
+
+msgid "Tirage"
 msgstr ""
 
 msgid "Titre"
@@ -9604,6 +11390,9 @@ msgid "Titre différent : « {theirs} »"
 msgstr ""
 
 msgid "Titre du livre"
+msgstr ""
+
+msgid "Titre du périodique"
 msgstr ""
 
 msgid ""
@@ -9746,7 +11535,7 @@ msgstr ""
 msgid "Tous"
 msgstr ""
 
-msgid "Tous les champs clés sont renseignés."
+msgid "Tous les champs pertinents sont renseignés."
 msgstr ""
 
 msgid "Tous les dépôts"
@@ -9828,7 +11617,25 @@ msgstr ""
 msgid "Toutes les éditions"
 msgstr ""
 
+msgid "Trace d’humidité"
+msgstr ""
+
+msgid "Traces suspectes de moisissure"
+msgstr ""
+
 msgid "Traducteur"
+msgstr ""
+
+msgid "Tranche de gouttière (face)"
+msgstr ""
+
+msgid "Tranche de queue (dessous)"
+msgstr ""
+
+msgid "Tranche de tête (dessus)"
+msgstr ""
+
+msgid "Tranches"
 msgstr ""
 
 msgid "Transformées"
@@ -9853,6 +11660,9 @@ msgstr ""
 
 #, python-format
 msgid "Trier %(name)s"
+msgstr ""
+
+msgid "Trimestre"
 msgstr ""
 
 msgid "Trois lectures réussies de suite, sans attendre entre elles"
@@ -9890,10 +11700,22 @@ msgstr ""
 msgid "Trouvé par son numéro d’inventaire."
 msgstr ""
 
+msgid "Très abîmé"
+msgstr ""
+
+msgid "Très bon"
+msgstr ""
+
 msgid "Tuteur légal"
 msgstr ""
 
 msgid "Type"
+msgstr ""
+
+msgid "Type de constat inconnu."
+msgstr ""
+
+msgid "Type de date"
 msgstr ""
 
 msgid "Type de document"
@@ -9910,6 +11732,9 @@ msgid "Type de tri"
 msgstr ""
 
 msgid "Type d’ajout"
+msgstr ""
+
+msgid "Type d’identifiant"
 msgstr ""
 
 msgid "Types de document"
@@ -9936,6 +11761,9 @@ msgstr ""
 msgid "Téléphone"
 msgstr ""
 
+msgid "Un ARK de la BnF commence par « ark:/12148/ »."
+msgstr ""
+
 msgid ""
 "Un ISBN n'est confirmé que si l'édition est établie ; sinon il reste "
 "proposé."
@@ -9951,13 +11779,24 @@ msgid ""
 "prouvent pas un doublon physique."
 msgstr ""
 
+msgid "Un PPN du Sudoc compte 9 caractères (8 chiffres et une clé)."
+msgstr ""
+
 msgid "Un adulte emprunte pour l’enfant"
 msgstr ""
 
 msgid "Un adulte l’accompagne et emprunte pour lui"
 msgstr ""
 
+msgid ""
+"Un autre constat de ce livre a été validé entre-temps : rechargez, puis "
+"refaites le vôtre."
+msgstr ""
+
 msgid "Un blocage empêche ce prêt : il est indiqué plus haut."
+msgstr ""
+
+msgid "Un brouillon se modifie directement."
 msgstr ""
 
 msgid "Un code commençant ainsi ressemblerait à un numéro de lecteur (P-000001)."
@@ -9982,6 +11821,20 @@ msgid ""
 msgstr ""
 
 msgid "Un compte désactivé ne peut plus se connecter ; ses sessions sont fermées."
+msgstr ""
+
+msgid ""
+"Un constat daté : ce qui a été vu, où, et quand. Validé, il ne se modifie"
+" plus."
+msgstr ""
+
+msgid "Un constat de départ ou de retour se valide avec son prêt, au comptoir."
+msgstr ""
+
+msgid ""
+"Un constat sans prêt compte depuis sa validation. Les constats écrits "
+"restent dans l’historique ; seules les images sont effacées, et chaque "
+"retrait est daté et motivé."
 msgstr ""
 
 msgid ""
@@ -10131,6 +11984,14 @@ msgid "Une adresse demande au moins la rue et la commune."
 msgstr ""
 
 msgid ""
+"Une anomalie déjà connue ne se retire pas : déclarez-la réparée ou "
+"résolue."
+msgstr ""
+
+msgid "Une anomalie nouvelle se retire, elle ne s’atténue pas."
+msgstr ""
+
+msgid ""
 "Une autre planche ? Décrivez-la dans les réglages des étiquettes (gabarit"
 " personnalisé)."
 msgstr ""
@@ -10238,6 +12099,9 @@ msgstr ""
 msgid ""
 "Une personne porte déjà l’un de ces noms : confirmez qu’il s’agit "
 "d’autres personnes."
+msgstr ""
+
+msgid "Une photo s’ajoute ensuite, depuis « Photographies »."
 msgstr ""
 
 msgid ""
@@ -10387,11 +12251,20 @@ msgstr ""
 msgid "Valeurs en double : chaque doublon sera refusé à la simulation."
 msgstr ""
 
+msgid "Valider"
+msgstr ""
+
+msgid "Valider le constat"
+msgstr ""
+
 msgid "Validez au plus 25 livres à la fois."
 msgstr ""
 
 #, python-brace-format
 msgid "Validez au plus {n} livres à la fois."
+msgstr ""
+
+msgid "Validé"
 msgstr ""
 
 msgid "Validées le 13 novembre 2026"
@@ -10443,6 +12316,9 @@ msgstr ""
 msgid "Voir dans le catalogue"
 msgstr ""
 
+msgid "Voir la fiche et ses exemplaires"
+msgstr ""
+
 msgid "Voir la notice"
 msgstr ""
 
@@ -10450,6 +12326,15 @@ msgid "Voir la notice de la source"
 msgstr ""
 
 msgid "Voir la simulation"
+msgstr ""
+
+msgid "Voir le constat"
+msgstr ""
+
+msgid "Voir le constat de retour"
+msgstr ""
+
+msgid "Voir le dernier constat"
 msgstr ""
 
 msgid "Voir le prêt"
@@ -10489,7 +12374,13 @@ msgstr ""
 msgid "Voir l’emprunteur, l’historique des prêts et les rappels"
 msgstr ""
 
+msgid "Voir l’état des livres, leurs constats et leurs photos"
+msgstr ""
+
 msgid "Voir l’état physique"
+msgstr ""
+
+msgid "Volume"
 msgstr ""
 
 msgid "Vos dépôts en cours"
@@ -10502,6 +12393,20 @@ msgid "Votre bibliothèque est prête"
 msgstr ""
 
 msgid "Votre compte ne donne pas accès aux prêts."
+msgstr ""
+
+msgid "Votre compte ne permet pas de qualifier l’état d’un livre."
+msgstr ""
+
+msgid "Votre compte ne peut pas faire de constat d’état."
+msgstr ""
+
+msgid "Votre compte ne peut pas laisser partir un livre sans contrôle d’état."
+msgstr ""
+
+msgid ""
+"Votre compte n’a pas le droit de faire cette opération sur le carnet "
+"d’état."
 msgstr ""
 
 msgid "Votre compte peut comparer, pas appliquer."
@@ -10567,6 +12472,15 @@ msgstr ""
 msgid "Vues des prêts"
 msgstr ""
 
+msgid "Vues du livre"
+msgstr ""
+
+msgid "Vues du livre au départ"
+msgstr ""
+
+msgid "Vérification finale"
+msgstr ""
+
 msgid "Vérifier"
 msgstr ""
 
@@ -10610,6 +12524,13 @@ msgid ""
 "inscrite, n’enregistrez pas cette fiche : ouvrez la sienne."
 msgstr ""
 
+msgid "Vérifié : aucune anomalie"
+msgstr ""
+
+#, python-brace-format
+msgid "Vérifié : aucune anomalie ({e})"
+msgstr ""
+
 msgid "Vérifié sur le livre : confirmer"
 msgstr ""
 
@@ -10648,6 +12569,12 @@ msgstr ""
 msgid "affichés"
 msgstr ""
 
+msgid "aggravée"
+msgstr ""
+
+msgid "ajoutez une photo si besoin, puis enregistrez."
+msgstr ""
+
 msgid "annulé"
 msgstr ""
 
@@ -10661,6 +12588,13 @@ msgstr ""
 msgid "année {v} absente de la ligne"
 msgstr ""
 
+#, python-brace-format
+msgid "années {decennie}"
+msgstr ""
+
+msgid "août"
+msgstr ""
+
 msgid "application bloquée"
 msgstr ""
 
@@ -10670,13 +12604,31 @@ msgstr ""
 msgid "appliquée en partie"
 msgstr ""
 
+msgid "après"
+msgstr ""
+
 msgid "archivé"
+msgstr ""
+
+msgid "attendus (possédés et manquants confirmés)"
+msgstr ""
+
+msgid "atténuée"
+msgstr ""
+
+msgid "au centre"
+msgstr ""
+
+msgid "au milieu"
 msgstr ""
 
 msgid "au tome"
 msgstr ""
 
 msgid "aucun"
+msgstr ""
+
+msgid "aucun constat d’état"
 msgstr ""
 
 msgid "aucun contributeur retenu"
@@ -10697,11 +12649,17 @@ msgstr ""
 msgid "autres"
 msgstr ""
 
+msgid "avant"
+msgstr ""
+
 msgid "avant le"
 msgstr ""
 
 #, python-format
 msgid "avant « %(title)s »"
+msgstr ""
+
+msgid "avril"
 msgstr ""
 
 msgid ""
@@ -10744,6 +12702,9 @@ msgid "biblyO, feuille test : {name}"
 msgstr ""
 
 msgid "biblyO, tableau de bord"
+msgstr ""
+
+msgid "bord du coin"
 msgstr ""
 
 msgid ""
@@ -10794,6 +12755,9 @@ msgstr ""
 msgid "choisissez explicitement :"
 msgstr ""
 
+msgid "choisissez l’anomalie, sa gravité et sa position ;"
+msgstr ""
+
 msgid "code attribué, étiquette pas encore confirmée"
 msgstr ""
 
@@ -10832,6 +12796,9 @@ msgstr ""
 msgid "complémentaire"
 msgstr ""
 
+msgid "compte supprimé"
+msgstr ""
+
 msgid "confirmé"
 msgstr ""
 
@@ -10856,6 +12823,14 @@ msgstr ""
 msgid "conservés pour un exemplaire perdu"
 msgstr ""
 
+#, python-brace-format
+msgid "constat du {d}"
+msgstr ""
+
+#, python-brace-format
+msgid "constaté le {d}"
+msgstr ""
+
 msgid "consultation sur place"
 msgstr ""
 
@@ -10878,6 +12853,12 @@ msgstr ""
 msgid "créée"
 msgstr ""
 
+msgid "côté première de couverture"
+msgstr ""
+
+msgid "côté quatrième de couverture"
+msgstr ""
+
 msgid ""
 "c’est le numéro du livre imprimé sur la couverture, pas l’étiquette d’un "
 "exemplaire."
@@ -10890,6 +12871,9 @@ msgid "dates inconnues"
 msgstr ""
 
 msgid "de complétude moyenne"
+msgstr ""
+
+msgid "de possession"
 msgstr ""
 
 msgid "demande de ralentir : biblyO attend avant de l’interroger de nouveau."
@@ -10921,11 +12905,17 @@ msgstr ""
 msgid "du {date}"
 msgstr ""
 
+msgid "décembre"
+msgstr ""
+
 #, python-brace-format
 msgid "défait le {date}"
 msgstr ""
 
 msgid "déjà attribué, inchangé"
+msgstr ""
+
+msgid "déjà connue"
 msgstr ""
 
 #, python-brace-format
@@ -10971,13 +12961,43 @@ msgstr ""
 msgid "en attente"
 msgstr ""
 
+msgid "en bas à droite"
+msgstr ""
+
+msgid "en bas à gauche"
+msgstr ""
+
+msgid "en bas, au centre"
+msgstr ""
+
+msgid "en haut à droite"
+msgstr ""
+
+msgid "en haut à gauche"
+msgstr ""
+
+msgid "en haut, au centre"
+msgstr ""
+
+msgid "en moyenne"
+msgstr ""
+
+msgid "en queue (bas)"
+msgstr ""
+
 msgid "en retard"
 msgstr ""
 
 msgid "en retard ou à échéance proche"
 msgstr ""
 
+msgid "en tête (haut)"
+msgstr ""
+
 msgid "enrichir cette notice plutôt"
+msgstr ""
+
+msgid "entièrement documentées"
 msgstr ""
 
 msgid "est désactivée."
@@ -11013,6 +13033,12 @@ msgstr ""
 msgid "exports d’après le journal :"
 msgstr ""
 
+msgid "face extérieure"
+msgstr ""
+
+msgid "face intérieure"
+msgstr ""
+
 msgid "fait"
 msgstr ""
 
@@ -11028,6 +13054,10 @@ msgstr ""
 msgid "feuille « {s} », en-têtes ligne {h}, {n} lignes"
 msgstr ""
 
+#, python-brace-format
+msgid "fiche : {e}"
+msgstr ""
+
 msgid "fiche archivée correspond aussi"
 msgstr ""
 
@@ -11041,6 +13071,9 @@ msgid "foyer ou structure"
 msgstr ""
 
 msgid "foyers et structures"
+msgstr ""
+
+msgid "février"
 msgstr ""
 
 msgid "importé"
@@ -11064,10 +13097,19 @@ msgstr ""
 msgid "inventaire"
 msgstr ""
 
+msgid "janvier"
+msgstr ""
+
 msgid "jour"
 msgstr ""
 
 msgid "jours"
+msgstr ""
+
+msgid "juillet"
+msgstr ""
+
+msgid "juin"
 msgstr ""
 
 msgid "jusqu’au"
@@ -11083,6 +13125,13 @@ msgid ""
 msgstr ""
 
 msgid "le prêt reste possible"
+msgstr ""
+
+msgid "le reprendre"
+msgstr ""
+
+#, python-brace-format
+msgid "le {d}"
 msgstr ""
 
 msgid "lecteur"
@@ -11113,10 +13162,28 @@ msgstr ""
 msgid "livres physiques"
 msgstr ""
 
+msgid "l’année"
+msgstr ""
+
+msgid "l’année de fin"
+msgstr ""
+
+msgid "l’ensemble"
+msgstr ""
+
+msgid "mai"
+msgstr ""
+
+msgid "maintenant"
+msgstr ""
+
 msgid "manquant confirmé"
 msgstr ""
 
 msgid "manquants confirmés"
+msgstr ""
+
+msgid "mars"
 msgstr ""
 
 msgid "membre"
@@ -11137,11 +13204,18 @@ msgid ""
 "augmentez le délai d’attente dans les réglages avancés."
 msgstr ""
 
+msgid "mise de côté"
+msgstr ""
+
 #, python-brace-format
 msgid "mise de côté encore {s} s"
 msgstr ""
 
 msgid "modifié depuis"
+msgstr ""
+
+#, python-brace-format
+msgid "motif de la correction : {m}"
 msgstr ""
 
 msgid "même ISBN"
@@ -11188,6 +13262,9 @@ msgstr ""
 msgid "non renseigné (hors conteneur)"
 msgstr ""
 
+msgid "non renseignée"
+msgstr ""
+
 msgid "notice"
 msgstr ""
 
@@ -11200,11 +13277,35 @@ msgstr ""
 msgid "notices bibliographiques"
 msgstr ""
 
+msgid "notices prises en compte"
+msgstr ""
+
+msgid "nouvelle"
+msgstr ""
+
+msgid "novembre"
+msgstr ""
+
+msgid "numéro"
+msgstr ""
+
+msgid "numéro à vérifier"
+msgstr ""
+
+msgid "numéros à vérifier"
+msgstr ""
+
 #, python-brace-format
 msgid "n° {r}, case {p}"
 msgstr ""
 
+msgid "obligatoire avant d’enregistrer le retour"
+msgstr ""
+
 msgid "observations"
+msgstr ""
+
+msgid "octobre"
 msgstr ""
 
 msgid "organisation ?"
@@ -11222,6 +13323,9 @@ msgstr ""
 msgid "oui"
 msgstr ""
 
+msgid "p. 12"
+msgstr ""
+
 msgid "pages"
 msgstr ""
 
@@ -11236,6 +13340,15 @@ msgid "par {name}"
 msgstr ""
 
 msgid "partagée par"
+msgstr ""
+
+msgid "partie basse"
+msgstr ""
+
+msgid "partie haute"
+msgstr ""
+
+msgid "partielles"
 msgstr ""
 
 msgid "personnalisé"
@@ -11257,6 +13370,9 @@ msgid "places"
 msgstr ""
 
 msgid "plusieurs personnes portent ce nom : à choisir à la main"
+msgstr ""
+
+msgid "pointe du coin"
 msgstr ""
 
 msgid "position"
@@ -11301,6 +13417,10 @@ msgid "prêt"
 msgstr ""
 
 msgid "prêt en cours"
+msgstr ""
+
+#, python-brace-format
+msgid "prêt n° {n}"
 msgstr ""
 
 msgid "prêt terminé serait concerné"
@@ -11388,6 +13508,9 @@ msgstr ""
 msgid "revoir"
 msgstr ""
 
+msgid "rien à renseigner pour ce document"
+msgstr ""
+
 msgid "rubrique"
 msgstr ""
 
@@ -11429,6 +13552,9 @@ msgstr ""
 msgid "rôle écrit : {text}"
 msgstr ""
 
+msgid "sanitaire"
+msgstr ""
+
 msgid "sans carte"
 msgstr ""
 
@@ -11450,6 +13576,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "score {n} sur 100 : {detail}"
+msgstr ""
+
+msgid "septembre"
 msgstr ""
 
 msgid "signalée par la source"
@@ -11492,6 +13621,9 @@ msgstr ""
 msgid "tel que repris"
 msgstr ""
 
+msgid "terminée"
+msgstr ""
+
 msgid "titre"
 msgstr ""
 
@@ -11499,6 +13631,9 @@ msgid "titres"
 msgstr ""
 
 msgid "tome"
+msgstr ""
+
+msgid "tome possédé"
 msgstr ""
 
 #, python-brace-format
@@ -11509,10 +13644,13 @@ msgstr ""
 msgid "tome {volume}"
 msgstr ""
 
-msgid "tomes présents"
+msgid "tomes possédés"
 msgstr ""
 
 msgid "tous ceux à étiqueter, ou une sélection"
+msgstr ""
+
+msgid "tout le coin"
 msgstr ""
 
 msgid "toutes catégories"
@@ -11565,10 +13703,16 @@ msgstr ""
 msgid "venait de %(path)s"
 msgstr ""
 
+msgid "vers"
+msgstr ""
+
 msgid "vide"
 msgstr ""
 
 msgid "voir la série"
+msgstr ""
+
+msgid "voir le périodique"
 msgstr ""
 
 msgid "vérifiez l’identité, puis retrouvez la fiche par le nom."
@@ -11583,6 +13727,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "{count} numéros à vérifier"
+msgstr ""
+
+#, python-brace-format
+msgid "{debut}-{fin}"
 msgstr ""
 
 #, python-brace-format
@@ -11851,6 +13999,10 @@ msgid "{n} « {status} »"
 msgstr ""
 
 #, python-brace-format
+msgid "{n} à compléter"
+msgstr ""
+
+#, python-brace-format
 msgid "{n} à confirmer"
 msgstr ""
 
@@ -11885,6 +14037,10 @@ msgid "{n} œuvres"
 msgstr ""
 
 #, python-brace-format, python-format
+msgid "{percent} % des informations bibliographiques · {n} notices"
+msgstr ""
+
+#, python-brace-format, python-format
 msgid "{percent} % des tomes attendus"
 msgstr ""
 
@@ -11904,6 +14060,10 @@ msgstr ""
 msgid "{series} · T. {volume}"
 msgstr ""
 
+#, python-brace-format
+msgid "{siecle}e siècle"
+msgstr ""
+
 #, python-format
 msgid "« %(title)s » est choisi."
 msgstr ""
@@ -11919,11 +14079,23 @@ msgid ""
 "case cochée, ou présence confirmée) ; {n} exemplaire(s) en préparation"
 msgstr ""
 
+#, python-brace-format
+msgid ""
+"« Obligatoire » : aucun prêt ne part et aucun retour n’est enregistré "
+"sans constat (ou, au départ, sans motif « non contrôlé » donné par un "
+"compte qui en a le droit). Version du référentiel : {v}."
+msgstr ""
+
 msgid ""
 "« Ranger la sélection » donne une place ; l’exemplaire ne passe « En "
 "place » que si vous cochez « rangement vérifié ». « Confirmer la présence"
 " » le fait pour des exemplaires déjà rangés. Numéros d’inventaire, cotes "
 "et valeurs d’origine ne changent jamais."
+msgstr ""
+
+msgid ""
+"« Retour avec réserve » : le retour est enregistré et une inspection est "
+"signalée, sans rien affirmer sur l’état."
 msgstr ""
 
 msgid ""
@@ -12018,7 +14190,29 @@ msgid "« {valeur} » n’est pas un ISBN valide (longueur ou clé de contrôle)
 msgstr ""
 
 #, python-brace-format
+msgid "« {v} » n’est pas un EAN-13 valide (13 chiffres et clé de contrôle)."
+msgstr ""
+
+#, python-brace-format
+msgid "« {v} » n’est pas un ISBN valide (longueur ou clé de contrôle)."
+msgstr ""
+
+#, python-brace-format
+msgid "« {v} » n’est pas un ISMN valide (979-0, 13 chiffres et clé)."
+msgstr ""
+
+#, python-brace-format
+msgid "« {v} » n’est pas un ISSN valide (8 caractères et clé de contrôle)."
+msgstr ""
+
+#, python-brace-format
 msgid "« {v} » → collection n° {id}"
+msgstr ""
+
+msgid ""
+"« À nettoyer », « réparation possible »… ne se déduisent jamais d’une "
+"note : une personne le décide ici, avec son nom et la date. La dernière "
+"décision fait foi."
 msgstr ""
 
 msgid "À choisir"
@@ -12028,6 +14222,9 @@ msgid "À choisir : rapprochement non établi"
 msgstr ""
 
 msgid "À contacter"
+msgstr ""
+
+msgid "À examiner"
 msgstr ""
 
 msgid ""
@@ -12047,6 +14244,9 @@ msgstr ""
 msgid "À l’identique"
 msgstr ""
 
+msgid "À nettoyer"
+msgstr ""
+
 msgid "À partir du rang"
 msgstr ""
 
@@ -12063,6 +14263,9 @@ msgid "À rappeler"
 msgstr ""
 
 msgid "À renseigner"
+msgstr ""
+
+msgid "À renseigner ici :"
 msgstr ""
 
 msgid "À régler"
@@ -12087,6 +14290,9 @@ msgid "À échéance"
 msgstr ""
 
 msgid "ÉCART"
+msgstr ""
+
+msgid "Écarter"
 msgstr ""
 
 msgid "Écarté"
@@ -12119,10 +14325,16 @@ msgstr ""
 msgid "Échéance proche"
 msgstr ""
 
+msgid "Écrasement"
+msgstr ""
+
 msgid "Écrit"
 msgstr ""
 
 msgid "Écrit par l’enrichissement"
+msgstr ""
+
+msgid "Écriture"
 msgstr ""
 
 msgid "Écrivez la date sous la forme 2026, 03/2026 ou 14/03/2026."
@@ -12164,6 +14376,9 @@ msgid "Éditeur modifié dans biblyO"
 msgstr ""
 
 msgid "Éditeur non renseigné"
+msgstr ""
+
+msgid "Éditeur ou libraire"
 msgstr ""
 
 msgid "Éditeurs"
@@ -12230,6 +14445,10 @@ msgstr ""
 msgid "Édition sans détail"
 msgstr ""
 
+#, python-brace-format
+msgid "Édition {n}"
+msgstr ""
+
 msgid "Éditions"
 msgstr ""
 
@@ -12242,7 +14461,13 @@ msgstr ""
 msgid "Élargissez la recherche ou retirez un filtre."
 msgstr ""
 
+msgid "Éléments annexes"
+msgstr ""
+
 msgid "Éléments du modèle personnalisé"
+msgstr ""
+
+msgid "Éléments joints (poster, carte, livret, disque)"
 msgstr ""
 
 msgid "Étagère"
@@ -12257,6 +14482,17 @@ msgstr ""
 msgid "Étagères"
 msgstr ""
 
+#, python-brace-format
+msgid "Étape {n} sur {total}"
+msgstr ""
+
+#, python-brace-format
+msgid "Étape « {etape} » enregistrée."
+msgstr ""
+
+msgid "Étapes de l’assistant"
+msgstr ""
+
 msgid "Étapes de l’impression"
 msgstr ""
 
@@ -12266,23 +14502,63 @@ msgstr ""
 msgid "État"
 msgstr ""
 
+msgid "État actuel"
+msgstr ""
+
 msgid "État compris"
 msgstr ""
 
 msgid "État de la parution"
 msgstr ""
 
+msgid "État de l’identifiant"
+msgstr ""
+
+#, python-brace-format
+msgid "État de {t}"
+msgstr ""
+
+msgid "État des exemplaires"
+msgstr ""
+
 #, python-brace-format
 msgid "État du catalogue : {f}"
 msgstr ""
 
+msgid "État général"
+msgstr ""
+
+msgid "État général constaté"
+msgstr ""
+
+msgid "État général du livre"
+msgstr ""
+
 msgid "État inconnu."
+msgstr ""
+
+msgid "État initial non documenté"
+msgstr ""
+
+msgid ""
+"État initial non documenté : ce prêt n’a pas de constat de départ (prêt "
+"antérieur au carnet, ou parti sans contrôle). Le constat de retour sera "
+"autonome ; rien n’est comparé à un état supposé."
 msgstr ""
 
 msgid "État modifié dans biblyO"
 msgstr ""
 
 msgid "État non rangé dans l'échelle de biblyO"
+msgstr ""
+
+msgid "État noté dans la fiche (ancien champ, non daté)"
+msgstr ""
+
+msgid "État physique"
+msgstr ""
+
+msgid "État sanitaire"
 msgstr ""
 
 #, python-brace-format
@@ -12292,6 +14568,9 @@ msgid ""
 msgstr ""
 
 msgid "État vide"
+msgstr ""
+
+msgid "État vérifié, inchangé"
 msgstr ""
 
 #, python-brace-format
@@ -12325,6 +14604,10 @@ msgstr ""
 msgid "Étranger"
 msgstr ""
 
+#, python-brace-format
+msgid "Évolution de l’anomalie n° {n}"
+msgstr ""
+
 msgid "à"
 msgstr ""
 
@@ -12344,10 +14627,19 @@ msgstr ""
 msgid "à attribuer plus tard (D-L6-7)"
 msgstr ""
 
+msgid "à droite, au milieu"
+msgstr ""
+
 msgid "à faire"
 msgstr ""
 
+msgid "à gauche, au milieu"
+msgstr ""
+
 msgid "à renseigner"
+msgstr ""
+
+msgid "à réexaminer"
 msgstr ""
 
 msgid "à savoir"
@@ -12360,6 +14652,9 @@ msgid "écart"
 msgstr ""
 
 msgid "échéance"
+msgstr ""
+
+msgid "éd."
 msgstr ""
 
 msgid "éditeur"

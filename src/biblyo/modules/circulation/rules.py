@@ -101,6 +101,11 @@ RULES: dict[str, Rule] = {
         Nature.FORBIDDEN,
         _("C’est l’ISBN du livre, pas son étiquette : choisissez l’exemplaire que vous avez en main."),
     ),
+    # L9-B : carnet d'état réglé « obligatoire » ; le constat se fait au comptoir, puis le prêt ou le retour part
+    "C1": Rule(Nature.FORBIDDEN, _("Contrôle d’état obligatoire : constatez l’état de chaque livre avant le prêt.")),
+    "C2": Rule(
+        Nature.FORBIDDEN, _("Contrôle d’état obligatoire : comparez l’état du livre avant d’enregistrer son retour.")
+    ),
     # D9 : hors de la fenêtre, ou opération d'un autre compte. Pas une ligne du § 3, mais un contrôle dérogeable
     "D9": Rule(
         Nature.OVERRIDABLE, _("Annulation hors délai ou d’un autre compte : un bibliothécaire habilité."), OVERRIDE

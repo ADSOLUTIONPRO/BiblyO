@@ -1,5 +1,6 @@
 {% from "components/icons.html" import icon %}
 {% from "components/feedback.html" import badge %}
+{% from "catalogue/fragments/metadata.html" import copy_pictos %}
 
 {# Couverture : l'image jointe, sinon un visuel de remplacement fidèle à la maquette, qui ne remplace aucune information. #}
 {% macro cover(title, series="", volume="", authors="", color=0, image="", alt="", kicker="") %}
@@ -23,7 +24,7 @@
 
 {# Carte de la grille. card : voir repository.CardView. La disponibilité est toujours visible, jamais au survol
    seulement ; « Prêter » est un lien à part, atteignable au clavier, qui ne recouvre ni le titre ni la couverture. #}
-{% macro book_card(card, can_lend=False) %}
+{% macro book_card(card, can_lend=False, show_state=False) %}
 <div class="bcard-w">
 <a class="bcard" href="/catalogue/notices/{{ card.id }}">
   <div class="cv">{{ cover(card.title, card.series_title, card.volume_text, card.authors_text, card.color, card.thumbnail, kicker=card.type_label) }}</div>
@@ -36,6 +37,7 @@
   </div>
   {% if card.availability %}{% set label, kind = card.availability.headline %}<div class="m avail">{{ badge(label, kind) }}{% if card.availability.overdue and card.availability.available %}{{ badge(card.availability.overdue ~ " " ~ _("en retard"), "late") }}{% endif %}</div>{% endif %}
 </a>
+{% if card.active_copies or card.health is not none %}{{ copy_pictos(card, show_state) }}{% endif %}
 {% if can_lend and card.availability and card.availability.available and not card.is_archived %}<a class="bcard-act" href="/comptoir/livre/{{ card.id }}/preter" aria-label="{{ _('Prêter') }} « {{ card.title }} »">{{ icon("out", 14) }}<span>{{ _("Prêter") }}</span></a>{% endif %}
 </div>
 {%- endmacro %}

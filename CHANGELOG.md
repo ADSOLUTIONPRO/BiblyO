@@ -1,5 +1,116 @@
 # Notes de version
 
+## 1.4.0
+
+**Carnet d'état physique et catalogage avancé.** Cette version réunit le carnet d'état physique des livres (prévu en
+1.3.0, qui n'est pas publiée séparément) et le catalogage avancé : à chaque prêt et chaque retour, l'état du livre se
+constate et se compare ; chaque notice reçoit des dates précises et nuancées, les identifiants qui conviennent à son
+type de document, une complétude qui ne réclame plus ce qui est sans objet et un assistant de saisie ; chaque série a
+deux indicateurs, et les cartes du catalogue montrent les exemplaires et leur état. Comprend les correctifs 1.2.1
+(scanner) et 1.2.2 (`libzstd1`, CVE-2026-124851).
+
+Révisions du schéma : **0015** (carnet d'état) puis **0016** (catalogage avancé), appliquées ensemble par
+`biblyo db upgrade` depuis la révision 0014 (1.2.0, 1.2.1 ou 1.2.2), après une sauvegarde vérifiée prise
+automatiquement. Aucune donnée existante n'est modifiée : exemplaires, codes-barres, numéros d'inventaire, séquences,
+prêts, lecteurs, séries, éditions et photos restent identiques ; aucun constat n'est inventé pour le passé ; les
+anciens champs « Année », « Date précise », « Date d'acquisition », « État » et « Précision sur l'état » restent en
+place. Les dates sont amorcées depuis les anciens champs. Après la mise à jour, `biblyo catalogue completude` recalcule
+les pourcentages de complétude selon les nouvelles règles.
+
+Retour arrière : 1.2.x ne sait pas lire une base en révision 0016. Revenir à 1.2.2 demande l'image 1.2.2 **et** la
+restauration de la sauvegarde prise juste avant la mise à jour ; ce qui a été saisi depuis est alors perdu
+(`docs/MISE-A-JOUR.md`).
+
+### Carnet d'état physique (révision 0015)
+
+Le contrôle est « proposé » après la mise à jour : le comptoir fonctionne comme avant tant qu'il n'est pas réglé
+« obligatoire ».
+
+#### Constats et anomalies
+
+- Cinq notions distinctes : statut administratif (inchangé), état général (comme neuf à très abîmé, ou non évalué),
+  anomalies localisées, constats datés (initial, départ, retour, contrôle, réparation), historique.
+- Référentiel de 65 anomalies en huit familles (couvertures, dos, reliure, coins, pages, tranches, éléments annexes,
+  état sanitaire), aux codes stables, administrable : renommer, retirer, ajouter, sans changer le sens du passé.
+- Chaque anomalie : zone, position précise, page éventuelle, gravité, commentaire, photos, et son évolution (déjà
+  connue, nouvelle, aggravée, atténuée, réparée, résolue), suivie d'un constat à l'autre.
+- Un constat validé ne se modifie plus ; une correction crée une révision motivée et journalisée, l'original reste.
+- Une anomalie sanitaire signale le livre pour inspection ; il peut être retiré temporairement du prêt.
+
+#### Livre illustré
+
+- Huit vues dessinées pour biblyO : première et quatrième de couverture, dos, livre ouvert, tranches, reliure et
+  charnières, coins et bordures, jaquette et éléments annexes. Chaque partie se choisit à la souris, au doigt ou au
+  clavier ; les anomalies y apparaissent en repères numérotés. Une liste équivalente existe toujours.
+
+#### Au comptoir et au retour
+
+- Au départ : le dernier état connu sous chaque livre ; « État vérifié, inchangé » ; une anomalie ou une photo dans
+  une fenêtre ; « Non contrôlé » avec motif pour les comptes qui en ont le droit. Les constats sont enregistrés avec le
+  prêt, ensemble, un par livre.
+- Au retour : comparaison avec le départ, puis « Aucun changement constaté », « Signaler une modification »,
+  « Nécessite une réparation » ou « Retour avec réserve ». Sans constat de départ, rien n'est dit « inchangé ».
+- Contrôle « obligatoire » réglable au départ et au retour : aucun prêt ni retour sans constat.
+
+#### Photos et confidentialité
+
+- Prise de vue au téléphone ou fichier ; image réduite, redressée, sans métadonnées (position, appareil) ; servie
+  seulement aux comptes qui voient le carnet ; retirée avec un motif ; comprise dans les sauvegardes.
+- Le lecteur d'un prêt n'apparaît dans l'historique qu'avec le droit des historiques de prêt ; aucune formulation
+  n'attribue une responsabilité.
+
+### Catalogage avancé (révision 0016)
+
+#### Dates et chronologie
+
+- Section « Dates et chronologie » sur la fiche, avec « + Ajouter une date » : publication, première publication,
+  édition, réédition, impression, tirage, copyright, dépôt légal, acquisition, entrée dans les collections, don, ou
+  une date nommée. Plusieurs dates du même type sont possibles.
+- Précision : date exacte, mois et année, trimestre, année seule, décennie, siècle, période, ou texte conservé tel
+  quel ; « vers », « avant », « après » ; source ou justification.
+- Chaque date porte sur la bonne entité : l'œuvre, l'édition ou l'exemplaire (l'acquisition est celle d'un
+  exemplaire). Le copyright et le dépôt légal ne remplacent jamais la date de publication ; un dépôt légal distingue la
+  mention imprimée d'un dépôt vérifié.
+- Les champs « Année », « Date précise » et « Date d'acquisition » restent : ils montrent toujours la même chose que
+  la chronologie, quel que soit l'écran où l'on modifie.
+
+#### Identifiants
+
+- Types de document avec un profil : livre, périodique (Revue, et nouveaux Magazine et Journal), livre ancien,
+  partition, autre. L'ISBN n'est plus réclamé à un magazine ni à un livre ancien.
+- Périodiques : titre du périodique, ISSN de la publication, numéro du fascicule, volume, hors-série, EAN du numéro.
+- Livres anciens : imprimeur, lieu, date estimée, référence bibliographique, ARK BnF ou PPN Sudoc, notes.
+- Pour chaque identifiant absent : non renseigné, recherche à effectuer, aucun identifiant attribué, sans objet.
+- Clés de contrôle des ISBN, ISSN, EAN et ISMN vérifiées, jamais corrigées ; rien n'est inventé.
+
+#### Complétude et assistant
+
+- Pourcentage calculé selon le document : un champ sans objet n'entre pas dans le calcul, une information incertaine
+  compte pour moitié, une information inconnue reste manquante.
+- Sur chaque fiche : pourcentage, nombre de champs à renseigner, manques principaux, chacun ouvrant directement
+  l'étape de l'assistant.
+- Assistant de saisie en sept étapes adaptées au type de document : progression, étapes terminées, incomplètes ou à
+  vérifier, enregistrement explicite étape par étape, « Mettre de côté » et reprise, protection contre la perte d'une
+  saisie, retour aux formulaires classiques. Il enregistre exactement comme les formulaires de la fiche.
+- Enrichissement BnF et Sudoc : la date et les ISBN gardent leur provenance ; l'identifiant de la notice source (ARK
+  ou PPN) peut s'ajouter, jamais précoché.
+
+#### Séries et catalogue
+
+- Chaque série : « Présence physique » (tomes possédés, attendus, manquants confirmés, numéros à vérifier) et
+  « Informations bibliographiques complétées » (moyenne des notices, chacune comptée une fois ; complètes, partielles,
+  à vérifier ; « Compléter la prochaine fiche »).
+- Filtres « Métadonnées incomplètes » et « Informations à vérifier ».
+- Cartes et listes : nombre exact d'exemplaires physiques, état (bon état, à nettoyer, à examiner, réparation
+  possible, en réparation, très abîmé, contrôle d'état manquant…), liste détaillée au clic. « À nettoyer » ou
+  « réparation possible » viennent d'une décision explicite, enregistrée sur la page d'état de l'exemplaire.
+
+### Image
+
+- Construction reproductible d'un jour à l'autre : la date du compte `biblyo` dans `/etc/shadow` est celle du commit
+  (`SOURCE_DATE_EPOCH`), et non plus celle du jour de la construction.
+- Mêmes correctifs Debian que 1.2.2 (`zlib1g`, `libzstd1`), même image de base épinglée.
+
 ## 1.2.2
 
 **Correctif de sécurité de l'image.** La bibliothèque de compression Zstandard de Debian (`libzstd1`) passe à la

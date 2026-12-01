@@ -1,0 +1,159 @@
+{# Un constat : éditable tant qu'il est brouillon (livre cliquable, anomalies, photos, état général), figé ensuite.
+   Sert la page, et la fenêtre du comptoir (départ, retour). Toutes les actions renvoient ce même bloc. #}
+{% from "components/buttons.html" import button, link_button %}
+{% from "components/feedback.html" import alert, badge %}
+{% from "components/icons.html" import icon %}
+{% from "condition/fragments/book.html" import book as draw, finding_text, photos %}
+{% set r = report %}
+{% set target = "#cond-editeur-" ~ r.id %}
+<div id="cond-editeur-{{ r.id }}" class="stack cond-editor" data-cond-editor="{{ r.id }}">
+  <div class="row gap-s between wrap">
+    <div class="min0">
+      <h2 class="m0" id="cond-titre-{{ r.id }}">{{ r.kind_label }}{% if state %} — {{ state.title }}{% endif %}</h2>
+      <p class="m0 small muted">{% if state %}<span class="mono">{{ state.barcode }}</span> · {% endif %}{% if r.draft %}{{ _("Brouillon, commencé le {d}").format(d=r.observed_at | datetime_short) }}{% else %}{{ _("Constaté le {d} par {a}").format(d=r.observed_at | datetime_short, a=r.author or _("compte supprimé")) }}{% endif %}{% if r.loan_id %} · {{ _("prêt n° {n}").format(n=r.loan_id) }}{% endif %}{% if r.reader %} · {{ r.reader }}{% endif %}</p>
+    </div>
+    <p class="m0 row gap-xs">{{ badge(r.overall_label, r.overall_badge) }}{% if r.draft %}{{ badge(_("Brouillon"), "info", dot=False) }}{% else %}{{ badge(_("Validé"), "ok", dot=False) }}{% endif %}{% if r.needs_inspection %}{{ badge(_("Inspection à faire"), "late", dot=False) }}{% endif %}</p>
+  </div>
+  {% if errors.get("constat") %}{{ alert(errors.get("constat"), "late") }}{% endif %}
+  {% if r.revision > 1 %}{{ alert(_("Révision n° {n} d’un constat validé. Motif : {m}").format(n=r.revision, m=r.revision_reason), "due") }}{% endif %}
+  {% if r.superseded %}{{ alert(_("Ce constat a été corrigé : une révision plus récente le remplace. Il reste lisible tel qu’il a été validé."), "info") }}{% endif %}
+  {% if not r.draft %}<p class="m0 b">{{ r.headline }}</p>{% endif %}
+
+  {# Référence : le départ du prêt, sinon le dernier état regardé. Jamais « inchangé » sans référence. #}
+  <p class="small m0">{{ icon("info", 14) }} {{ comparison.reference_label }}{% if reference %} : {{ reference.overall_label }}, {{ _("le {d}").format(d=reference.observed_at | datetime_short) }}, {{ ngettext("%(num)d anomalie connue", "%(num)d anomalies connues", reference.active | length) }}{% endif %}.</p>
+
+  <div class="cond-layout">
+    <div>{{ draw(book, _("Vues du livre")) }}</div>
+    <div class="cond-panel" id="cond-panel-{{ r.id }}" aria-live="polite">
+      {% if editable %}{% include "condition/fragments/panel.html" %}
+      {% else %}
+      {% if comparison.groups %}
+      {% for code, label, items in comparison.groups %}
+      <div class="cond-group g-{{ code }} mt-s"><h3 class="m0 small">{{ label }}</h3>
+        <ul class="plain-list">{% for item in items %}<li class="small">{{ item.number }}. {{ finding_text(item) }}</li>{% endfor %}</ul>
+      </div>
+      {% endfor %}
+      {% elif r.unchanged %}<p class="m0">{{ _("Aucun changement par rapport au constat de référence.") }}</p>
+      {% else %}<p class="m0 muted">{{ _("Aucune anomalie dans ce constat.") }}</p>{% endif %}
+      {% if r.comment %}<p class="m0 mt-s"><b>{{ _("Commentaire") }}</b> : {{ r.comment }}</p>{% endif %}
+      {% endif %}
+    </div>
+  </div>
+
+  <section aria-labelledby="cond-liste-{{ r.id }}">
+    <h3 class="m0" id="cond-liste-{{ r.id }}">{{ _("Anomalies de ce constat") }}</h3>
+    {% if r.findings %}
+    <ul class="plain-list cond-list mt-xs">
+      {% for item in r.findings %}
+      <li class="cond-item{% if item.change in ('new', 'worsened') %} is-new{% endif %}{% if item.closed %} is-closed{% endif %}" data-zone="{{ item.zone }}">
+        <span class="cond-num" aria-hidden="true">{{ item.number }}</span>
+        <div class="min0">{{ finding_text(item) }}{{ photos(item.photos, _("Photo de l’anomalie n° {n}").format(n=item.number)) }}</div>
+        {% if editable %}
+        <div class="cond-actions">
+          {% if item.change == "new" %}
+          <form hx-post="/etat/constats/{{ r.id }}/retirer" hx-target="{{ target }}" hx-swap="outerHTML" method="post" action="/etat/constats/{{ r.id }}/retirer"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="lignee" value="{{ item.lineage }}">{{ button(_("Retirer"), "g", "x", size="sm", type="submit", aria_label=_("Retirer l’anomalie n° {n}").format(n=item.number)) }}</form>
+          {% else %}
+          <form class="row gap-xs" hx-post="/etat/constats/{{ r.id }}/evolution" hx-target="{{ target }}" hx-swap="outerHTML" hx-trigger="change" method="post" action="/etat/constats/{{ r.id }}/evolution">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="lignee" value="{{ item.lineage }}">
+            <label class="sr" for="evo-{{ r.id }}-{{ item.lineage }}">{{ _("Évolution de l’anomalie n° {n}").format(n=item.number) }}</label>
+            <select class="in in-sm" id="evo-{{ r.id }}-{{ item.lineage }}" name="evolution">
+              {% for code in ("existing", "worsened", "improved", "repaired", "resolved") %}<option value="{{ code }}"{% if code == item.change %} selected{% endif %}>{{ catalog_changes[code] }}</option>{% endfor %}
+            </select>
+            <label class="sr" for="grav-{{ r.id }}-{{ item.lineage }}">{{ _("Gravité de l’anomalie n° {n}").format(n=item.number) }}</label>
+            <select class="in in-sm" id="grav-{{ r.id }}-{{ item.lineage }}" name="gravite">
+              {% for code, label in catalog_severities.items() %}<option value="{{ code }}"{% if code == item.severity %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            <noscript>{{ button(_("Enregistrer"), "s", size="sm", type="submit") }}</noscript>
+          </form>
+          {% endif %}
+        </div>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="muted m0">{{ _("Aucune anomalie.") }}{% if editable %} {{ _("Cliquez sur une partie du livre pour en déclarer une.") }}{% endif %}</p>{% endif %}
+    {{ photos(r.photos | selectattr("lineage", "none") | list, _("Photo du constat")) }}
+  </section>
+
+  {% if comparison.photo_pairs %}
+  <section aria-labelledby="cond-avant-apres-{{ r.id }}">
+    <h3 class="m0" id="cond-avant-apres-{{ r.id }}">{{ _("Photos : avant et maintenant") }}</h3>
+    {% for label, before, after in comparison.photo_pairs %}
+    <div class="cond-compare mt-xs">
+      <div><h4 class="small">{{ label }} · {{ _("avant") }}</h4>{% if before %}{{ photos(before, _("Avant : {l}").format(l=label)) }}{% else %}<p class="small muted m0">{{ _("Pas de photo") }}</p>{% endif %}</div>
+      <div><h4 class="small">{{ label }} · {{ _("maintenant") }}</h4>{% if after %}{{ photos(after, _("Maintenant : {l}").format(l=label)) }}{% else %}<p class="small muted m0">{{ _("Pas de photo") }}</p>{% endif %}</div>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if editable %}
+  <section class="card"><div class="card-b stack">
+    <h3 class="m0">{{ _("Photographies") }}</h3>
+    {% if errors.get("photo") %}{{ alert(errors.get("photo"), "late") }}{% endif %}
+    <form class="grid g2" hx-post="/etat/constats/{{ r.id }}/photos" hx-encoding="multipart/form-data" hx-target="{{ target }}" hx-swap="outerHTML" method="post" action="/etat/constats/{{ r.id }}/photos" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <div class="fld"><label for="photo-{{ r.id }}">{{ _("Prendre ou choisir une photo") }}</label>
+        <input class="in" id="photo-{{ r.id }}" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-max-bytes="8388608" data-too-big="{{ _('Cette image dépasse 8 Mio.') }}">
+        <span class="h">{{ _("Réduite, redressée et nettoyée de ses métadonnées (position, appareil). Évitez les visages et les documents personnels.") }}</span></div>
+      <div class="fld"><label for="photo-lignee-{{ r.id }}">{{ _("Elle montre") }}</label>
+        <select class="in" id="photo-lignee-{{ r.id }}" name="lignee"><option value="">{{ _("Le livre en général") }}</option>{% for item in r.active %}<option value="{{ item.lineage }}">{{ item.number }}. {{ item.defect_label }} — {{ item.zone_label }}</option>{% endfor %}</select></div>
+      <div>{{ button(_("Ajouter la photo"), "s", "upload", type="submit") }}</div>
+    </form>
+    {% if r.photos %}<ul class="plain-list small">{% for photo in r.photos if not photo.removed %}<li class="row gap-s"><img src="/etat/photos/{{ photo.id }}?v=1" alt="{{ _('Photo') }}" width="48" height="48" loading="lazy"><form hx-post="/etat/photos/{{ photo.id }}/retirer" hx-target="{{ target }}" hx-swap="outerHTML" method="post" action="/etat/photos/{{ photo.id }}/retirer"><input type="hidden" name="_csrf" value="{{ csrf_token }}">{{ button(_("Retirer la photo"), "g", "x", size="sm", type="submit") }}</form></li>{% endfor %}</ul>{% endif %}
+  </div></section>
+
+  <section class="card"><div class="card-b stack">
+    <h3 class="m0" id="cond-resume-{{ r.id }}">{{ _("État général") }}</h3>
+    {% if errors.get("etat") %}{{ alert(errors.get("etat"), "late") }}{% endif %}
+    <form class="stack" hx-post="/etat/constats/{{ r.id }}/resume" hx-target="{{ target }}" hx-swap="outerHTML" method="post" action="/etat/constats/{{ r.id }}/resume">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <fieldset class="m0 p0 b0"><legend class="sr">{{ _("État général du livre") }}</legend>
+        <div class="cond-scale">{% for code, label in catalog_overall.items() %}<label><input type="radio" name="etat" value="{{ code }}"{% if code == r.overall %} checked{% endif %}>{{ label }}</label>{% endfor %}</div>
+      </fieldset>
+      <div class="fld"><label for="comm-{{ r.id }}">{{ _("Commentaire (facultatif)") }}</label><textarea class="in" id="comm-{{ r.id }}" name="commentaire" rows="2" maxlength="500" aria-describedby="comm-aide-{{ r.id }}">{{ r.comment or "" }}</textarea><span class="h" id="comm-aide-{{ r.id }}">{{ _("Ce qui a été vu, sur le livre. Jamais de nom ni d’hypothèse sur une personne.") }}</span></div>
+      <label class="check"><input type="checkbox" name="inspection" value="1"{% if r.needs_inspection %} checked{% endif %}><span>{{ _("Signaler pour inspection (doute, risque sanitaire)") }}</span></label>
+      <div>{{ button(_("Enregistrer l’état général"), "s", "check", type="submit") }}</div>
+    </form>
+  </div></section>
+
+  <div class="cond-actions">
+    {% if mode == "pret" %}
+    <form hx-post="/etat/constats/{{ r.id }}/pret" hx-swap="none" method="post" action="/etat/constats/{{ r.id }}/pret"><input type="hidden" name="_csrf" value="{{ csrf_token }}">{{ button(_("Garder ce constat pour le prêt"), "p", "check", type="submit") }}</form>
+    <p class="small muted m0">{{ _("Il sera validé avec le prêt, au moment de « Confirmer le prêt ».") }}</p>
+    {% elif mode == "retour" %}
+    <form class="row gap-s wrap" hx-post="/etat/constats/{{ r.id }}/rendre" hx-target="{{ target }}" hx-swap="outerHTML" method="post" action="/etat/constats/{{ r.id }}/rendre"><input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <label class="check"><input type="checkbox" name="reparation" value="1"><span>{{ _("Nécessite une réparation") }}</span></label>
+      {{ button(_("Enregistrer le retour avec ce constat"), "p", "ret", type="submit") }}</form>
+    {% else %}
+    <form method="post" action="/etat/constats/{{ r.id }}/valider"><input type="hidden" name="_csrf" value="{{ csrf_token }}">{{ button(_("Valider le constat"), "p", "check", type="submit") }}</form>
+    {% endif %}
+    <form method="post" action="/etat/constats/{{ r.id }}/abandonner"{% if mode in ("pret", "retour") %} hx-post="/etat/constats/{{ r.id }}/abandonner" hx-swap="none"{% endif %}><input type="hidden" name="_csrf" value="{{ csrf_token }}">{{ button(_("Abandonner le brouillon"), "g", "trash", type="submit") }}</form>
+  </div>
+  {% elif not r.draft %}
+  {% if r.photos and (holds or can_correct) %}
+  <section class="card"><div class="card-b stack">
+    <h3 class="m0">{{ _("Conservation des photos") }}</h3>
+    {% for hold in holds %}<p class="m0 small">{{ _("Conservées au-delà de la durée réglée : {m}. Réexamen le {d}.").format(m=hold.reason, d=hold.review_on) }}{% if can_correct %} <form class="inline" method="post" action="/etat/conservations/{{ hold.id }}/lever"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="retour" value="/etat/constats/{{ r.id }}">{{ button(_("Lever"), "g", size="sm", type="submit") }}</form>{% endif %}</p>{% endfor %}
+    {% if can_correct and not holds %}
+    <form class="grid g3" method="post" action="/etat/constats/{{ r.id }}/conservation"><input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <div class="fld"><label for="cons-motif-{{ r.id }}">{{ _("Dossier non résolu : motif") }}</label><input class="in" id="cons-motif-{{ r.id }}" name="motif" maxlength="300" required></div>
+      <div class="fld"><label for="cons-date-{{ r.id }}">{{ _("Date de réexamen") }}</label><input class="in" id="cons-date-{{ r.id }}" name="reexamen" type="date" required></div>
+      <div class="self-end">{{ button(_("Conserver les photos"), "s", "shield", type="submit") }}</div>
+    </form>
+    {% if errors.get("motif") or errors.get("reexamen") %}{{ alert(errors.get("motif") or errors.get("reexamen"), "late") }}{% endif %}
+    {% endif %}
+  </div></section>
+  {% endif %}
+  {% if can_correct and not r.superseded %}
+  <details class="card"><summary class="card-b b">{{ _("Corriger ce constat") }}</summary>
+    <form class="card-b stack" method="post" action="/etat/constats/{{ r.id }}/corriger"><input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <p class="small muted m0">{{ _("Le constat validé reste tel quel ; la correction crée une révision, avec votre motif, et elle est journalisée.") }}</p>
+      <div class="fld"><label for="motif-{{ r.id }}">{{ _("Motif de la correction") }}</label><input class="in" id="motif-{{ r.id }}" name="motif" maxlength="300" required></div>
+      {% if errors.get("motif") %}{{ alert(errors.get("motif"), "late") }}{% endif %}
+      <div>{{ button(_("Créer une révision"), "s", "edit", type="submit") }}</div>
+    </form>
+  </details>
+  {% endif %}
+  {% endif %}
+</div>

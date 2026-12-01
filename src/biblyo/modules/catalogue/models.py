@@ -28,11 +28,18 @@ CONTRIBUTOR_ROLE_CHECK = (
 )
 
 
+PROFILE_CHECK = "profile IN ('book','periodical','rare_book','score','other')"
+
+
 class DocumentType(Base):
+    """Type de document. Son **profil** (révision 0016) dit ce qui s'applique à ses notices : ISBN, ISSN et numéro,
+    référence d'un livre ancien, ISMN (`documents.PROFILES`)."""
+
     __tablename__ = "document_types"
     __table_args__ = (
         UniqueConstraint("code", name="uq_document_types_code"),
         CheckConstraint("is_active IN (0, 1)", name="is_active_bool"),
+        CheckConstraint(PROFILE_CHECK, name="profile_values"),
         TABLE_OPTIONS,
     )
 
@@ -42,6 +49,7 @@ class DocumentType(Base):
     icon: Mapped[str | None] = mapped_column(Text)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     is_active: Mapped[bool] = mapped_column(IntBool, nullable=False, default=True)
+    profile: Mapped[str] = mapped_column(Text, nullable=False, default="book", server_default=text("'book'"))
 
 
 class Section(Base):
@@ -272,6 +280,10 @@ class Work(Base):
     updated_at: Mapped[str] = mapped_column(Text, nullable=False)
     created_by: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
     updated_by: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    # --- Révision 0016 (L10-C) : détail de la complétude contextuelle, tenu avec le pourcentage
+    completeness_missing: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    completeness_review: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    completeness_rules: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
 
 
 class WorkContributor(Base):
@@ -358,6 +370,12 @@ class Edition(Base):
     updated_at: Mapped[str] = mapped_column(Text, nullable=False)
     created_by: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
     updated_by: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    # --- Révision 0016 (L10-B) : périodiques (fascicule) et livres anciens (lieu, imprimeur)
+    issue_number: Mapped[str | None] = mapped_column(Text)  # numéro du fascicule
+    issue_volume: Mapped[str | None] = mapped_column(Text)  # volume (année de parution du périodique)
+    special_issue: Mapped[str | None] = mapped_column(Text)  # hors-série : son libellé ou son numéro
+    publication_place: Mapped[str | None] = mapped_column(Text)
+    printer: Mapped[str | None] = mapped_column(Text)
 
 
 class EditionContributor(Base):
@@ -374,15 +392,25 @@ class EditionContributor(Base):
     position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
+IDENTIFIER_SCHEMES = (
+    "isbn13", "isbn10", "ean", "issn", "ismn", "ark_bnf", "ppn_sudoc", "legal_deposit", "bib_reference", "other",
+)  # fmt: skip
+IDENTIFIER_FAMILIES = ("isbn", "issn", "ean", "ismn", "ark_bnf", "ppn_sudoc", "legal_deposit", "bib_reference")
+
+
 class EditionIdentifier(Base):
-    """Volontairement sans unicité entre éditions : un même ISBN sur deux éditions est signalé, jamais refusé."""
+    """Volontairement sans unicité entre éditions : un même ISBN sur deux éditions est signalé, jamais refusé.
+
+    Révision 0016 : ISMN, référence de dépôt légal, référence bibliographique ancienne ; un identifiant « autre »
+    porte son type (`label`) ; provenance (`origin`) et auteur quand ils sont connus. Les lignes antérieures gardent
+    une provenance inconnue (NULL) : rien n'est inventé."""
 
     __tablename__ = "edition_identifiers"
     __table_args__ = (
         UniqueConstraint("edition_id", "scheme", "value", name="uq_edition_identifiers"),
-        CheckConstraint(
-            "scheme IN ('isbn13','isbn10','ean','issn','ark_bnf','ppn_sudoc','other')", name="scheme_values"
-        ),
+        CheckConstraint("scheme IN (" + ",".join(repr(s) for s in IDENTIFIER_SCHEMES) + ")", name="scheme_values"),
+        CheckConstraint("origin IN ('manual','import','bnf','sudoc','enrichment')", name="origin_values"),
+        CheckConstraint("scheme != 'other' OR (label IS NOT NULL AND length(trim(label)) > 0)", name="other_has_label"),
         Index("ix_edition_identifiers_lookup", "scheme", "value"),
         TABLE_OPTIONS,
     )
@@ -391,6 +419,156 @@ class EditionIdentifier(Base):
     edition_id: Mapped[int] = mapped_column(Integer, ForeignKey("editions.id", ondelete="CASCADE"), nullable=False)
     scheme: Mapped[str] = mapped_column(Text, nullable=False)
     value: Mapped[str] = mapped_column(Text, nullable=False)
+    label: Mapped[str | None] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    origin: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class EditionIdentifierStatus(Base):
+    """Pourquoi un identifiant manque (révision 0016) : recherche à effectuer, aucun attribué, sans objet. Une seule
+    ligne par édition et par famille ; « non renseigné » est l'absence de ligne. Une valeur saisie l'emporte."""
+
+    __tablename__ = "edition_identifier_statuses"
+    __table_args__ = (
+        UniqueConstraint("edition_id", "family", name="uq_edition_identifier_statuses"),
+        CheckConstraint("family IN (" + ",".join(repr(f) for f in IDENTIFIER_FAMILIES) + ")", name="family_values"),
+        CheckConstraint("status IN ('to_search','none_assigned','not_applicable')", name="status_values"),
+        TABLE_OPTIONS,
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    edition_id: Mapped[int] = mapped_column(Integer, ForeignKey("editions.id", ondelete="CASCADE"), nullable=False)
+    family: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    note: Mapped[str | None] = mapped_column(Text)
+    set_by: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    set_at: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+DATE_KINDS_BY_SCOPE: dict[str, tuple[str, ...]] = {
+    "work": ("first_publication",),
+    "edition": ("publication", "edition", "reissue", "printing", "print_run", "copyright", "legal_deposit"),
+    "copy": ("acquisition", "accession", "donation"),
+}
+DATE_KINDS = (*(k for kinds in DATE_KINDS_BY_SCOPE.values() for k in kinds), "other")
+
+
+def _in(values: tuple[str, ...]) -> str:
+    return "(" + ",".join(repr(v) for v in values) + ")"
+
+
+class BibliographicDate(Base):
+    """Une date bibliographique (révision 0016, L10-A), sur **une seule** entité : œuvre, édition ou exemplaire.
+
+    Aucune relation polymorphe sans contrainte : trois clés étrangères, dont exactement une est remplie, et chaque type
+    de date n'est admis que sur son entité (`bibliodates.KINDS`). Bornes ISO (`start_date`, `end_date`), précision,
+    qualificatif, valeur affichable, source, provenance, auteur et date de saisie.
+
+    `legacy_field` désigne la ligne qui reflète un ancien champ (`publication` : `editions.publication_year` et
+    `publication_date` ; `acquired_on` : `copies.acquired_on`) : le service tient les deux ensemble, dans les deux sens.
+    """
+
+    __tablename__ = "bibliographic_dates"
+    __table_args__ = (
+        CheckConstraint(
+            "(work_id IS NOT NULL) + (edition_id IS NOT NULL) + (copy_id IS NOT NULL) = 1", name="one_owner"
+        ),
+        CheckConstraint("kind IN " + _in(DATE_KINDS), name="kind_values"),
+        CheckConstraint(
+            "kind = 'other'"
+            f" OR (work_id IS NOT NULL AND kind IN {_in(DATE_KINDS_BY_SCOPE['work'])})"
+            f" OR (edition_id IS NOT NULL AND kind IN {_in(DATE_KINDS_BY_SCOPE['edition'])})"
+            f" OR (copy_id IS NOT NULL AND kind IN {_in(DATE_KINDS_BY_SCOPE['copy'])})",
+            name="kind_scope",
+        ),
+        CheckConstraint(
+            "kind != 'other' OR (custom_label IS NOT NULL AND length(trim(custom_label)) > 0)", name="other_has_label"
+        ),
+        CheckConstraint(
+            "precision IN ('day','month','quarter','year','decade','century','period','text')", name="precision_values"
+        ),
+        CheckConstraint("qualifier IN ('exact','circa','before','after')", name="qualifier_values"),
+        CheckConstraint("precision = 'text' OR start_date IS NOT NULL", name="structured_has_start"),
+        CheckConstraint("end_date IS NULL OR start_date IS NULL OR end_date >= start_date", name="ordered_bounds"),
+        CheckConstraint("length(trim(display)) > 0", name="display_not_empty"),
+        CheckConstraint(
+            "(kind = 'legal_deposit') = (legal_deposit_basis IS NOT NULL)", name="legal_deposit_basis_for_deposit"
+        ),
+        CheckConstraint("legal_deposit_basis IN ('printed','verified')", name="legal_deposit_basis_values"),
+        CheckConstraint("origin IN ('manual','legacy','import','bnf','sudoc','enrichment')", name="origin_values"),
+        CheckConstraint(
+            "legacy_field IS NULL"
+            " OR (legacy_field = 'publication' AND kind = 'publication' AND edition_id IS NOT NULL)"
+            " OR (legacy_field = 'acquired_on' AND kind = 'acquisition' AND copy_id IS NOT NULL)",
+            name="legacy_field_values",
+        ),
+        CheckConstraint("version >= 1", name="version_positive"),
+        Index("ix_bibliographic_dates_work_id", "work_id"),
+        Index("ix_bibliographic_dates_edition_id", "edition_id"),
+        Index("ix_bibliographic_dates_copy_id", "copy_id"),
+        Index(
+            "ux_bibliographic_dates_edition_legacy",
+            "edition_id",
+            "legacy_field",
+            unique=True,
+            sqlite_where=text("legacy_field IS NOT NULL AND edition_id IS NOT NULL"),
+        ),
+        Index(
+            "ux_bibliographic_dates_copy_legacy",
+            "copy_id",
+            "legacy_field",
+            unique=True,
+            sqlite_where=text("legacy_field IS NOT NULL AND copy_id IS NOT NULL"),
+        ),
+        TABLE_OPTIONS,
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    work_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("works.id", ondelete="CASCADE"))
+    edition_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("editions.id", ondelete="CASCADE"))
+    copy_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("copies.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    custom_label: Mapped[str | None] = mapped_column(Text)
+    precision: Mapped[str] = mapped_column(Text, nullable=False)
+    start_date: Mapped[str | None] = mapped_column(Text)
+    end_date: Mapped[str | None] = mapped_column(Text)
+    qualifier: Mapped[str] = mapped_column(Text, nullable=False, default="exact")
+    display: Mapped[str] = mapped_column(Text, nullable=False)
+    legal_deposit_basis: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str | None] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    origin: Mapped[str] = mapped_column(Text, nullable=False, default="manual")
+    legacy_field: Mapped[str | None] = mapped_column(Text)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False)
+    created_by: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_by: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class CatalogueDraft(Base):
+    """Saisie de l'assistant mise de côté sans être appliquée (révision 0016, L10-C) : une étape, un compte, une
+    notice. Rien de ce brouillon n'atteint la notice tant qu'il n'est pas enregistré par le formulaire de l'étape."""
+
+    __tablename__ = "catalogue_drafts"
+    __table_args__ = (
+        UniqueConstraint("work_id", "user_id", "step", name="uq_catalogue_drafts"),
+        CheckConstraint(
+            "step IN ('identification','people','publication','identifiers','description','complements')",
+            name="step_values",
+        ),
+        TABLE_OPTIONS,
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    work_id: Mapped[int] = mapped_column(Integer, ForeignKey("works.id", ondelete="CASCADE"), nullable=False)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    step: Mapped[str] = mapped_column(Text, nullable=False)
+    data: Mapped[str] = mapped_column(Text, nullable=False)
+    work_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False)
 
 
 class NumberSequence(Base):

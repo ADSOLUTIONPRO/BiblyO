@@ -1,0 +1,245 @@
+{% from "components/icons.html" import icon %}
+{% from "components/feedback.html" import badge %}
+{% from "components/buttons.html" import button, link_button %}
+{% from "components/layout.html" import ring %}
+
+{# Lot L10. Les identifiants des champs sont préfixés : plusieurs formulaires coexistent sur la fiche. #}
+
+{% macro _in(prefix, name, label, value="", error="", help="", inputmode="", klass="") %}
+<div class="fld{% if klass %} {{ klass }}{% endif %}">
+  <label for="{{ prefix }}-{{ name }}">{{ label }}</label>
+  <input class="in" id="{{ prefix }}-{{ name }}" name="{{ name }}" value="{{ value }}"{% if inputmode %} inputmode="{{ inputmode }}"{% endif %}{% if error %} aria-invalid="true"{% endif %}{% if help or error %} aria-describedby="{% if help %}{{ prefix }}-{{ name }}-aide{% endif %}{% if help and error %} {% endif %}{% if error %}{{ prefix }}-{{ name }}-erreur{% endif %}"{% endif %}>
+  {% if help %}<span class="h" id="{{ prefix }}-{{ name }}-aide">{{ help }}</span>{% endif %}
+  {% if error %}<span class="err" id="{{ prefix }}-{{ name }}-erreur">{{ icon("alert", 14) }}<span>{{ error }}</span></span>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro _select(prefix, name, label, options, selected="", error="", klass="") %}
+<div class="fld{% if klass %} {{ klass }}{% endif %}">
+  <label for="{{ prefix }}-{{ name }}">{{ label }}</label>
+  <select class="in" id="{{ prefix }}-{{ name }}" name="{{ name }}"{% if error %} aria-invalid="true" aria-describedby="{{ prefix }}-{{ name }}-erreur"{% endif %}>
+    {% for value, text in options %}<option value="{{ value }}"{% if value == selected %} selected{% endif %}>{{ text }}</option>{% endfor %}
+  </select>
+  {% if error %}<span class="err" id="{{ prefix }}-{{ name }}-erreur">{{ icon("alert", 14) }}<span>{{ error }}</span></span>{% endif %}
+</div>
+{%- endmacro %}
+
+{# --- Qualité de la notice ---------------------------------------------------------------------------------------- #}
+{% macro quality_panel(notice, base, can_edit) %}
+{% set quality = notice.quality %}
+<div class="row quality-row gap-m">
+  {{ ring(quality.score, _("Informations bibliographiques complétées à {n} %%").format(n=quality.score), 76, "ok" if quality.score >= 80 else ("due" if quality.score >= 50 else "late")) }}
+  <div class="min0">
+    <b>{% if quality.is_complete %}{{ _("Notice entièrement documentée") }}{% elif quality.score >= 80 %}{{ _("Notice presque complète") }}{% elif quality.score >= 50 %}{{ _("Notice à compléter") }}{% else %}{{ _("Notice très incomplète") }}{% endif %}</b>
+    <div class="muted small">{% if quality.to_fill %}{{ ngettext("%(num)d champ encore à renseigner", "%(num)d champs encore à renseigner", quality.to_fill) }}{% else %}{{ _("Tous les champs pertinents sont renseignés.") }}{% endif %} · {{ _("Profil : {p}").format(p=profile_labels.get(quality.profile, "")) }}</div>
+  </div>
+</div>
+{% if quality.missing or quality.uncertain %}
+<ul class="gaps mt-s" aria-label="{{ _('Principales informations manquantes') }}">
+  {% for item in quality.missing[:6] %}
+  <li>{% if can_edit %}<a href="{{ base }}/assistant?etape={{ item.step }}" hx-get="{{ base }}/assistant?etape={{ item.step }}" hx-target="#assistant-corps" hx-swap="innerHTML">{{ icon("plus", 13) }}{{ item.label }} — {{ _("à renseigner") }}</a>{% else %}{{ item.label }} — {{ _("à renseigner") }}{% endif %}{% if item.note %} <span class="faint small">({{ item.note }})</span>{% endif %}</li>
+  {% endfor %}
+  {% for item in quality.uncertain %}
+  <li class="is-check">{% if can_edit %}<a href="{{ base }}/assistant?etape={{ item.step }}" hx-get="{{ base }}/assistant?etape={{ item.step }}" hx-target="#assistant-corps" hx-swap="innerHTML">{{ icon("examine", 13) }}{{ item.label }} — {{ _("à vérifier") }}</a>{% else %}{{ item.label }} — {{ _("à vérifier") }}{% endif %}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if quality.not_applicable %}<p class="faint small mt-xs">{{ _("Sans objet pour ce document, hors calcul :") }} {{ quality.not_applicable | map(attribute="label") | join(", ") }}.</p>{% endif %}
+{% if can_edit and not notice.is_archived %}
+<div class="mt-s"><a class="btn btn-p btn-sm" href="{{ base }}/assistant" hx-get="{{ base }}/assistant" hx-target="#assistant-corps" hx-swap="innerHTML">{{ icon("steps", 15) }}<span>{{ _("Compléter avec l’assistant") }}</span></a></div>
+{% endif %}
+{%- endmacro %}
+
+{# --- Dates ----------------------------------------------------------------------------------------------------- #}
+{% macro date_fields(prefix, values, errors, targets, kinds, show_target=True) %}
+<div class="datef">
+  {% if show_target %}{{ _select(prefix, "cible", _("Concerne"), targets, values.get("cible", ""), errors.get("cible", "")) }}{% endif %}
+  {{ _select(prefix, "type_date", _("Type de date"), kinds, values.get("type_date", "publication"), errors.get("type_date", "")) }}
+  {{ _in(prefix, "libelle_date", _("Nom de cette date"), values.get("libelle_date", ""), errors.get("libelle_date", ""), help=_("Pour « Autre date » seulement."), klass="f-other") }}
+  <fieldset class="fld precision">
+    <legend>{{ _("Précision") }}</legend>
+    <div class="row gap-xs wrap">
+    {% for value, text in precision_options %}
+      <label class="chip-radio"><input type="radio" name="precision" value="{{ value }}"{% if value == values.get("precision", "year") %} checked{% endif %}><span>{{ text }}</span></label>
+    {% endfor %}
+    </div>
+  </fieldset>
+  <div class="grid g4 datef-v">
+    {{ _in(prefix, "jour", _("Jour"), values.get("jour", ""), inputmode="numeric", klass="f-day") }}
+    {{ _select(prefix, "mois", _("Mois"), month_options, values.get("mois", ""), klass="f-month") }}
+    {{ _select(prefix, "trimestre", _("Quel trimestre"), quarter_options, values.get("trimestre", ""), klass="f-quarter") }}
+    {{ _in(prefix, "annee", _("Année"), values.get("annee", ""), inputmode="numeric", klass="f-year") }}
+    {{ _in(prefix, "annee_fin", _("Jusqu’à (année)"), values.get("annee_fin", ""), inputmode="numeric", klass="f-period") }}
+    {{ _in(prefix, "texte", _("Telle qu’écrite"), values.get("texte", ""), help=_("Par exemple « s. d. [vers 1890] »."), klass="f-text") }}
+  </div>
+  {% if errors.get("valeur_date") %}<span class="err" role="alert">{{ icon("alert", 14) }}<span>{{ errors.get("valeur_date") }}</span></span>{% endif %}
+  <div class="grid g2">
+    {{ _select(prefix, "qualificatif", _("Indication"), qualifier_options, values.get("qualificatif", "exact")) }}
+    {{ _select(prefix, "base_depot", _("Dépôt légal : nature de la date"), basis_options, values.get("base_depot", ""), errors.get("base_depot", ""), klass="f-deposit") }}
+  </div>
+  {{ _in(prefix, "source_date", _("Source ou justification"), values.get("source_date", ""), errors.get("source_date", ""), help=_("Facultatif : « page de titre », « achevé d’imprimer », « catalogue BnF »…")) }}
+  {{ _in(prefix, "note_date", _("Note"), values.get("note_date", "")) }}
+</div>
+{%- endmacro %}
+
+{% macro dates_section(chronology, base, can_edit, errors, values, open_form="") %}
+<section class="card" id="sec-dates" aria-labelledby="titre-dates">
+  <div class="card-h">
+    <h2 id="titre-dates">{{ icon("calendar", 18) }} {{ _("Dates et chronologie") }}</h2>
+    {% if can_edit %}<button type="button" class="btn btn-s btn-sm push-end" data-open-dialog="date-nouvelle">{{ icon("plus", 14) }}<span>{{ _("Ajouter une date") }}</span></button>{% endif %}
+  </div>
+  <div class="card-b">
+    {% if chronology.groups %}
+    <dl class="chrono">
+      {% for group in chronology.groups %}
+      <dt>{{ group.label }}</dt>
+      <dd><ul>
+        {% for item in group.dates %}
+        <li id="date-{{ item.id }}">
+          <span class="chrono-v{% if item.is_uncertain %} is-uncertain{% endif %}">{{ item.display }}</span>
+          {% if item.kind == "other" %}<span class="faint small">{{ item.label }}</span>{% endif %}
+          <span class="faint small">· {{ item.owner_label }}</span>
+          {% if item.basis_label %}{{ badge(item.basis_label, "info" if item.basis_label and "imprim" in item.basis_label else "ok", dot=False) }}{% endif %}
+          {% if item.is_uncertain %}{{ badge(_("à vérifier"), "due", dot=False) }}{% endif %}
+          {% if item.source %}<span class="faint small">· {{ _("Source :") }} {{ item.source }}</span>{% endif %}
+          <span class="faint small">· {{ item.origin_label }}</span>
+          {% if item.note %}<div class="muted small">{{ item.note }}</div>{% endif %}
+          {% if can_edit %}
+          <span class="row gap-xs chrono-acts">
+            <button type="button" class="linkish small" data-open-dialog="date-{{ item.id }}-modifier" aria-label="{{ _('Modifier la date') }} {{ item.label }} {{ item.display }}">{{ icon("edit", 13) }}{{ _("Modifier") }}</button>
+            <form method="post" action="/catalogue/dates/{{ item.id }}/supprimer"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="linkish small" type="submit" aria-label="{{ _('Supprimer la date') }} {{ item.label }} {{ item.display }}">{{ icon("trash", 13) }}{{ _("Supprimer") }}</button></form>
+          </span>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul></dd>
+      {% endfor %}
+    </dl>
+    <p class="faint small m0">{{ _("La date de copyright et la date de dépôt légal ne remplacent jamais la date de publication.") }}</p>
+    {% else %}
+    <p class="muted m0">{{ _("Aucune date. Une date de publication, d’impression ou d’acquisition s’ajoute ici, avec sa précision et sa source.") }}</p>
+    {% endif %}
+  </div>
+</section>
+{% if can_edit %}
+<dialog class="modal modal-l" id="date-nouvelle" aria-labelledby="date-nouvelle-titre"{% if open_form == "nouvelle" %} data-open-on-load{% endif %}>
+  <div class="modal-h"><h2 id="date-nouvelle-titre" class="grow">{{ _("Ajouter une date") }}</h2><button type="button" class="icon-btn" data-close-dialog aria-label="{{ _('Fermer') }}">{{ icon("x") }}</button></div>
+  <div class="modal-b">
+    <form class="form" method="post" action="{{ base }}/dates" novalidate data-guard>
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      {{ date_fields("dn", values if open_form == "nouvelle" else {"cible": default_target}, errors if open_form == "nouvelle" else {}, date_targets, date_kinds) }}
+      <div class="form-actions">{{ button(_("Ajouter la date"), "p", "check", type="submit") }}<button type="button" class="btn btn-g" data-close-dialog>{{ _("Annuler") }}</button></div>
+    </form>
+  </div>
+</dialog>
+{% for group in chronology.groups %}{% for item in group.dates %}
+{% set key = "date-" ~ item.id ~ "-modifier" %}
+<dialog class="modal modal-l" id="{{ key }}" aria-labelledby="{{ key }}-titre"{% if open_form == item.id | string %} data-open-on-load{% endif %}>
+  <div class="modal-h"><h2 id="{{ key }}-titre" class="grow">{{ _("Modifier la date : {label}").format(label=item.label) }}</h2><button type="button" class="icon-btn" data-close-dialog aria-label="{{ _('Fermer') }}">{{ icon("x") }}</button></div>
+  <div class="modal-b">
+    <form class="form" method="post" action="/catalogue/dates/{{ item.id }}" novalidate data-guard>
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <input type="hidden" name="version" value="{{ item.version }}">
+      {% if item.is_legacy_mirror %}<p class="muted small">{{ _("Cette date est aussi celle des champs « Année » et « Date précise » de l’édition : les deux restent identiques.") }}</p>{% endif %}
+      {{ date_fields("d" ~ item.id, values if open_form == item.id | string else item.form, errors if open_form == item.id | string else {}, date_targets, date_kinds, show_target=False) }}
+      <div class="form-actions">{{ button(_("Enregistrer"), "p", "check", type="submit") }}<button type="button" class="btn btn-g" data-close-dialog>{{ _("Annuler") }}</button></div>
+    </form>
+  </div>
+</dialog>
+{% endfor %}{% endfor %}
+{% endif %}
+{%- endmacro %}
+
+{# --- Identifiants ----------------------------------------------------------------------------------------------- #}
+{% macro identifiers_section(panel, edition_label, base, can_edit, errors, values, open_form="") %}
+<section class="card" id="sec-identifiants-{{ panel.edition_id }}" aria-labelledby="titre-ident-{{ panel.edition_id }}">
+  <div class="card-h">
+    <h2 id="titre-ident-{{ panel.edition_id }}">{{ icon("hash", 18) }} {{ _("Identifiants") }}{% if edition_label %} <span class="faint small">· {{ edition_label }}</span>{% endif %}</h2>
+    {% if can_edit %}<button type="button" class="btn btn-s btn-sm push-end" data-open-dialog="ident-{{ panel.edition_id }}-nouveau">{{ icon("plus", 14) }}<span>{{ _("Ajouter un identifiant") }}</span></button>{% endif %}
+  </div>
+  <div class="card-b">
+    <p class="faint small mt0">{{ _("Identifiants bibliographiques de l’édition. Le code-barres et le numéro d’inventaire, propres à chaque exemplaire, sont ailleurs.") }}</p>
+    <ul class="idf">
+      {% for family in panel.relevant %}
+      <li class="idf-row{% if family.is_expected %} is-main{% endif %}">
+        <span class="idf-k">{{ family.label }}{% if family.is_expected %} <span class="faint small">{{ _("(principal pour ce document)") }}</span>{% endif %}</span>
+        <span class="idf-v">
+          {% for value in family.values %}
+          <span class="idf-val"><b class="mono">{{ value.value }}</b>{% if value.scheme == "isbn10" %} <span class="faint small">{{ _("ISBN-10") }}</span>{% endif %} <span class="faint small">· {{ value.origin_label }}</span>{% if value.note %} <span class="faint small">· {{ value.note }}</span>{% endif %}
+            {% if can_edit %}<form method="post" action="/catalogue/identifiants/{{ value.id }}/supprimer" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="icon-btn sm" type="submit" aria-label="{{ _('Retirer') }} {{ value.scheme_label }} {{ value.value }}">{{ icon("x", 13) }}</button></form>{% endif %}
+          </span>
+          {% endfor %}
+          {% if family.state != "present" %}
+            {% if can_edit %}
+            <form method="post" action="/catalogue/editions/{{ panel.edition_id }}/identifiants/etat" class="row gap-xs nowrap idf-state">
+              <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="famille" value="{{ family.family }}">
+              <label class="sr" for="etat-{{ panel.edition_id }}-{{ family.family }}">{{ _("État de l’identifiant") }} {{ family.label }}</label>
+              <select class="in in-sm" id="etat-{{ panel.edition_id }}-{{ family.family }}" name="etat">
+                {% for code, label in status_options %}<option value="{{ code }}"{% if code == family.state %} selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+              <button class="btn btn-g btn-sm" type="submit">{{ _("Appliquer") }}</button>
+            </form>
+            {% else %}{{ badge(family.state_label, "neutral" if family.state in ("unknown", "not_applicable") else ("due" if family.state == "to_search" else "ok"), dot=False) }}{% endif %}
+          {% endif %}
+        </span>
+      </li>
+      {% endfor %}
+      {% for value in panel.others %}
+      <li class="idf-row"><span class="idf-k">{{ value.scheme_label }}</span><span class="idf-v"><b class="mono">{{ value.value }}</b> <span class="faint small">· {{ value.origin_label }}</span>
+        {% if can_edit %}<form method="post" action="/catalogue/identifiants/{{ value.id }}/supprimer" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="icon-btn sm" type="submit" aria-label="{{ _('Retirer') }} {{ value.scheme_label }} {{ value.value }}">{{ icon("x", 13) }}</button></form>{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+    {% if panel.hidden %}<p class="faint small m0">{{ _("Sans objet pour ce type de document :") }} {{ panel.hidden | map(attribute="label") | join(", ") }}.</p>{% endif %}
+  </div>
+</section>
+{% if can_edit %}
+{% set key = "ident-" ~ panel.edition_id ~ "-nouveau" %}
+<dialog class="modal" id="{{ key }}" aria-labelledby="{{ key }}-titre"{% if open_form == panel.edition_id | string %} data-open-on-load{% endif %}>
+  <div class="modal-h"><h2 id="{{ key }}-titre" class="grow">{{ _("Ajouter un identifiant") }}</h2><button type="button" class="icon-btn" data-close-dialog aria-label="{{ _('Fermer') }}">{{ icon("x") }}</button></div>
+  <div class="modal-b">
+    <form class="form" method="post" action="/catalogue/editions/{{ panel.edition_id }}/identifiants" novalidate data-guard>
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      {% set mine = open_form == panel.edition_id | string %}
+      {{ _select(key, "famille", _("Type d’identifiant"), identifier_options(panel.profile), values.get("famille", "") if mine else "", errors.get("famille", "") if mine else "") }}
+      {{ _in(key, "valeur_identifiant", _("Valeur"), values.get("valeur_identifiant", "") if mine else "", errors.get("valeur_identifiant", "") if mine else "", help=_("La clé de contrôle d’un ISBN, d’un ISSN, d’un EAN ou d’un ISMN est vérifiée, jamais corrigée.")) }}
+      {{ _in(key, "libelle_identifiant", _("Nom du type (identifiant « autre »)"), values.get("libelle_identifiant", "") if mine else "", errors.get("libelle_identifiant", "") if mine else "") }}
+      {{ _in(key, "note_identifiant", _("Note"), values.get("note_identifiant", "") if mine else "", help=_("Par exemple « ISSN de la publication, pas du numéro ».")) }}
+      <div class="form-actions">{{ button(_("Ajouter"), "p", "check", type="submit") }}<button type="button" class="btn btn-g" data-close-dialog>{{ _("Annuler") }}</button></div>
+    </form>
+  </div>
+</dialog>
+{% endif %}
+{%- endmacro %}
+
+{# --- Pictogrammes des exemplaires (cartes, listes, séries) ------------------------------------------------------- #}
+{% macro copy_pictos(card, show_state) %}
+{% set health = card.health %}
+{% set n = card.active_copies %}
+{% set summary = ngettext("%(num)d exemplaire physique", "%(num)d exemplaires physiques", n) %}
+{% set state_text = "" %}
+{% if show_state and health and n %}{% set state_text = health.describe() %}{% endif %}
+<details class="pico-d">
+  <summary class="pico" title="{{ summary }}{% if state_text %} · {{ state_text }}{% endif %}" aria-label="{{ summary }}{% if state_text %} : {{ state_text }}{% endif %}. {{ _('Afficher la liste') }}">
+    <span class="pico-n">{{ icon("copies", 14) }}<b>{{ n }}</b></span>
+    {% if card.edition_count > 1 %}<span class="pico-e" aria-hidden="true">{{ card.edition_count }} {{ _("éd.") }}</span>{% endif %}
+    {% if show_state and health and n %}
+      {% if health.needs_action %}<span class="pico-s m-{{ health.worst_badge }}" aria-hidden="true">{{ icon(health.worst_icon, 13) }}<b>{{ health.needs_action }}</b></span>
+      {% elif health.unchecked == n %}<span class="pico-s m-neutral" aria-hidden="true">{{ icon("unknown", 13) }}</span>
+      {% else %}<span class="pico-s m-{{ health.worst_badge }}" aria-hidden="true">{{ icon(health.worst_icon, 13) }}</span>{% endif %}
+    {% endif %}
+  </summary>
+  <div class="pico-pop" hx-get="/catalogue/notices/{{ card.id }}/exemplaires/apercu" hx-trigger="toggle from:closest details once" hx-swap="innerHTML"><p class="muted small m0">{{ _("Chargement…") }}</p></div>
+</details>
+{%- endmacro %}
+
+{% macro health_line(health, total_label=True) %}
+{% if health and health.total %}
+<ul class="health" aria-label="{{ _('État des exemplaires') }}">
+  {% if total_label %}<li>{{ icon("copies", 14) }}{{ ngettext("%(num)d exemplaire", "%(num)d exemplaires", health.total) }}</li>{% endif %}
+  <li>{{ icon("good", 14) }}{{ ngettext("%(num)d disponible", "%(num)d disponibles", health.available) }}</li>
+  {% for state, count, label, kind, icon_name in health.parts() if state != "good" %}
+  <li class="m-{{ kind }}">{{ icon(icon_name, 14) }}{{ count }} {{ label | lower }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+{%- endmacro %}

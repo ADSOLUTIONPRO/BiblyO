@@ -1,6 +1,6 @@
 # Provenance des icônes
 
-**Origine établie : les 53 icônes de `static/icons/sprite.svg` sont des icônes Lucide 1.70.0, non modifiées**, sous
+**Origine établie : les 63 icônes de `static/icons/sprite.svg` sont des icônes Lucide 1.70.0, non modifiées**, sous
 licence ISC ; celles que Lucide a reprises de Feather Icons restent sous licence MIT. Le texte complet des deux licences
 est dans `static/icons/licenses/lucide-LICENSE.txt` (fichier `LICENSE` du paquet, à l'identique).
 
@@ -37,7 +37,10 @@ L'épaisseur du trait (1,75) et la couleur sont réglées par la feuille de styl
 | `eyeoff` | `eye-off` | `moon` | `moon` | `undo` | `undo` |
 | `filter` | `funnel` | `more` | `ellipsis` | `upload` | `upload` |
 | `open` | `book-open` | `out` | `corner-down-right` | `users` | `users` |
-| `x` | `x` | `zoom` | `zoom-in` | | |
+| `x` | `x` | `zoom` | `zoom-in` | `wrench` | `wrench` |
+| `calendar` | `calendar-days` | `copies` | `book-copy` | `good` | `circle-check` |
+| `clean` | `spray-can` | `damaged` | `book-x` | `hash` | `hash` |
+| `examine` | `scan-eye` | `steps` | `list-checks` | `unknown` | `circle-help` |
 
 ## Historique : le sprite de la maquette, remplacé
 
@@ -56,6 +59,7 @@ masquer une ressemblance : ils sont remplacés par des icônes dont l'auteur et 
 |---|---|---|
 | `static/icons/logo.svg` et macro `logo` (`templates/components/icons.html`) | Monogramme : carré arrondi, barre, anneau | Maquette produite pour le projet (voir le rapport d'audit, section 9). Sans ressemblance avec le logo de l'application antérieure (livre ouvert sur fond violet) |
 | Anneaux, barres de remplissage, mini-plans (`templates/components/layout.html`, `shelves.html`) | Formes géométriques calculées | Code de biblyO |
+| Livre illustré du carnet d'état (`modules/condition/illustration.py`) | Huit vues d'un livre (couvertures, dos, livre ouvert, tranches, reliure, coins, jaquette), en formes SVG simples | Dessinées pour biblyO, dans son code ; aucun modèle extérieur |
 | `tests/fixtures/couverture-essai.jpg` | Aplat de couleur 120 × 180, sans motif | Produit pour les essais |
 
 Aucune autre image, photo, couverture ou illustration n'est versionnée.

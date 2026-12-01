@@ -54,6 +54,7 @@ class Row:
     is_active: bool = True
     parent_id: int | None = None
     detail: str = ""
+    profile: str = ""  # type de document : son profil (L10-B)
 
 
 def rows(session: Session, kind: Kind) -> list[Row]:
@@ -68,7 +69,9 @@ def rows(session: Session, kind: Kind) -> list[Row]:
         statement = select(Work.document_type_id, func.count()).group_by(Work.document_type_id)
         counts = dict(session.execute(statement).all())
         types = session.scalars(select(DocumentType).order_by(DocumentType.sort_order, DocumentType.label))
-        return [Row(item.id, item.label, counts.get(item.id, 0), item.is_active) for item in types]
+        return [
+            Row(item.id, item.label, counts.get(item.id, 0), item.is_active, profile=item.profile) for item in types
+        ]
     if kind.code == "sections":
         statement = select(Work.section_id, func.count()).group_by(Work.section_id)
         counts = dict(session.execute(statement).all())
@@ -233,6 +236,26 @@ def set_parent(database: Database, section_id: int, parent_id: int | None, user_
                 raise BusinessError(_("Cette section ne peut pas être rangée dans une de ses propres sous-sections."))
         section.parent_id = parent_id
         audit.record(session, "taxonomy.parent", "sections", section_id, user_id=user_id)
+
+
+def set_profile(database: Database, type_id: int, profile: str, user_id: int | None) -> int:
+    """Le profil d'un type de document (L10-B) : ce qui s'applique à ses notices. La complétude de ces notices est
+    recalculée dans la même transaction. Renvoie le nombre de notices recalculées."""
+    from biblyo.modules.catalogue import documents, metadata
+
+    if profile not in documents.PROFILES:
+        raise BusinessError(_("Choisissez un profil dans la liste."))
+    with database.session(write=True) as session:
+        item = _get(session, DocumentType, type_id)
+        before = item.profile
+        item.profile = profile
+        session.flush()
+        works = list(session.scalars(select(Work).where(Work.document_type_id == type_id)))
+        for work in works:
+            metadata.refresh(session, work)
+        details = {"avant": before, "apres": profile, "notices": len(works)}
+        audit.record(session, "taxonomy.profile", "types", type_id, user_id=user_id, details=details)
+        return len(works)
 
 
 def set_active(database: Database, kind: Kind, item_id: int, active: bool, user_id: int | None) -> None:

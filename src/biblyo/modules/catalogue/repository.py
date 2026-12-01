@@ -7,6 +7,7 @@ import json
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -39,7 +40,6 @@ from biblyo.modules.catalogue.rules import (
     COPY_STATUSES,
     LANGUAGES,
     code_of,
-    completeness,
     cover_color,
     format_volume,
 )
@@ -176,6 +176,11 @@ class EditionView:
     contributors: tuple[ContributorView, ...]
     cover: CoverView | None
     copies: tuple[CopyView, ...]
+    issue_number: str | None = None
+    issue_volume: str | None = None
+    special_issue: str | None = None
+    publication_place: str | None = None
+    printer: str | None = None
 
     @property
     def isbn13(self) -> tuple[str, ...]:
@@ -228,6 +233,8 @@ class NoticeView:
     keywords: tuple[str, ...]
     editions: tuple[EditionView, ...]
     duplicates: tuple[DuplicateRef, ...] = field(default=())
+    profile: str = "book"
+    quality: Any = None  # completeness.Result : le détail, étape par étape
 
     @property
     def primary(self) -> EditionView:
@@ -383,42 +390,14 @@ def _load_editions(session: Session, work_id: int) -> tuple[EditionView, ...]:
                 else None
             ),
             copies=tuple(copies[edition.id]),
+            issue_number=edition.issue_number,
+            issue_volume=edition.issue_volume,
+            special_issue=edition.special_issue,
+            publication_place=edition.publication_place,
+            printer=edition.printer,
         )
         for edition, publisher, collection, media in rows
     )
-
-
-def completeness_facts(session: Session, work: Work) -> dict[str, bool]:
-    """Ce qui compte pour la complétude : l'œuvre et son édition principale."""
-    edition = session.scalar(select(Edition).where(Edition.work_id == work.id, Edition.is_primary == True))  # noqa: E712
-    has_isbn = False
-    if edition is not None:
-        count = session.scalar(
-            select(func.count())
-            .select_from(EditionIdentifier)
-            .where(EditionIdentifier.edition_id == edition.id, EditionIdentifier.scheme.in_(("isbn13", "isbn10")))
-        )
-        has_isbn = bool(count)
-    categories = session.scalar(
-        select(func.count())
-        .select_from(WorkTag)
-        .join(Tag, Tag.id == WorkTag.tag_id)
-        .where(WorkTag.work_id == work.id, Tag.kind == "category")
-    )
-    contributors = session.scalar(
-        select(func.count()).select_from(WorkContributor).where(WorkContributor.work_id == work.id)
-    )
-    return {
-        "isbn": has_isbn,
-        "publisher": bool(edition and edition.publisher_id),
-        "year": bool(edition and edition.publication_year),
-        "summary": bool(work.summary),
-        "cover": bool(edition and edition.cover_media_id),
-        "categories": bool(categories),
-        "contributors": bool(contributors),
-        "pages": bool(edition and edition.page_count),
-        "collection": bool(edition and edition.collection_id),
-    }
 
 
 def duplicates_of(session: Session, work_id: int) -> tuple[DuplicateRef, ...]:
@@ -473,7 +452,9 @@ def load_notice(session: Session, work_id: int) -> NoticeView | None:
         .order_by(Tag.label_norm)
     ):
         tags[kind].append(label)
-    _score, missing = completeness(completeness_facts(session, work))
+    from biblyo.modules.catalogue import metadata
+
+    quality = metadata.evaluate(session, work)
     return NoticeView(
         id=work.id,
         public_id=work.public_id,
@@ -487,8 +468,8 @@ def load_notice(session: Session, work_id: int) -> NoticeView | None:
         summary=work.summary,
         notes=work.notes,
         status=work.status,
-        completeness=work.completeness,
-        missing=tuple(missing),
+        completeness=quality.score,
+        missing=tuple(item.label for item in quality.missing),
         version=work.version,
         created_at=work.created_at,
         updated_at=work.updated_at,
@@ -505,6 +486,8 @@ def load_notice(session: Session, work_id: int) -> NoticeView | None:
         keywords=tuple(tags["keyword"]),
         editions=_load_editions(session, work_id),
         duplicates=duplicates_of(session, work_id),
+        profile=quality.profile,
+        quality=quality,
     )
 
 
@@ -533,6 +516,9 @@ class CardView:
     call_number: str = ""
     place: str = ""
     availability: WorkCounts | None = None  # compteurs de circulation, sans emprunteur (holdings/availability.py)
+    active_copies: int = 0  # exemplaires physiques présents au fonds : ni retirés ni perdus (L10-E)
+    health: Any = None  # condition.care.HealthSummary : état physique de ces exemplaires
+    completeness_missing: int = 0
 
     @property
     def is_archived(self) -> bool:
@@ -608,9 +594,18 @@ def load_cards(session: Session, work_ids: Sequence[int]) -> list[CardView]:
             calls[work_id] = call_number
         if path and path not in places[work_id]:
             places[work_id].append(path)
+    from biblyo.modules.condition import care
     from biblyo.modules.holdings.availability import for_works
 
     counts = for_works(session, ids)
+    active: dict[int, list[int]] = defaultdict(list)
+    for work_id, copy_id in session.execute(
+        select(Edition.work_id, Copy.id)
+        .join(Copy, Copy.edition_id == Edition.id)
+        .where(Edition.work_id.in_(ids), Copy.status.not_in(tuple(ACTIVE_COPY_EXCLUDED)))
+    ):
+        active[work_id].append(copy_id)
+    healths = care.healths(session, [copy_id for items in active.values() for copy_id in items])
     cards: dict[int, CardView] = {}
     for work, type_label, section_label in works:
         link = series.get(work.id)
@@ -637,6 +632,12 @@ def load_cards(session: Session, work_ids: Sequence[int]) -> list[CardView]:
             call_number=calls.get(work.id, ""),
             place=_place_text(places.get(work.id, [])),
             availability=counts.get(work.id),
+            active_copies=len(active.get(work.id, [])),
+            health=care.summarize(
+                (healths[copy_id] for copy_id in active.get(work.id, [])),
+                counts[work.id].available if work.id in counts else 0,
+            ),
+            completeness_missing=work.completeness_missing,
         )
     return [cards[work_id] for work_id in ids if work_id in cards]
 

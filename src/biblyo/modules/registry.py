@@ -10,6 +10,7 @@ def all_modules() -> list[Module]:
     from biblyo.modules.admin.module import MODULE as admin
     from biblyo.modules.catalogue.module import MODULE as catalogue
     from biblyo.modules.circulation.module import MODULE as circulation
+    from biblyo.modules.condition.module import MODULE as condition
     from biblyo.modules.dashboard.module import MODULE as dashboard
     from biblyo.modules.devtools.module import MODULE as devtools
     from biblyo.modules.enrichment.module import MODULE as enrichment
@@ -19,4 +20,7 @@ def all_modules() -> list[Module]:
     from biblyo.modules.patrons.module import MODULE as patrons
     from biblyo.modules.scan.module import MODULE as scan
 
-    return [dashboard, admin, catalogue, holdings, patrons, circulation, enrichment, imports, labels, scan, devtools]
+    return [
+        dashboard, admin, catalogue, holdings, patrons, circulation, enrichment, imports, labels, scan, condition,
+        devtools,
+    ]  # fmt: skip

@@ -84,9 +84,14 @@ def content_from(form: FormData) -> ContentInput:
     )
 
 
+def present(form: FormData, name: str) -> str | None:
+    """La valeur d'un champ s'il figure dans le formulaire, sinon `None` : « inchangé » (L10, selon le profil)."""
+    return first(form, name) if name in form else None
+
+
 def edition_from(form: FormData) -> EditionInput:
     return EditionInput(
-        isbn=first(form, "isbn"),
+        isbn=present(form, "isbn"),
         publisher=first(form, "editeur"),
         collection=first(form, "collection"),
         collection_number=first(form, "numero_collection"),
@@ -99,6 +104,11 @@ def edition_from(form: FormData) -> EditionInput:
         title_variant=first(form, "titre_edition"),
         notes=first(form, "notes_edition"),
         contributors=contributors_from(form, EDITION_PREFIX),
+        issue_number=present(form, "numero_fascicule"),
+        issue_volume=present(form, "volume_periodique"),
+        special_issue=present(form, "hors_serie"),
+        publication_place=present(form, "lieu"),
+        printer=present(form, "imprimeur"),
     )
 
 
@@ -201,4 +211,9 @@ def edition_values(edition: EditionView) -> dict[str, str]:
         "description_physique": edition.physical_note or "",
         "titre_edition": edition.title_variant or "",
         "notes_edition": edition.notes or "",
+        "numero_fascicule": edition.issue_number or "",
+        "volume_periodique": edition.issue_volume or "",
+        "hors_serie": edition.special_issue or "",
+        "lieu": edition.publication_place or "",
+        "imprimeur": edition.printer or "",
     }

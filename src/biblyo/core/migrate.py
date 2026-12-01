@@ -47,7 +47,13 @@ UNMODELED_TABLES: frozenset[str] = frozenset(
 )
 #: Objets invisibles pour la comparaison (index partiels, déclencheurs, vues, FTS5), dont la présence est exigée.
 REQUIRED_OBJECTS: frozenset[str] = frozenset(
-    {"works_search", "ux_loan_rules_scope", "ux_loans_active_copy", "trg_loans_copy_lendable", "copy_availability"}
+    {
+        "works_search", "ux_loan_rules_scope", "ux_loans_active_copy", "trg_loans_copy_lendable", "copy_availability",
+        # Carnet d'état (0015) : un constat validé est immuable
+        "trg_condition_reports_frozen", "trg_condition_reports_kept", "trg_condition_findings_frozen_insert",
+        "trg_condition_findings_frozen_update", "trg_condition_findings_frozen_delete",
+        "trg_condition_photos_frozen_insert", "trg_condition_photos_frozen_update", "trg_condition_photos_kept",
+    }
 )
 
 

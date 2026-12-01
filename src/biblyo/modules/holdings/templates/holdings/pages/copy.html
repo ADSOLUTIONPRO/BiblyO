@@ -12,6 +12,7 @@
   {% if state and state.is_loanable_now and can("circulation.lend") and can("patrons.view") %}{{ link_button(_("Prêter cet exemplaire"), "/comptoir?exemplaire=" ~ copy.id ~ "&livre=" ~ record.work_id, "p", "out") }}{% endif %}
   {% if loan and can("circulation.lend") and can("patrons.view") %}{{ link_button(_("Enregistrer le retour"), "/comptoir/livre/" ~ record.work_id ~ "#retour-" ~ copy.id, "p", "ret") }}{% endif %}
   {% if can("holdings.edit") and copy.status not in ("lost", "withdrawn", "missing") %}{{ link_button(_("Déplacer"), "/exemplaires/" ~ copy.id ~ "/deplacer", "s", "shelf") }}{% endif %}
+  {% if can("condition.view") %}{{ link_button(_("Carnet d’état"), "/exemplaires/" ~ copy.id ~ "/etat", "s", "eye") }}{% endif %}
 {% endcall %}
 {% if message %}{{ alert(message, "late") }}{% endif %}
 <div class="stack">

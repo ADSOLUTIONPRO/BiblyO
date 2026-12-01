@@ -1,0 +1,9 @@
+{# La fenêtre du carnet d'état, au comptoir et aux retours : un constat s'y prépare sans quitter la page. #}
+{% from "components/icons.html" import icon %}
+<dialog class="modal cond-dialog" id="etat-dialogue" aria-labelledby="etat-dialogue-titre">
+  <div class="modal-h">
+    <h2 id="etat-dialogue-titre" class="grow">{{ _("Carnet d’état") }}</h2>
+    <button type="button" class="icon-btn" data-close-dialog aria-label="{{ _('Fermer') }}">{{ icon("x") }}</button>
+  </div>
+  <div class="modal-b" id="etat-dialogue-corps"></div>
+</dialog>

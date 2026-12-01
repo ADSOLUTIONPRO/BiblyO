@@ -5,6 +5,7 @@
 {% from "components/buttons.html" import button, link_button %}
 {% from "components/catalogue.html" import crumbs, series_strip, series_legend %}
 {% from "components/icons.html" import icon %}
+{% from "catalogue/fragments/metadata.html" import health_line %}
 {% block title %}{{ detail.card.title }} — biblyO{% endblock %}
 {% set card = detail.card %}
 {% block content %}
@@ -13,24 +14,50 @@
 <section class="card card-fold mb-s" aria-labelledby="titre-page">
   <div class="series-band cv-{{ card.color }}"></div>
   <div class="series-head">
-    {{ ring(card.percent, card.percent_caption, 84, card.ring_module, uncertain=card.is_uncertain) }}
+    <div class="rings">
+      <figure class="ring-fig">{{ ring(card.percent, _("Présence physique de la série : {p} %% des tomes attendus présents").format(p=card.percent), 84, card.ring_module, uncertain=card.is_uncertain) }}<figcaption>{{ _("Présence physique") }}</figcaption></figure>
+      <figure class="ring-fig">{{ ring(card.info.average, _("Informations bibliographiques complétées : {p} %% en moyenne sur {n} notices").format(p=card.info.average, n=card.info.works), 84, "cat") }}<figcaption>{{ _("Informations complétées") }}</figcaption></figure>
+    </div>
     <div class="grow min0">
       <h1 id="titre-page" tabindex="-1">{{ card.title }}</h1>
       <p class="muted m0">{{ card.status_label }}</p>
       {% if card.is_complete %}<div class="mt-xs">{{ badge(card.complete_label, "ok") }}</div>{% endif %}
       <p class="series-scope">{{ card.percent_caption }}</p>
+      <h2 class="eyebrow mt-s">{{ _("Présence physique") }}</h2>
       <div class="series-facts">
-        <span><b class="num">{{ card.present }}</b> {{ _("tomes présents") }}</span>
+        <span><b class="num">{{ card.present }}</b> {{ _("tome possédé") if card.present == 1 else _("tomes possédés") }}</span>
+        <span><b class="num">{{ card.present + card.missing }}</b> {{ _("attendus (possédés et manquants confirmés)") }}</span>
         <span><b class="num">{{ card.missing }}</b> {{ _("manquant confirmé") if card.missing == 1 else _("manquants confirmés") }}</span>
-        <span><b class="num">{{ card.unverified }}</b> {{ _("à vérifier") }}</span>
-        <span><b class="num">{{ card.copies }}</b> {{ _("exemplaire") if card.copies == 1 else _("exemplaires") }}</span>
+        <span><b class="num">{{ card.unverified }}</b> {{ _("numéro à vérifier") if card.unverified == 1 else _("numéros à vérifier") }}</span>
+        <span><b class="num">{{ card.percent }} %</b> {{ _("de possession") }}</span>
       </div>
+      <p class="faint small m0">{{ _("Plusieurs exemplaires d’un même tome comptent pour un tome. Un trou dans la numérotation n’est un manque que s’il est confirmé.") }}</p>
+      {% if card.health %}<div class="mt-xs">{{ health_line(card.health) }}</div>{% endif %}
+      <h2 class="eyebrow mt-s">{{ _("Informations bibliographiques complétées") }}</h2>
+      <div class="series-facts">
+        <span><b class="num">{{ card.info.average }} %</b> {{ _("en moyenne") }}</span>
+        <span><b class="num">{{ card.info.works }}</b> {{ _("notices prises en compte") }}</span>
+        <span><b class="num">{{ card.info.complete }}</b> {{ _("entièrement documentées") }}</span>
+        <span><b class="num">{{ card.info.partial }}</b> {{ _("partielles") }}</span>
+        <span><b class="num">{{ card.info.to_check }}</b> {{ _("à vérifier") }}</span>
+      </div>
+      <p class="faint small m0">{{ _("Chaque notice compte une fois, quels que soient ses exemplaires et ses éditions ; les notices archivées n’entrent pas. Dont {n} sans exemplaire au fonds, comptées comme les autres.").format(n=card.info.without_copy) }}</p>
+      {% if card.info.next_work_id and can("catalogue.edit") %}<div class="mt-xs">{{ link_button(_("Compléter la prochaine fiche"), "/catalogue/notices/" ~ card.info.next_work_id ~ "/assistant", "p", "steps", "sm") }}</div>{% endif %}
     </div>
   </div>
   <div class="mt-s">{{ series_strip(card.title, card.strip, card.color) }}</div>
   <div class="mt-s">{{ series_legend() }}</div>
   {% if card.notes %}<p class="muted mt-s">{{ card.notes }}</p>{% endif %}
 </section>
+
+{% if card.info.to_complete %}
+<details class="card card-fold mb-s">
+  <summary class="b">{{ _("Notices à compléter") }} <span class="faint">({{ card.info.to_complete | length }})</span></summary>
+  <ul class="plain">
+    {% for work_id, title, percent in card.info.to_complete %}<li><a href="/catalogue/notices/{{ work_id }}">{{ title }}</a> <span class="faint small">· {{ percent }} %</span>{% if can("catalogue.edit") %} · <a class="small" href="/catalogue/notices/{{ work_id }}/assistant">{{ _("Assistant") }}</a>{% endif %}</li>{% endfor %}
+  </ul>
+</details>
+{% endif %}
 
 {% if can("catalogue.edit") %}
 <details class="card card-fold mb-s"{% if errors.get("premier") or errors.get("dernier") %} open{% endif %}>

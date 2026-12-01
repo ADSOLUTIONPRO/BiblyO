@@ -1,0 +1,30 @@
+{# Le livre illustré : huit vues en onglets. Interactif dans un brouillon (chaque zone est un bouton) ; sinon un dessin
+   qui montre les anomalies présentes. La liste des anomalies, à côté, est toujours l'équivalent textuel. #}
+{% macro book(b, label) -%}
+<div class="cond-book" data-cond-book>
+  <div class="cond-views" role="tablist" aria-label="{{ label }}">
+    {% for code, name, count in b.tabs %}
+    <button type="button" class="btn btn-s btn-sm" role="tab" id="{{ b.prefix }}-tab-{{ code }}" aria-controls="{{ b.prefix }}-vue-{{ code }}" aria-selected="{{ 'true' if code == b.first else 'false' }}" tabindex="{{ '0' if code == b.first else '-1' }}" data-cond-tab="{{ code }}">{{ name }}{% if count %} <span class="badge m-due">{{ count }}</span>{% endif %}</button>
+    {% endfor %}
+  </div>
+  {% for code, name, count in b.tabs %}
+  <div class="cond-view" role="tabpanel" id="{{ b.prefix }}-vue-{{ code }}" aria-labelledby="{{ b.prefix }}-tab-{{ code }}"{% if code != b.first %} hidden{% endif %}>
+    {{ b.svgs[code] }}
+  </div>
+  {% endfor %}
+  {% if b.legend %}<ul class="cond-legend" aria-label="{{ _('Légende des repères') }}">{% for shape, text in b.legend %}<li>{{ shape }}{{ text }}</li>{% endfor %}</ul>{% endif %}
+  {% if b.interactive %}<p class="small muted m0">{{ _("Cliquez sur une partie du livre (ou choisissez-la au clavier) pour y déclarer une anomalie.") }}</p>{% endif %}
+</div>
+{%- endmacro %}
+
+{# Une anomalie, en texte : numéro (le même que sur le dessin), nature, lieu précis, gravité, évolution. #}
+{% macro finding_text(item) -%}
+<b>{{ item.defect_label }}</b> — {{ item.where }}
+<span class="block small">{{ _("Gravité") }} : {{ item.severity_label }} · {{ item.change_label }}{% if item.comment %} · « {{ item.comment }} »{% endif %}</span>
+{%- endmacro %}
+
+{% macro photos(list, alt) -%}
+{% set shown = list | rejectattr("removed") | list %}
+{% if shown %}<div class="cond-photos">{% for photo in shown %}<a href="/etat/photos/{{ photo.id }}" target="_blank" rel="noopener"><img src="/etat/photos/{{ photo.id }}?v=1" alt="{{ alt }}" loading="lazy" width="96" height="96"></a>{% endfor %}</div>{% endif %}
+{% for photo in list if photo.removed %}<p class="small muted m0">{{ _("Photo retirée le {d} : {r}").format(d=photo.removed_at | datetime_short, r=photo.removal_reason) }}</p>{% endfor %}
+{%- endmacro %}

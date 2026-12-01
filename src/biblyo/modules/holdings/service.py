@@ -26,8 +26,8 @@ from biblyo.core.db import Database
 from biblyo.core.errors import BusinessError, FormErrors
 from biblyo.core.i18n import _, ngettext
 from biblyo.core.ids import new_public_id
-from biblyo.modules.catalogue import search
-from biblyo.modules.catalogue.models import Copy, Edition
+from biblyo.modules.catalogue import metadata, search
+from biblyo.modules.catalogue.models import Copy, Edition, Work
 from biblyo.modules.catalogue.service import ConflictError
 from biblyo.modules.holdings import repository as repo
 from biblyo.modules.holdings import rules
@@ -1231,6 +1231,12 @@ def update_copy(
         _touch_copy(copy, user_id, moment)
         session.flush()
         _retire_codes(session, copy, old_codes, moment)
+        if "acquired_on" in changed:
+            metadata.sync_copy_acquisition(session, copy, user_id)  # la chronologie suit la fiche (L10-A)
+        if {"call_number", "acquired_on", "acquisition_note"} & set(changed):
+            work = session.get(Work, work_id)
+            assert work is not None
+            metadata.refresh(session, work)
         if {"barcode", "inventory_number", "call_number"} & set(changed):
             search.index_works(session, [work_id])
         audit.record(session, "copy.update", "copy", copy.id, user_id=user_id, details=details)
@@ -1296,6 +1302,9 @@ def change_status(
         )
         work_id = session.scalar(select(Edition.work_id).where(Edition.id == copy.edition_id))
         assert work_id is not None
+        work = session.get(Work, work_id)
+        assert work is not None
+        metadata.refresh(session, work)  # un exemplaire retiré ou perdu ne compte plus dans la complétude
         return work_id
 
 

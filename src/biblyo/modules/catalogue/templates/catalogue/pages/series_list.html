@@ -33,7 +33,10 @@
 <div class="col gap-m">
   {% for card in result.cards %}
   <article class="card series-row">
-    {{ ring(card.percent, card.percent_caption, 60, card.ring_module, uncertain=card.is_uncertain) }}
+    <div class="rings rings-s">
+      <figure class="ring-fig">{{ ring(card.percent, _("Présence physique : {p} %% des tomes attendus présents").format(p=card.percent), 60, card.ring_module, uncertain=card.is_uncertain) }}<figcaption>{{ _("Présence") }}</figcaption></figure>
+      <figure class="ring-fig">{{ ring(card.info.average, _("Informations bibliographiques complétées : {p} %% en moyenne sur {n} notices").format(p=card.info.average, n=card.info.works), 60, "cat") }}<figcaption>{{ _("Infos") }}</figcaption></figure>
+    </div>
     <div class="min0">
       <div class="row gap-s mb-xs">
         <h2 class="series-title"><a href="/catalogue/series/{{ card.id }}">{{ card.title }}</a></h2>
@@ -43,7 +46,8 @@
         {% if card.is_complete %}{{ badge(card.complete_label, "ok") }}{% endif %}
         {% if card.has_duplicates %}{{ badge(_("Doublons ou éditions"), "io", dot=False) }}{% endif %}
       </div>
-      <p class="series-scope">{{ card.percent_caption }}</p>
+      <p class="series-scope">{{ card.percent_caption }} · {{ card.info.caption }}{% if card.info.partial or card.info.to_check %} ({{ _("{n} à compléter").format(n=card.info.partial + card.info.to_check) }}){% endif %}</p>
+      {% if card.health and card.health.total %}<p class="series-scope">{{ icon("copies", 13) }} {{ card.health.describe() }}</p>{% endif %}
       {{ series_strip(card.title, card.strip, card.color) }}
     </div>
     <div class="series-acts">{{ link_button(_("Ouvrir"), "/catalogue/series/" ~ card.id, "s", size="sm") }}</div>

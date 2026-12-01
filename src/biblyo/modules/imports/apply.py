@@ -48,8 +48,7 @@ from biblyo.core.ids import new_public_id
 from biblyo.core.isbn import parse_isbn
 from biblyo.core.settings_store import get_setting
 from biblyo.core.text import normalize, sort_name, title_sort
-from biblyo.modules.catalogue import repository as catalogue_repo
-from biblyo.modules.catalogue import search
+from biblyo.modules.catalogue import metadata, search
 from biblyo.modules.catalogue.models import (
     Agent,
     Collection,
@@ -63,7 +62,6 @@ from biblyo.modules.catalogue.models import (
     WorkContributor,
     WorkSeries,
 )
-from biblyo.modules.catalogue.rules import completeness
 from biblyo.modules.enrichment.models import EditionIsbnCandidate
 from biblyo.modules.imports import profile as profiles
 from biblyo.modules.imports import simulate
@@ -742,7 +740,11 @@ class _Writer:
         for work_id in work_ids:
             work = self.session.get(Work, work_id)
             assert work is not None
-            work.completeness, _missing = completeness(catalogue_repo.completeness_facts(self.session, work))
+            for edition in self.session.scalars(select(Edition).where(Edition.work_id == work_id)):
+                metadata.sync_edition_publication(self.session, edition, None, origin="import")
+                for copy in self.session.scalars(select(Copy).where(Copy.edition_id == edition.id)):
+                    metadata.sync_copy_acquisition(self.session, copy, None, origin="import")
+            metadata.refresh(self.session, work)
         self.session.flush()
         search.index_works(self.session, work_ids)
 

@@ -46,7 +46,7 @@ PRIMARY: dict[str, str] = {
 
 
 #: Toujours au premier rang de la fiche scannée ; les autres actions viennent dessous, en plus petit.
-MAIN = frozenset({"lend", "return", "open", "notice"})
+MAIN = frozenset({"lend", "return", "open", "notice", "condition"})  # le carnet d'état : en un clic (L9-B)
 
 
 @dataclass(frozen=True)
@@ -96,8 +96,11 @@ def copy_actions(view: CopyView, auth: AuthContext, mode: str = "recherche") -> 
         actions.append(
             Action("enrich", _("Enrichir les informations"), f"/catalogue/notices/{view.work_id}/enrichir", "enrich")
         )
-    condition = _("Modifier l’état physique") if auth.can("holdings.edit") else _("Voir l’état physique")
-    actions.append(Action("condition", condition, f"/exemplaires/{view.id}#titre-fiche", "eye"))
+    # Le carnet d'état (L9-B) : constats datés, anomalies sur le livre illustré, photos, historique
+    if auth.can("condition.record"):
+        actions.append(Action("condition", _("Modifier l’état physique"), f"/exemplaires/{view.id}/etat", "eye"))
+    elif auth.can("condition.view"):
+        actions.append(Action("condition", _("Voir l’état physique"), f"/exemplaires/{view.id}/etat", "eye"))
     if auth.can("holdings.edit") and not on_loan:
         if view.status == "in_processing" and view.location_id is not None:
             actions.append(

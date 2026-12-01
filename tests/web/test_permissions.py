@@ -155,7 +155,7 @@ def _role_permissions(settings, code):
 
 def test_provided_roles_match_the_specification(settings):
     assert _role_permissions(settings, "admin") == {"*"}
-    assert _role_permissions(settings, "viewer") == {"catalogue.view"}
+    assert _role_permissions(settings, "viewer") == {"catalogue.view", "condition.view"}
     assert _role_permissions(settings, "volunteer") == {
         "catalogue.view",
         "patrons.view",
@@ -164,9 +164,13 @@ def test_provided_roles_match_the_specification(settings):
         "inventory.run",
         "holdings.edit",
         "patrons.register",  # révision 0007 : inscrire, sans voir les coordonnées ensuite
+        "condition.view",  # révision 0015 : carnet d'état, voir et constater
+        "condition.record",
     }
     librarian = _role_permissions(settings, "librarian")
     assert not librarian & {"admin.users", "admin.roles", "admin.modules", "admin.backups", "*"}
     assert {"patrons.register", "patrons.export", "patrons.view_personal", "patrons.edit"} <= librarian
     assert "patrons.anonymize" not in librarian  # réservée à l'administrateur habilité (L3, D12)
+    assert {"condition.view", "condition.record", "condition.skip", "condition.correct"} <= librarian
+    assert "condition.manage" not in librarian  # le référentiel : l'administrateur
     assert {"admin.settings", "admin.identity", "admin.sources", "admin.audit", "circulation.override"} <= librarian

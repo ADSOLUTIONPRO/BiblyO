@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: EUPL-1.2
-"""Rubriques des paramètres (L7, T5) : sept entrées, chacune visible selon les droits du compte."""
+"""Rubriques des paramètres (L7, T5) : huit entrées, chacune visible selon les droits du compte."""
 
 from __future__ import annotations
 
@@ -51,6 +51,14 @@ RUBRICS: tuple[Rubric, ...] = (
         "loans",
         _("Durées de prêt, nombre de livres, rappels et catégories de lecteurs."),
         ("circulation.settings", "admin.settings"),
+    ),
+    Rubric(
+        "carnet",
+        _("Carnet d’état des livres"),
+        "/etat/referentiel",
+        "eye",
+        _("Contrôle au départ et au retour, référentiel des anomalies, conservation des photos."),
+        ("condition.manage",),
     ),
     Rubric(
         "sauvegardes",

@@ -60,6 +60,10 @@ def _populate(settings):
     # Une base de L1 : ses exemplaires n'avaient pas de cote. La révision 0006 refuse de redescendre sinon.
     with database.session(write=True) as session:
         session.execute(text("UPDATE copies SET call_number = NULL"))
+        # Une base d'avant L10 : provenance des identifiants inconnue, dates telles que la révision 0016 les amorce.
+        # La révision 0016 refuse de redescendre sinon.
+        session.execute(text("UPDATE edition_identifiers SET origin = NULL, created_at = NULL, created_by = NULL"))
+        session.execute(text("UPDATE bibliographic_dates SET origin = 'legacy', version = 1"))
         search.reindex_all(session)
     database.dispose()
 

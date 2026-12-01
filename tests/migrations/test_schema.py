@@ -17,6 +17,15 @@ from biblyo.core.schema_state import SchemaStatus, read_state
 ROOT = Path(__file__).resolve().parents[2]
 EXPECTED_TABLES = {
     "alembic_version",
+    "bibliographic_dates",  # 0016 : catalogage avancé
+    "catalogue_drafts",  # 0016
+    "copy_care_decisions",  # 0016
+    "edition_identifier_statuses",  # 0016
+    "condition_defect_types",  # 0015 : carnet d'état
+    "condition_reports",
+    "condition_findings",
+    "condition_photos",
+    "condition_photo_holds",
     "label_batches",
     "label_batch_items",
     "enrichment_jobs",

@@ -24,6 +24,8 @@ search_cli = typer.Typer(help="Recherche plein texte du catalogue.", no_args_is_
 media_cli = typer.Typer(help="Images : nettoyage des fichiers devenus inutiles.", no_args_is_help=True)
 import_cli = typer.Typer(help="Import : simulation, recette aller-retour, application.", no_args_is_help=True)
 codes_cli = typer.Typer(help="Codes-barres : numérotation et préfixe des prochains codes.", no_args_is_help=True)
+etat_cli = typer.Typer(help="Carnet d'état : conservation des photos des constats.", no_args_is_help=True)
+catalogue_cli = typer.Typer(help="Catalogue : complétude des notices.", no_args_is_help=True)
 cli.add_typer(db_cli, name="db")
 cli.add_typer(backup_cli, name="backup")
 cli.add_typer(user_cli, name="user")
@@ -32,6 +34,8 @@ cli.add_typer(search_cli, name="search")
 cli.add_typer(media_cli, name="medias")
 cli.add_typer(import_cli, name="import")
 cli.add_typer(codes_cli, name="codes")
+cli.add_typer(etat_cli, name="etat")
+cli.add_typer(catalogue_cli, name="catalogue")
 
 
 def _settings() -> Settings:
@@ -316,6 +320,52 @@ def media_purge(
     typer.echo(f"Images inutilisées {verb} : {len(report.unused_media)}.")
     if not appliquer and (report.staged_files or report.unused_media):
         typer.echo("Simulation : relancez avec --appliquer pour supprimer.")
+
+
+@etat_cli.command("purger-photos")
+def condition_purge(
+    appliquer: bool = typer.Option(False, "--appliquer", help="Purge vraiment ; sans cette option, rien ne change."),
+) -> None:
+    """Photos de constats dont la durée de conservation est écoulée (36 mois par défaut après la clôture du prêt).
+    Jamais : un prêt en cours, un brouillon, une conservation justifiée. Les constats écrits et le journal restent."""
+    from datetime import date
+
+    from biblyo.modules.condition import service
+
+    settings = _settings()
+    database = _ready_database(settings)
+    try:
+        with database.session() as session:
+            months = service.retention_months(session)
+            plan = service.purge_plan(session, date.today())
+            held = len(service.holds(session))
+        if appliquer and plan:
+            done = service.purge_photos(database, settings.media_dir, service.Actor(None, frozenset({"*"})))
+            typer.echo(f"Photos purgées : {done} (durée de conservation : {months} mois).")
+        else:
+            typer.echo(f"Photos échues : {len(plan)} (durée de conservation : {months} mois).")
+            if plan and not appliquer:
+                typer.echo("Simulation : relancez avec --appliquer pour purger.")
+        typer.echo(f"Conservations justifiées en cours : {held}.")
+    finally:
+        database.dispose()
+
+
+@catalogue_cli.command("completude")
+def catalogue_completeness(
+    toutes: bool = typer.Option(False, "--toutes", help="Recalcule toutes les notices, pas seulement les anciennes."),
+) -> None:
+    """Recalcule la complétude des notices selon les règles contextuelles (lot L10). Après la mise à jour, seules les
+    notices calculées avec d'anciennes règles le sont. Ne change ni les notices, ni leur version, ni leur date."""
+    from biblyo.modules.catalogue import metadata
+
+    settings = _settings()
+    database = _ready_database(settings)
+    try:
+        done, changed = metadata.refresh_all(database, only_outdated=not toutes)
+    finally:
+        database.dispose()
+    typer.echo(f"Complétude recalculée : {done} notice(s), dont {changed} dont le pourcentage ou le détail change.")
 
 
 @media_cli.command("retirer")

@@ -52,6 +52,49 @@ intégrité et schéma. Sur un échec, la base n'est pas modifiée.
 - Supprimer les dossiers `data` ou `sauvegardes`.
 - Utiliser l'étiquette `latest` : chaque installation désigne une version précise.
 
+## De la version 1.2.x à la version 1.4.0
+
+Deux révisions de schéma : **0015** (carnet d'état physique) puis **0016** (catalogage avancé), appliquées ensemble
+par `biblyo db upgrade`, depuis 1.2.0, 1.2.1 ou 1.2.2 (révision **0014**). 1.3.0 n'est pas publiée : son contenu fait
+partie de 1.4.0. Ce qui existe n'est pas modifié : exemplaires, codes-barres, numéros d'inventaire, séquences, prêts,
+lecteurs, séries, éditions, couvertures. Des tables et des colonnes nouvelles sont ajoutées, vides, et les dates
+bibliographiques sont amorcées depuis les anciens champs « Année », « Date précise » et « Date d'acquisition ».
+
+**Le retour à 1.2.x passe par une restauration** : 1.2.x ne sait pas lire une base en révision 0016. Tout ce qui a
+été saisi sous 1.4.0 serait alors perdu. D'où les précautions ci-dessous.
+
+1. **Sauvegarder** (étape 2), **Vérifier** : « révision 0014 ». **Télécharger l'archive hors du NAS** (File Station),
+   et noter son empreinte (`shasum -a 256 <archive>`). Noter le nombre de livres, d'exemplaires, de codes-barres et
+   de prêts en cours (Statistiques, ou `biblyo codes etat` dans le terminal).
+2. **Arrêter** le projet, puis **changer de version** (étape 3) : `ghcr.io/adsolutionpro/biblyo:1.4.0` (avec son
+   empreinte, donnée dans les notes de version). Le conteneur redémarre **non sain** : c'est attendu, biblyO reste en
+   maintenance (aucune page, aucune écriture) tant que la base n'est pas migrée.
+3. **Migrer** (étape 4), dans le terminal du conteneur :
+
+   ```sh
+   biblyo db upgrade            # sauvegarde vérifiée « pre-migration », puis 0015 et 0016, puis contrôles
+   biblyo db status             # Révision courante : 0016
+   biblyo catalogue completude  # recalcule les pourcentages de complétude selon les nouvelles règles
+   ```
+
+   Télécharger aussi l'archive `pre-migration` hors du NAS : c'est **la** sauvegarde du retour arrière.
+4. **Vérifier** (étape 5) : état **sain** ; mêmes nombres qu'au point 1 ; une fiche, une série, la page d'état d'un
+   exemplaire, le scanner (un code-barres ouvre sa fiche) ; une nouvelle sauvegarde **Vérifiée** en révision 0016.
+5. Le carnet d'état est « proposé » au comptoir : rien ne change pour les prêts tant qu'il n'est pas réglé
+   « obligatoire » (**Paramètres** → **Carnet d'état**).
+
+### Retour arrière vers 1.2.2
+
+À décider seulement en cas de régression majeure, en sachant que les saisies faites sous 1.4.0 seront perdues (prêts,
+retours, constats, dates, notices modifiées) : les noter avant, pour les ressaisir.
+
+1. **Arrêter** le projet. YAML : remettre `ghcr.io/adsolutionpro/biblyo:1.2.2` (avec son empreinte), **Construire**.
+   Le conteneur 1.2.2 refuse la base 0016 : il reste non sain, en maintenance, **sans rien écrire**.
+2. Terminal du conteneur : restaurer l'archive `pre-migration` du point 3 (révision 0014)
+   ([`SAUVEGARDE-RESTAURATION.md`](SAUVEGARDE-RESTAURATION.md)) ; la base 0016 n'est pas détruite, elle est mise de
+   côté dans un dossier daté de `data`.
+3. **Redémarrer** ; `biblyo db status` : révision 0014 ; mêmes nombres qu'au point 1.
+
 ## De la version 1.2.0 ou 1.2.1 à la version 1.2.2
 
 Correctif de sécurité de l'image, **sans migration** : la base reste en révision **0014**, rien n'y est écrit par la

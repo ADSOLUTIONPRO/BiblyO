@@ -107,6 +107,9 @@ CIRCULATION_PERMISSIONS = (
     rules.OVERRIDE_LIMIT,
     rules.HISTORY,
     rules.SETTINGS,
+    # Carnet d'état (L9-B) : le comptoir propose le constat de départ selon ces droits
+    "condition.record",
+    "condition.skip",
 )
 PAGE = "circulation/pages/counter.html"
 FRAGMENT = "circulation/fragments/counter_state.html"
@@ -377,8 +380,13 @@ def counter_validate(request: Request, auth: CanCounter, form: Form) -> Response
                     request, auth, None, CounterState(book_id=state.book_id), result=previous, notice=ALREADY_RECORDED
                 )
             return _reply(request, auth, form, state, notice=BEING_RECORDED)
+    from biblyo.modules.condition import hooks  # constats de départ, dans la transaction du prêt (L9-B)
+
+    after = hooks.departure_after(state.conditions, auth.user_id, auth.permissions)
     try:
-        result = service.lend(request.app.state.database, counter.request_from(form, state), actor_of(auth))
+        result = service.lend(
+            request.app.state.database, counter.request_from(form, state), actor_of(auth), after=after
+        )
     except LoanRefused as refused:
         if key is not None:
             claims.release(key)
@@ -462,6 +470,7 @@ class ReturnLine:
     borrower: str | None = None
     message: Verdict | None = None
     choices: tuple[tuple[str, str], ...] = ()
+    check_copy: int | None = None  # carnet d'état obligatoire : le retour attend la comparaison de l'état (L9-B)
 
 
 def _return_line(
@@ -515,7 +524,14 @@ def returns_scan(request: Request, auth: CanLend, form: Form) -> HTMLResponse:
     try:
         result = service.return_copy(database, out[0], actor_of(auth))
     except LoanRefused as refused:
-        return _reply_return(request, ReturnLine(None, message=refused.general[0] if refused.general else None))
+        first = refused.general[0] if refused.general else None
+        if first is not None and first.code == "C2" and auth.can("condition.record"):
+            # Contrôle d'état obligatoire : rien n'est rendu ; la comparaison s'affiche, et le retour partira avec elle
+            with database.session() as session:
+                brief = holdings.briefs(session, [out[0]]).get(out[0])
+            line = ReturnLine(None, brief.title if brief else "", brief.barcode if brief else "", check_copy=out[0])
+            return _reply_return(request, line)
+        return _reply_return(request, ReturnLine(None, message=first))
     with database.session() as session:
         return _reply_return(request, _return_line(session, auth, result))
 

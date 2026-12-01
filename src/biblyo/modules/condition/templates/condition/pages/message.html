@@ -1,0 +1,8 @@
+{% extends layout %}
+{% from "components/feedback.html" import alert %}
+{% from "components/buttons.html" import link_button %}
+{% block title %}{{ _("Carnet d’état") }} — biblyO{% endblock %}
+{% block content %}
+{{ alert(message, "late") }}
+<p>{% if copy_id %}{{ link_button(_("Revenir au carnet de l’exemplaire"), "/exemplaires/" ~ copy_id ~ "/etat", "s", "undo") }}{% else %}{{ link_button(_("Revenir au référentiel"), "/etat/referentiel", "s", "undo") }}{% endif %}</p>
+{% endblock %}

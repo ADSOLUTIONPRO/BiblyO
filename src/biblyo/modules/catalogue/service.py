@@ -24,8 +24,8 @@ from biblyo.core.isbn import Isbn, parse_isbn, split_list
 from biblyo.core.media import StoredImage, store_image
 from biblyo.core.models import AuditEntry
 from biblyo.core.text import normalize, sort_name, split_terms, title_sort
+from biblyo.modules.catalogue import metadata, search
 from biblyo.modules.catalogue import repository as repo
-from biblyo.modules.catalogue import search
 from biblyo.modules.catalogue.models import (
     Agent,
     Collection,
@@ -35,6 +35,7 @@ from biblyo.modules.catalogue.models import (
     Edition,
     EditionContributor,
     EditionIdentifier,
+    EditionIdentifierStatus,
     MediaFile,
     NumberSequence,
     Publisher,
@@ -56,7 +57,6 @@ from biblyo.modules.catalogue.rules import (
     SERIES_STATUSES,
     InvalidVolume,
     Volume,
-    completeness,
     parse_volume,
 )
 
@@ -116,7 +116,7 @@ class ContentInput:
 
 @dataclass(frozen=True)
 class EditionInput:
-    isbn: str = ""
+    isbn: str | None = ""  # `None` : identifiants ISBN inchangés (formulaire sans champ ISBN, profil sans ISBN)
     publisher: str = ""
     collection: str = ""
     collection_number: str = ""
@@ -129,6 +129,12 @@ class EditionInput:
     title_variant: str = ""
     notes: str = ""
     contributors: tuple[ContributorInput, ...] = field(default=())
+    # Révision 0016 : `None` laisse le champ tel quel (l'enrichissement et les anciens formulaires l'ignorent)
+    issue_number: str | None = None
+    issue_volume: str | None = None
+    special_issue: str | None = None
+    publication_place: str | None = None
+    printer: str | None = None
 
 
 def _clean(value: str | None) -> str | None:
@@ -182,8 +188,10 @@ def _validate_contributors(session: Session, rows: tuple[ContributorInput, ...],
     return errors
 
 
-def _validate_isbn(text: str) -> tuple[list[Isbn], dict[str, str]]:
+def _validate_isbn(text: str | None) -> tuple[list[Isbn], dict[str, str]]:
     parsed: list[Isbn] = []
+    if text is None:
+        return parsed, {}
     for part in split_list(text):
         isbn = parse_isbn(part)
         if isbn is None:
@@ -203,6 +211,11 @@ def _validate_edition(data: EditionInput) -> tuple[list[Isbn], dict[str, str]]:
     pages = data.pages.strip()
     if pages and not (pages.isdigit() and 0 < int(pages) <= MAX_PAGES):
         errors["pages"] = _("Indiquez un nombre de pages.")
+    for key, value in (("numero_fascicule", data.issue_number), ("volume_periodique", data.issue_volume),
+                       ("hors_serie", data.special_issue), ("lieu", data.publication_place),
+                       ("imprimeur", data.printer)):  # fmt: skip
+        if value is not None and len(value) > MAX_NAME:
+            errors[key] = _("Cette valeur est trop longue.")
     if data.language not in LANGUAGES:
         errors["langue"] = _("Cette langue n’existe pas dans la liste.")
     for key, value in (("editeur", data.publisher), ("collection", data.collection)):
@@ -263,11 +276,18 @@ def _touch_work(work: Work, user_id: int | None) -> None:
 
 
 def after_change(session: Session, work: Work) -> None:
-    """Tient à jour ce qui se déduit d'une œuvre, dans la transaction de l'écriture."""
+    """Tient à jour ce qui se déduit d'une œuvre, dans la transaction de l'écriture : complétude contextuelle
+    (`completeness`, L10-C) et index de recherche."""
     session.flush()
-    work.completeness, _missing = completeness(repo.completeness_facts(session, work))
+    metadata.refresh(session, work)
     session.flush()
     search.index_works(session, [work.id])
+
+
+def touch_and_refresh(session: Session, work: Work, user_id: int | None) -> None:
+    """Une écriture sur la notice (dates, identifiants…) : nouvelle version, puis ce qui s'en déduit."""
+    _touch_work(work, user_id)
+    after_change(session, work)
 
 
 def _agent(session: Session, row: ContributorInput) -> int:
@@ -357,17 +377,33 @@ def _replace_tags(session: Session, work_id: int, kind: str, text: str) -> None:
         session.add(WorkTag(work_id=work_id, tag_id=tag.id))
 
 
-def _set_identifiers(session: Session, edition_id: int, parsed: list[Isbn]) -> None:
-    schemes = ("isbn13", "isbn10")
-    session.execute(
-        delete(EditionIdentifier).where(
-            EditionIdentifier.edition_id == edition_id, EditionIdentifier.scheme.in_(schemes)
+def _set_identifiers(session: Session, edition_id: int, parsed: list[Isbn], user_id: int | None = None) -> None:
+    """Le champ ISBN d'un formulaire : les ISBN qui restent gardent leur ligne (provenance, note), les autres partent,
+    les nouveaux arrivent ; les autres identifiants (ISSN, EAN, ARK…) ne sont pas touchés."""
+    wanted = {("isbn13", isbn.isbn13) for isbn in parsed} | {("isbn10", isbn.isbn10) for isbn in parsed if isbn.isbn10}
+    current = {
+        (row.scheme, row.value): row
+        for row in session.scalars(
+            select(EditionIdentifier).where(
+                EditionIdentifier.edition_id == edition_id, EditionIdentifier.scheme.in_(("isbn13", "isbn10"))
+            )
         )
-    )
+    }
+    for key, row in current.items():
+        if key not in wanted:
+            session.delete(row)
+    moment = now_iso()
     for isbn in parsed:
-        session.add(EditionIdentifier(edition_id=edition_id, scheme="isbn13", value=isbn.isbn13))
-        if isbn.isbn10:
-            session.add(EditionIdentifier(edition_id=edition_id, scheme="isbn10", value=isbn.isbn10))
+        for scheme, value in (("isbn13", isbn.isbn13), ("isbn10", isbn.isbn10)):
+            if value and (scheme, value) not in current:
+                session.add(EditionIdentifier(edition_id=edition_id, scheme=scheme, value=value, origin="manual",
+                                              created_at=moment, created_by=user_id))  # fmt: skip
+    if parsed:
+        session.execute(
+            delete(EditionIdentifierStatus).where(
+                EditionIdentifierStatus.edition_id == edition_id, EditionIdentifierStatus.family == "isbn"
+            )
+        )
 
 
 def _apply_edition(session: Session, edition: Edition, data: EditionInput, parsed: list[Isbn]) -> None:
@@ -383,9 +419,16 @@ def _apply_edition(session: Session, edition: Edition, data: EditionInput, parse
     edition.physical_note = _clean(data.physical_note)
     edition.title_variant = _clean(data.title_variant)
     edition.notes = _clean_block(data.notes)
+    for column, value in (("issue_number", data.issue_number), ("issue_volume", data.issue_volume),
+                          ("special_issue", data.special_issue), ("publication_place", data.publication_place),
+                          ("printer", data.printer)):  # fmt: skip
+        if value is not None:
+            setattr(edition, column, _clean(value))
     session.flush()
-    _set_identifiers(session, edition.id, parsed)
+    if data.isbn is not None:
+        _set_identifiers(session, edition.id, parsed, edition.updated_by)
     _replace_edition_contributors(session, edition.id, data.contributors)
+    metadata.sync_edition_publication(session, edition, edition.updated_by)
 
 
 def _attach_series(session: Session, work_id: int, title: str, volume: Volume) -> None:
@@ -541,13 +584,18 @@ def update_series(
     with database.session(write=True) as session:
         work = _get_work(session, work_id)
         _check_version(work.version, expected_version)
-        volume, errors = _validate_series(data)
-        if errors:
-            raise FormErrors(errors)
-        _attach_series(session, work.id, data.title, volume)
-        _touch_work(work, user_id)
-        after_change(session, work)
+        apply_series(session, work, data, user_id)
         audit.record(session, "work.update", "work", work.id, user_id=user_id, details={"section": "serie"})
+
+
+def apply_series(session: Session, work: Work, data: SeriesInput, user_id: int | None) -> None:
+    """Valide et écrit la série d'une œuvre dans la session de l'appelant. Sert aussi à l'assistant (L10-C)."""
+    volume, errors = _validate_series(data)
+    if errors:
+        raise FormErrors(errors)
+    _attach_series(session, work.id, data.title, volume)
+    _touch_work(work, user_id)
+    after_change(session, work)
 
 
 def apply_content(session: Session, work: Work, data: ContentInput, user_id: int | None) -> None:
@@ -1146,6 +1194,9 @@ def copy_has_history(session: Session, copy: Copy) -> bool:
     if copy.status != "in_processing" or copy.first_shelved_at is not None or copy.location_id is not None:
         return True
     if session.execute(text("SELECT 1 FROM loans WHERE copy_id = :id LIMIT 1"), {"id": copy.id}).first():
+        return True
+    # Un constat d'état, même brouillon, est de l'histoire (carnet d'état, L9-B)
+    if session.execute(text("SELECT 1 FROM condition_reports WHERE copy_id = :id LIMIT 1"), {"id": copy.id}).first():
         return True
     return bool(
         session.scalar(

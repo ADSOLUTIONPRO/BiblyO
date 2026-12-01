@@ -120,3 +120,10 @@ def test_the_sources_rubric_keeps_technical_settings_folded(client_as):
     assert "Ordre de recherche" in page and "Tester" in page and "Proposer ses couvertures" in page
     assert page.index("Réglages avancés") < page.index("Intervalle entre deux appels (ms)")
     assert "Droits et conditions de réutilisation" in page
+
+
+def test_le_carnet_d_etat_est_une_rubrique_de_l_administrateur(client_as):
+    """L9-B : le référentiel, la conservation des photos et le contrôle obligatoire se règlent depuis les paramètres,
+    sans allonger la barre latérale (elle ne défile pas à 1440 × 900)."""
+    assert "Carnet d’état des livres" in client_as("admin").get("/parametres").text
+    assert "Carnet d’état des livres" not in client_as("librarian").get("/parametres").text

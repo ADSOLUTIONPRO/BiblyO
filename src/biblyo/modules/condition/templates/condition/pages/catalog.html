@@ -1,0 +1,66 @@
+{% extends layout %}
+{% from "components/layout.html" import page_header %}
+{% from "components/buttons.html" import button %}
+{% block title %}{{ _("Référentiel des anomalies") }} — biblyO{% endblock %}
+{% block content %}
+{% call page_header(_("Référentiel des anomalies"), _("Les anomalies proposées dans les constats. Le code d’un type ne change jamais : renommer ou retirer un type ne change pas le sens des constats passés."), "she", "gear") %}{% endcall %}
+<section class="card" aria-labelledby="ref-reglages"><div class="card-b stack">
+  <h2 class="m0" id="ref-reglages">{{ _("Contrôle au comptoir") }}</h2>
+  <form class="grid g3" method="post" action="/etat/referentiel/reglages"><input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <div class="fld"><label for="ref-depart">{{ _("Au départ en prêt") }}</label><select class="in" id="ref-depart" name="depart">{% for code, label in modes.items() %}<option value="{{ code }}"{% if code == departure %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="fld"><label for="ref-retour">{{ _("Au retour") }}</label><select class="in" id="ref-retour" name="retour">{% for code, label in modes.items() %}<option value="{{ code }}"{% if code == return_mode %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="self-end">{{ button(_("Enregistrer"), "p", "check", type="submit") }}</div>
+  </form>
+  <p class="small muted m0">{{ _("« Obligatoire » : aucun prêt ne part et aucun retour n’est enregistré sans constat (ou, au départ, sans motif « non contrôlé » donné par un compte qui en a le droit). Version du référentiel : {v}.").format(v=version) }}</p>
+</div></section>
+{% if proposals %}
+<section class="card mt-s" aria-labelledby="ref-propositions"><div class="card-b stack">
+  <h2 class="m0" id="ref-propositions">{{ _("Propositions à valider") }}</h2>
+  <p class="small muted m0">{{ _("Proposées par des bibliothécaires, déjà utilisées comme remarques. Validée, une proposition rejoint la liste commune ; écartée, elle n’est plus proposée, et les constats qui l’ont employée la gardent telle quelle.") }}</p>
+  <ul class="plain-list stack">{% for item in proposals %}
+    <li class="row gap-s wrap"><span class="grow"><b>{{ item.label }}</b> <span class="mono small faint">{{ item.code }}</span></span>
+      <form method="post" action="/etat/referentiel/propositions/{{ item.id }}"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="decision" value="valider">{{ button(_("Valider"), "p", "check", size="sm", type="submit") }}</form>
+      <form method="post" action="/etat/referentiel/propositions/{{ item.id }}"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="decision" value="ecarter">{{ button(_("Écarter"), "g", "x", size="sm", type="submit") }}</form></li>
+  {% endfor %}</ul>
+</div></section>
+{% endif %}
+<section class="card mt-s" aria-labelledby="ref-conservation"><div class="card-b stack">
+  <h2 class="m0" id="ref-conservation">{{ _("Conservation des photos") }}</h2>
+  <form class="row gap-s wrap" method="post" action="/etat/referentiel/conservation"><input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <label for="ref-mois">{{ _("Durée de conservation après la clôture du prêt (mois)") }}</label>
+    <input class="in in-sm" id="ref-mois" name="mois" type="number" min="1" max="240" value="{{ retention }}">
+    {{ button(_("Enregistrer"), "s", "check", size="sm", type="submit") }}</form>
+  <p class="small muted m0">{{ _("Un constat sans prêt compte depuis sa validation. Les constats écrits restent dans l’historique ; seules les images sont effacées, et chaque retrait est daté et motivé.") }}</p>
+  <p class="m0"><b>{{ ngettext("%(num)d photo est échue aujourd’hui.", "%(num)d photos sont échues aujourd’hui.", purge | length) }}</b>
+    {% if purge %}<form class="inline" method="post" action="/etat/referentiel/purge"><input type="hidden" name="_csrf" value="{{ csrf_token }}">{{ button(_("Purger les photos échues"), "s", "trash", size="sm", type="submit") }}</form>{% endif %}</p>
+  {% if holds %}
+  <h3 class="m0 small">{{ _("Conservations justifiées (dossiers non résolus)") }}</h3>
+  <ul class="plain-list small">{% for hold in holds %}<li>{{ _("Réexamen le {d}").format(d=hold.review_on) }}{% if hold.review_on <= today %} — <b>{{ _("à réexaminer") }}</b>{% endif %} · {{ hold.reason }} · <a href="/etat/constats/{{ hold.report_id }}">{{ _("Voir le constat") }}</a></li>{% endfor %}</ul>
+  {% endif %}
+</div></section>
+{% for family, label, items in families %}
+<section class="card mt-s" aria-labelledby="ref-{{ family }}"><div class="card-b stack">
+  <h2 class="m0" id="ref-{{ family }}">{{ label }}</h2>
+  <ul class="plain-list stack">
+    {% for item in items %}
+    {% if item.status != "proposed" %}<li class="row gap-s wrap{% if not item.active %} muted{% endif %}">
+      <form class="row gap-xs grow" method="post" action="/etat/referentiel/types/{{ item.id }}"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="version" value="{{ item.version }}">
+        <label class="sr" for="lib-{{ item.id }}">{{ _("Libellé de {c}").format(c=item.code) }}</label><input class="in in-sm grow" id="lib-{{ item.id }}" name="libelle" value="{{ item.label }}" maxlength="80">
+        <span class="mono small faint">{{ item.code }}</span>{% if item.sanitary %}<span class="small">{{ _("sanitaire") }}</span>{% endif %}
+        {{ button(_("Renommer"), "g", size="sm", type="submit") }}</form>
+      <form method="post" action="/etat/referentiel/types/{{ item.id }}"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="activer"><input type="hidden" name="actif" value="{{ '0' if item.active else '1' }}">{{ button(_("Retirer") if item.active else _("Rétablir"), "g", size="sm", type="submit") }}</form>
+    </li>{% endif %}
+    {% endfor %}
+  </ul>
+</div></section>
+{% endfor %}
+<section class="card mt-s" aria-labelledby="ref-ajout"><div class="card-b stack">
+  <h2 class="m0" id="ref-ajout">{{ _("Ajouter un type d’anomalie") }}</h2>
+  <form class="grid g3" method="post" action="/etat/referentiel/types"><input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <div class="fld"><label for="ajout-famille">{{ _("Famille") }}</label><select class="in" id="ajout-famille" name="famille">{% for code, label, _items in families %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></div>
+    <div class="fld"><label for="ajout-libelle">{{ _("Libellé") }}</label><input class="in" id="ajout-libelle" name="libelle" maxlength="80" required></div>
+    <label class="check self-end"><input type="checkbox" name="sanitaire" value="1"><span>{{ _("Risque sanitaire (signale une inspection)") }}</span></label>
+    <div>{{ button(_("Ajouter"), "p", "plus", type="submit") }}</div>
+  </form>
+</div></section>
+{% endblock %}

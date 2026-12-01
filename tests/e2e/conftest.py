@@ -158,9 +158,16 @@ def watch(page: Page) -> list[str]:
     """Erreurs vues par le navigateur : violations de CSP, erreurs JavaScript, ressources en échec."""
     problems: list[str] = []
 
+    capturing = bool(os.environ.get("BIBLYO_CAPTURES"))
+
     def on_console(message) -> None:
-        if message.type == "error" and "the server responded with a status of" not in message.text:
-            problems.append(f"console : {message.text}")
+        if message.type != "error" or "the server responded with a status of" in message.text:
+            return
+        # En mode captures, WebKit refuse la feuille de style que Playwright injecte pour la capture d'écran : ce
+        # message vient de l'outil de test, pas de biblyO. Hors captures, tout refus de la CSP reste une erreur.
+        if capturing and message.text.startswith("Refused to apply a stylesheet because its hash"):
+            return
+        problems.append(f"console : {message.text}")
 
     page.on("console", on_console)
     page.on("pageerror", lambda error: problems.append(f"erreur JavaScript : {error}"))

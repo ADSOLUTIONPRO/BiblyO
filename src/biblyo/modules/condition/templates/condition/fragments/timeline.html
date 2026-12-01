@@ -1,0 +1,14 @@
+{# Chronologie des constats d'un exemplaire, du plus récent au plus ancien. Factuelle : aucune responsabilité. #}
+{% from "components/feedback.html" import badge %}
+<ol class="cond-timeline">
+  {% for item in state.timeline %}
+  <li{% if item.superseded %} class="is-superseded"{% endif %}>
+    <p class="m0 row gap-s wrap"><b>{{ item.observed_at | datetime_short }}</b> · {{ item.kind_label }}{% if item.loan_id %} · {{ _("prêt n° {n}").format(n=item.loan_id) }}{% endif %}{% if item.reader %} · {{ item.reader }}{% endif %} {{ badge(item.overall_label, item.overall_badge) }}{% if item.needs_inspection %}{{ badge(_("Inspection à faire"), "late", dot=False) }}{% endif %}{% if item.revision > 1 %}{{ badge(_("Révision n° {n}").format(n=item.revision), "due", dot=False) }}{% endif %}{% if item.superseded %}{{ badge(_("Corrigé depuis"), "neutral", dot=False) }}{% endif %}</p>
+    <p class="m0">{{ item.headline }}</p>
+    {% set c = item.counts %}
+    <p class="m0 small muted">{{ _("Contrôle : {a}").format(a=item.author or _("compte supprimé")) }}{% if c.get("new") %} · {{ ngettext("%(num)d nouvelle", "%(num)d nouvelles", c["new"]) }}{% endif %}{% if c.get("worsened") %} · {{ ngettext("%(num)d aggravée", "%(num)d aggravées", c["worsened"]) }}{% endif %}{% if c.get("repaired") %} · {{ ngettext("%(num)d réparée", "%(num)d réparées", c["repaired"]) }}{% endif %}{% if item.revision_reason %} · {{ _("motif de la correction : {m}").format(m=item.revision_reason) }}{% endif %} · <a href="/etat/constats/{{ item.id }}">{{ _("Voir le constat") }}</a></p>
+  </li>
+  {% else %}
+  <li>{{ _("Aucun constat pour l’instant.") }}</li>
+  {% endfor %}
+</ol>

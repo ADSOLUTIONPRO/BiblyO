@@ -24,6 +24,7 @@ from biblyo.core.errors import BusinessError
 from biblyo.core.i18n import _
 from biblyo.core.ids import new_public_id
 from biblyo.core.media import InvalidImage, StoredImage, store_image
+from biblyo.modules.catalogue import metadata
 from biblyo.modules.catalogue import repository as catalogue_repo
 from biblyo.modules.catalogue import service as catalogue
 from biblyo.modules.catalogue.models import Edition, EditionIdentifier, MediaFile, Work
@@ -612,6 +613,45 @@ def apply(
                 ),
                 user_id,
             )
+            # L10-C4 : ce qui vient de la source garde sa provenance (identifiants et date de publication).
+            origin = candidate.source if candidate.source in ("bnf", "sudoc") else "enrichment"
+            if "isbn" in changes:
+                for row in session.scalars(
+                    select(EditionIdentifier).where(
+                        EditionIdentifier.edition_id == edition.id,
+                        EditionIdentifier.scheme.in_(("isbn13", "isbn10")),
+                        EditionIdentifier.value.not_in([value for _scheme, value in target.edition.identifiers]),
+                    )
+                ):
+                    row.origin = origin
+            if "year" in changes:
+                reference = candidate.url or candidate.external_id
+                metadata.record_enriched_publication(session, edition, candidate.source, reference)
+        if "source_id" in wanted:
+            scheme = diffing.SOURCE_SCHEMES.get(candidate.source)
+            value = candidate.external_id
+            exists = session.scalar(
+                select(EditionIdentifier.id).where(
+                    EditionIdentifier.edition_id == edition.id,
+                    EditionIdentifier.scheme == scheme,
+                    EditionIdentifier.value == value,
+                )
+            )
+            if scheme and value and not exists:
+                session.add(
+                    EditionIdentifier(
+                        edition_id=edition.id,
+                        scheme=scheme,
+                        value=value,
+                        origin=candidate.source,
+                        created_at=moment,
+                        created_by=user_id,
+                    )
+                )
+                before = list(target.values.source_ids)
+                changes["source_id"] = (before, [*before, value], by_field["source_id"])
+                session.flush()
+                catalogue.after_change(session, work)
 
         if cover is not None and cover.stored is not None and "cover" in wanted:
             retrieved = now_iso()
@@ -830,6 +870,18 @@ def revert(
                 ),
                 user_id,
             )
+        if "source_id" in restorable:
+            sources: set[str] = {str(value) for value in restorable["source_id"][0] or []}
+            for row in session.scalars(
+                select(EditionIdentifier).where(
+                    EditionIdentifier.edition_id == edition.id,
+                    EditionIdentifier.scheme.in_(("ark_bnf", "ppn_sudoc")),
+                )
+            ):
+                if row.value not in sources:
+                    session.delete(row)
+            session.flush()
+            catalogue.after_change(session, work)
         # Édition
         edition_fields = restorable.keys() & EDITION_FIELDS
         if edition_fields:

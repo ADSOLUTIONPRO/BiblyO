@@ -1,0 +1,51 @@
+{# Au retour : l'état au départ (ou le dernier connu), les anomalies déjà connues sur le livre, et les quatre issues.
+   Sans référence, « Aucun changement constaté » n'est pas proposé : on ne compare pas à un état inconnu. #}
+{% from "components/buttons.html" import button %}
+{% from "components/icons.html" import icon %}
+{% from "components/feedback.html" import alert, badge %}
+{% from "condition/fragments/book.html" import book as draw, finding_text, photos %}
+<div class="stack cond-return" id="cond-retour-{{ copy_id }}" data-cond-retour="{{ copy_id }}">
+  {% if message %}{{ alert(message, "late") }}{% endif %}
+  {% if recorded %}
+  {{ alert(recorded.headline, "ok" if not recorded.needs_inspection else "due", _("Retour constaté") ~ " — ") }}
+  {% if recorded.findings %}<ul class="plain-list small">{% for item in recorded.findings if item.change != "existing" %}<li>{{ item.number }}. {{ finding_text(item) }}</li>{% endfor %}</ul>{% endif %}
+  <p class="small m0"><a href="/etat/constats/{{ recorded.id }}">{{ _("Voir le constat de retour") }}</a> · <a href="/exemplaires/{{ copy_id }}/etat">{{ _("Carnet de l’exemplaire") }}</a></p>
+  {% if recorded.outcome == "needs_repair" and can_repair and state.status in ("available", "in_processing") %}
+  <p class="row gap-s wrap m0">
+    <span class="small">{{ _("Confirmez-vous le passage en réparation ? Le livre ne sortira plus en prêt.") }}</span>
+    <button type="button" class="btn btn-s btn-sm" hx-post="/etat/retour/{{ copy_id }}/reparation" hx-vals='{"pret": "{{ loan.id if loan else "" }}"}' hx-target="#cond-retour-{{ copy_id }}" hx-swap="outerHTML">{{ icon("gear", 14) }}<span>{{ _("Mettre « En réparation »") }}</span></button>
+  </p>
+  {% elif recorded.outcome == "needs_repair" %}<p class="small m0">{{ _("Réparation à prévoir : un compte qui gère les exemplaires peut le passer « En réparation » depuis son carnet.") }}</p>{% endif %}
+  {% elif not loan %}
+  {{ alert(_("Ce livre n’est pas en prêt : rien à constater au retour."), "info") }}
+  {% else %}
+  <h3 class="m0">{{ _("Contrôle de l’état au retour") }}{% if required %} <span class="small muted">· {{ _("obligatoire avant d’enregistrer le retour") }}</span>{% endif %}</h3>
+  {% if undocumented %}{{ alert(_("État initial non documenté : ce prêt n’a pas de constat de départ (prêt antérieur au carnet, ou parti sans contrôle). Le constat de retour sera autonome ; rien n’est comparé à un état supposé."), "due") }}{% endif %}
+  <p class="m0 small">{% if reference_kind == "departure" %}{{ _("Constat de départ du prêt n° {n}").format(n=loan.id) }}{% elif reference %}{{ _("Pour information : dernier état connu, avant ce prêt") }}{% else %}{{ _("Aucun état connu de ce livre.") }}{% endif %}
+  {% if reference %} — {{ badge(reference.overall_label, reference.overall_badge) }} {{ _("le {d}").format(d=reference.observed_at | datetime_short) }}{% endif %}</p>
+  {% if active %}<p class="small m0 muted">{{ _("Le retour n’est pas encore enregistré.") if required else _("Le retour sera enregistré avec le constat.") }}</p>{% else %}<p class="small m0 muted">{{ _("Retour déjà enregistré : le constat s’y rattache.") }}</p>{% endif %}
+  <div class="cond-layout">
+    <div>{{ draw(book, _("Vues du livre au départ")) }}</div>
+    <div class="stack">
+      <h4 class="m0">{{ _("Anomalies au départ") if reference_kind == "departure" else _("Anomalies connues avant ce prêt") }}</h4>
+      {% if known %}<ul class="plain-list cond-list">{% for item in known %}<li class="cond-item"><span class="cond-num" aria-hidden="true">{{ item.number }}</span><div class="min0">{{ finding_text(item) }}{{ photos(item.photos, _("Photo au départ de l’anomalie n° {n}").format(n=item.number)) }}</div></li>{% endfor %}</ul>
+      {% else %}<p class="small muted m0">{% if reference %}{{ _("Aucune anomalie au départ.") }}{% else %}{{ _("Aucune donnée.") }}{% endif %}</p>{% endif %}
+    </div>
+  </div>
+  {# Des boutons, pas des formulaires : ce panneau s'affiche dans le formulaire des retours. #}
+  {% set vals = '{"pret": "' ~ loan.id ~ '", "issue": "' %}
+  <div class="cond-actions">
+    {% if reference_kind == "departure" %}
+    <button type="button" class="btn btn-p" hx-post="/etat/retour/{{ copy_id }}" hx-vals='{{ vals }}aucun"}' hx-target="#cond-retour-{{ copy_id }}" hx-swap="outerHTML">{{ icon("check", 16) }}<span>{{ _("Aucun changement constaté") }}</span></button>
+    {% elif not known %}
+    <span class="row gap-xs"><label class="sr" for="retour-etat-{{ copy_id }}">{{ _("État général constaté") }}</label>
+      <select class="in in-sm" id="retour-etat-{{ copy_id }}" name="etat">{% for code, label in overall.items() if code != "not_assessed" %}<option value="{{ code }}"{% if code == "good" %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <button type="button" class="btn btn-p" hx-post="/etat/retour/{{ copy_id }}" hx-vals='{{ vals }}sans_anomalie"}' hx-include="#retour-etat-{{ copy_id }}" hx-target="#cond-retour-{{ copy_id }}" hx-swap="outerHTML">{{ icon("check", 16) }}<span>{{ _("Aucune anomalie visible") }}</span></button></span>
+    {% endif %}
+    <button type="button" class="btn btn-s" hx-post="/etat/retour/{{ copy_id }}/brouillon" hx-vals='{"pret": "{{ loan.id }}"}' hx-target="#etat-dialogue-corps" hx-swap="innerHTML">{{ icon("edit", 16) }}<span>{{ _("Constater les anomalies") if undocumented else _("Signaler une modification") }}</span></button>
+    <button type="button" class="btn btn-s" hx-post="/etat/retour/{{ copy_id }}" hx-vals='{{ vals }}reparation"}' hx-target="#cond-retour-{{ copy_id }}" hx-swap="outerHTML" data-cond-confirm="{{ _('Enregistrer le retour en signalant qu’une réparation est nécessaire ?') }}">{{ icon("gear", 16) }}<span>{{ _("Nécessite une réparation") }}</span></button>
+    <button type="button" class="btn btn-g" hx-post="/etat/retour/{{ copy_id }}" hx-vals='{{ vals }}reserve"}' hx-target="#cond-retour-{{ copy_id }}" hx-swap="outerHTML">{{ icon("alert", 16) }}<span>{{ _("Retour avec réserve") }}</span></button>
+  </div>
+  <p class="small muted m0">{{ _("« Retour avec réserve » : le retour est enregistré et une inspection est signalée, sans rien affirmer sur l’état.") }}</p>
+  {% endif %}
+</div>

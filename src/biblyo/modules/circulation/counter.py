@@ -55,6 +55,8 @@ class CounterState:
     waiting: list[str] = field(default_factory=list)
     doubt: str | None = None
     book_id: int | None = None  # le livre d'où l'on vient : pour y revenir, jamais pour valider
+    #: Carnet d'état (L9-B) : la décision prise pour chaque livre (`etat_<exemplaire>`), revérifiée au serveur.
+    conditions: dict[int, str] = field(default_factory=dict)
 
     @classmethod
     def read(cls, form: FormData) -> CounterState:
@@ -72,7 +74,26 @@ class CounterState:
             state.mode, state.household_id = rules.MODE_STRUCTURE, _integer(frame.split(":", 1)[1])
         elif frame in rules.BORROW_MODES:
             state.mode = frame
+        state.conditions = _conditions(form, state.copy_ids)
         return state
+
+
+def _conditions(form: FormData, copy_ids: list[int]) -> dict[int, str]:
+    """Les décisions du carnet d'état : celles qui voyagent dans le formulaire, plus le bouton qui vient d'être
+    cliqué (« État vérifié, inchangé », « Non contrôlé » avec son motif, « Changer »). Le carnet les revérifie."""
+    found = {copy_id: _text(form, f"etat_{copy_id}", 40) for copy_id in copy_ids}
+    chosen = _text(form, "etat_choix", 60)
+    if "|" in chosen:
+        target, decision = chosen.split("|", 1)
+        copy_id = _integer(target)
+        if copy_id in found:
+            if decision == "skip":
+                decision = f"skip:{_text(form, f'etat_motif_{copy_id}', 20)}"
+            found[copy_id] = decision
+    cleared = _integer(form.get("etat_effacer"))
+    if cleared in found:
+        found[cleared] = ""
+    return {copy_id: value for copy_id, value in found.items() if value}
 
 
 @dataclass(frozen=True)
@@ -95,6 +116,7 @@ class Line:
     computed_due: str = ""  # celle de la règle : la recevoir telle quelle n'est pas un choix
     card: object | None = None  # catalogue.repository.CardView : couverture, auteurs, série et tome
     edition: str = ""
+    condition: object | None = None  # carnet d'état (L9-B) : condition.hooks.CounterInfo
 
 
 @dataclass
@@ -135,6 +157,7 @@ class View:
     confirm_return: int | None = None  # « Retour » cliqué sur un prêt en cours : confirmer, ou annuler
     renewed: int | None = None  # le prêt tout juste renouvelé, confirmé par le serveur (U15)
     membership_expired: bool = False  # avertissement, jamais un blocage (R19, U17)
+    condition_missing: int = 0  # carnet d'état obligatoire : livres encore sans constat de départ
 
     @property
     def summary(self) -> str:
@@ -176,7 +199,7 @@ class View:
             return False
         blocked = [item for item in self.general if item.nature is rules.Nature.FORBIDDEN]
         blocked += [i for line in self.lines for i in line.notes if i.nature is rules.Nature.FORBIDDEN]
-        return not blocked
+        return not blocked and not self.condition_missing
 
     @property
     def is_minor(self) -> bool:
@@ -433,7 +456,12 @@ def build(
                 edition=editions.get(copy_id, ""),
             )
         )
-    view.lines = tuple(lines)
+    view.lines = tuple(_with_condition(session, lines, state, actor))
+    view.condition_missing = sum(
+        1
+        for line in view.lines
+        if getattr(line.condition, "required", False) and not getattr(line.condition, "decision", "")
+    )
     if computed is not None:
         view.general = computed.general
         every = list(computed.general) + [item for line in lines for item in line.notes]
@@ -455,6 +483,16 @@ def build(
     if view.browsing and view.can_lend and result is None:
         view.books = book_page(session, browse.book_query, browse.book_page, state.copy_ids)
     return view
+
+
+def _with_condition(session: Session, lines: list[Line], state: CounterState, actor: Actor) -> list[Line]:
+    """Le dernier état connu de chaque livre, et la décision prise (carnet d'état, L9-B)."""
+    if not lines:
+        return lines
+    from biblyo.modules.condition import hooks  # le carnet dépend de la circulation, jamais l'inverse à l'import
+
+    found = hooks.counter_info(session, [line.copy_id for line in lines], state.conditions, actor.permissions)
+    return [replace(line, condition=found.get(line.copy_id)) for line in lines]
 
 
 def _cards(session: Session, work_ids: list[int]) -> dict[int, object]:
@@ -493,6 +531,8 @@ def _waiting_reason(view: View) -> str:
         return _("Choisissez l’adulte qui répond de ce prêt.")
     if not view.lines:
         return _("Ajoutez au moins un livre : choisissez-le dans le catalogue, ou scannez-le.")
+    if view.condition_missing:
+        return _("Contrôle d’état obligatoire : constatez l’état de chaque livre (« État vérifié », ou une anomalie).")
     if not view.ready:
         return _("Un blocage empêche ce prêt : il est indiqué plus haut.")
     if view.to_justify and not view.can_override:

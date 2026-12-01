@@ -60,7 +60,8 @@ def test_document_types_and_sequence_are_seeded(settings):
         "SELECT prefix, padding, last_value FROM sequences WHERE name = 'copy_barcode'"
     ).fetchone()
     connection.close()
-    assert codes == {"livre", "bd", "manga", "comics", "revue", "documentaire", "album"}
+    assert codes == {"livre", "bd", "manga", "comics", "revue", "documentaire", "album",  # 0002
+                     "magazine", "journal", "livre_ancien", "partition"}  # 0016 : périodiques, livre ancien, partition
     assert sequence == ("EX-", 6, 0)
 
 

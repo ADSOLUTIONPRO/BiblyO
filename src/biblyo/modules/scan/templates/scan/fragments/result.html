@@ -9,6 +9,7 @@
   <p class="sr">{{ _("Livre trouvé : {t}").format(t=found.copy.title) }}</p>
   {% set copy = found.copy %}{% include "scan/fragments/copy_card.html" %}
   {% if found.copy.found_by == "inventory" %}<p class="small muted m0">{{ _("Trouvé par son numéro d’inventaire.") }}</p>{% endif %}
+  {% if condition %}<p class="m0 small row gap-xs wrap">{{ icon("eye", 14) }} <b>{{ _("État") }} :</b>{% if condition.known %} {{ badge(condition.label, condition.badge) }} {{ ngettext("%(num)d anomalie connue", "%(num)d anomalies connues", condition.count) }} <span class="muted">({{ _("constat du {d}").format(d=condition.observed_at | datetime_short) }})</span>{% if condition.inspection %} {{ badge(_("Inspection à faire"), "late", dot=False) }}{% endif %}{% else %} {{ _("aucun constat d’état") }}{% endif %}</p>{% endif %}
   <div class="scan-actions">
     {% for action in actions_list %}{{ link_button(action.label, action.href, "p" if action.primary else "s", action.icon, "sm" if not action.primary else "") }}{% endfor %}
   </div>

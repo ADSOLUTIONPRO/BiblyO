@@ -1,0 +1,26 @@
+{% from "components/icons.html" import icon %}
+{% from "components/feedback.html" import badge %}
+{# Liste des exemplaires physiques d'une carte (L10-E). Un exemplaire n'est pas une édition : le nombre d'éditions est
+   rappelé à part. #}
+{% if lines %}
+<table class="tbl tbl-c pico-tbl">
+  <caption class="sr">{{ _("Exemplaires physiques") }}</caption>
+  <thead><tr><th scope="col">{{ _("Code") }}</th><th scope="col">{{ _("Inventaire") }}</th>{% if show_state %}<th scope="col">{{ _("État physique") }}</th>{% endif %}<th scope="col">{{ _("Disponibilité") }}</th><th scope="col">{{ _("Emplacement") }}</th></tr></thead>
+  <tbody>
+  {% for line in lines %}
+  {% set health = healths.get(line.id) %}
+  <tr>
+    <td><a class="mono" href="/exemplaires/{{ line.id }}">{{ line.code }}</a></td>
+    <td class="mono small">{{ line.inventory }}</td>
+    {% if show_state %}<td>{% if health %}<span class="row nowrap gap-xs">{{ icon(health.icon, 13) }}{{ badge(health.label, health.badge, dot=False) }}</span>{% if health.flags | length > 1 %}<span class="faint small">{{ health.flag_labels[1:] | join(", ") }}</span>{% endif %}{% endif %}</td>{% endif %}
+    <td>{% if line.out %}{{ badge(_("En prêt"), "info") }}{% elif line.status == "available" %}{{ badge(_("Disponible"), "ok") }}{% else %}{{ badge(line.status_label, "neutral") }}{% endif %}</td>
+    <td class="small">{{ line.place or _("Non rangé") }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if editions > 1 %}<p class="faint small m0">{{ _("Ces exemplaires appartiennent à {n} éditions différentes de cette œuvre.").format(n=editions) }}</p>{% endif %}
+{% else %}
+<p class="muted small m0">{{ _("Aucun exemplaire physique au fonds (ni retiré ni perdu).") }}</p>
+{% endif %}
+<p class="small m0"><a href="/catalogue/notices/{{ work_id }}?onglet=exemplaires">{{ _("Voir la fiche et ses exemplaires") }}</a></p>

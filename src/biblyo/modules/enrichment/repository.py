@@ -97,6 +97,7 @@ def values_of(notice: NoticeView, edition: EditionView, genres: tuple[str, ...])
         has_cover=edition.cover is not None,
         cover_sha256=edition.cover.sha256 if edition.cover else "",
         known_genres=genres,
+        source_ids=tuple(value for scheme, value in edition.identifiers if scheme in ("ark_bnf", "ppn_sudoc")),
     )
 
 
@@ -141,6 +142,8 @@ def current_value(values: LocalValues, field: str) -> Any:
         return list(values.isbn13)
     if field == "cover":
         return values.cover_sha256
+    if field == "source_id":
+        return list(values.source_ids)
     return str(getattr(values, field, ""))
 
 

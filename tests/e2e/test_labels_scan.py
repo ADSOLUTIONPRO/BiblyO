@@ -29,7 +29,8 @@ def _capture(page: Page, name: str) -> None:
     if CAPTURES:
         folder = Path(CAPTURES)
         folder.mkdir(parents=True, exist_ok=True)
-        page.screenshot(path=str(folder / f"{name}.png"), full_page=True)
+        # Le curseur reste tel quel : le masquer injecterait un style en ligne, refusé par la CSP (message en console)
+        page.screenshot(path=str(folder / f"{name}.png"), full_page=True, caret="initial")
 
 
 def _axe(page: Page) -> list[str]:

@@ -1,0 +1,7 @@
+{% extends layout %}
+{% from "components/catalogue.html" import crumbs %}
+{% block title %}{{ _("Assistant de saisie") }} — {{ notice.title }} — biblyO{% endblock %}
+{% block content %}
+{{ crumbs([(_("Catalogue"), "/catalogue"), (notice.title, "/catalogue/notices/" ~ notice.id), (_("Assistant de saisie"), "")]) }}
+<section class="card wiz-page" id="assistant-corps">{% include "catalogue/fragments/assistant.html" %}</section>
+{% endblock %}

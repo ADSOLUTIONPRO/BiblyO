@@ -5,6 +5,7 @@
 {% from "components/icons.html" import icon %}
 {% from "components/catalogue.html" import book_card, mini, filter_select %}
 {% from "components/availability.html" import work_summary %}
+{% from "catalogue/fragments/metadata.html" import copy_pictos %}
 {% set can_lend = can("circulation.lend") and can("patrons.view") %}
 {% block title %}{{ _("Catalogue") }} — biblyO{% endblock %}
 {% block content %}
@@ -119,9 +120,9 @@
             <td class="hm hmd">{{ card.year or "" }}</td>
             <td class="hm hmd"><span class="mono small">{{ card.isbn }}</span></td>
             <td class="hm hmd hmw">{{ card.edition_count }}</td>
-            <td class="hm hmd hmw">{{ card.copy_count }}</td>
+            <td class="hm hmd hmw">{{ copy_pictos(card, can("condition.view")) }}</td>
             <td>{{ work_summary(card.availability, with_total=False) }}</td>
-            <td class="hm hmd hmw">{{ card.completeness }} %</td>
+            <td class="hm hmd hmw"><span{% if card.completeness_missing %} title="{{ ngettext('%(num)d information manque', '%(num)d informations manquent', card.completeness_missing) }}"{% endif %}>{{ card.completeness }} %</span></td>
             <td class="ta-end"><span class="row nowrap gap-xs row-end loan-acts">
               {% if can_lend and card.availability and card.availability.available and not card.is_archived %}{{ link_button(_("Prêter"), "/comptoir/livre/" ~ card.id ~ "/preter", "s", "out", "sm", aria_label=_("Prêter") ~ " « " ~ card.title ~ " »") }}{% endif %}
               {% if card.copy_count %}{{ link_button(_("Exemplaires"), "/catalogue/notices/" ~ card.id ~ "?onglet=exemplaires", "g", "", "sm", aria_label=_("Exemplaires de") ~ " « " ~ card.title ~ " »") }}{% endif %}
@@ -133,7 +134,7 @@
     </div>
   </section>
   {% else %}
-  <div class="cgrid">{% for card in result.cards %}{{ book_card(card, can_lend) }}{% endfor %}</div>
+  <div class="cgrid">{% for card in result.cards %}{{ book_card(card, can_lend, can("condition.view")) }}{% endfor %}</div>
   {% endif %}
 
   {% if result.pages > 1 %}

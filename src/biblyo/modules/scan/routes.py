@@ -57,13 +57,39 @@ def _mode(value: str) -> str:
     return value if value in actions.MODES else "recherche"
 
 
+def _condition(session: Any, found: resolver.Identification | None, auth: AuthContext) -> dict[str, Any] | None:
+    """L'état connu du livre scanné (carnet d'état, L9-B) : état général, anomalies présentes, date du constat."""
+    if found is None or found.copy is None or found.kind != resolver.KIND_COPY or not auth.can("condition.view"):
+        return None
+    from biblyo.modules.condition import catalog as condition_catalog
+    from biblyo.modules.condition import service as condition
+
+    reference = condition.last_assessed(session, found.copy.id)
+    if reference is None:
+        return {"known": False}
+    return {
+        "known": True,
+        "label": str(condition_catalog.OVERALL[reference.overall]),
+        "badge": condition_catalog.OVERALL_BADGES[reference.overall],
+        "count": len(condition.active_findings(session, reference.id)),
+        "observed_at": reference.observed_at,
+        "inspection": reference.needs_inspection,
+    }
+
+
 def _result_context(
-    found: resolver.Identification | None, auth: AuthContext, mode: str, *, submitted: bool = False
+    found: resolver.Identification | None,
+    auth: AuthContext,
+    mode: str,
+    *,
+    submitted: bool = False,
+    condition: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     copy_actions = actions.copy_actions(found.copy, auth, mode) if found and found.copy else []
     return {
         "found": found,
         "submitted": submitted,  # un envoi a eu lieu : un code vide est alors dit, jamais rendu comme une page vide
+        "condition": condition,
         "mode": mode,
         "actions_list": [action for action in copy_actions if action.main],
         "more_actions": [action for action in copy_actions if not action.main],
@@ -94,7 +120,8 @@ def identify(request: Request, auth: CanScan, form: Form) -> HTMLResponse:
             found: resolver.Identification | None = resolver.by_copy(session, chosen, auth)
         else:
             found = resolver.identify(session, code, auth) if code else None
-    context = _result_context(found, auth, mode, submitted=True)
+        condition = _condition(session, found, auth)
+    context = _result_context(found, auth, mode, submitted=True, condition=condition)
     if request.headers.get("HX-Request"):
         return _render(request, RESULT, context)
     return _render(request, "scan/pages/scanner.html", {**context, "modes": actions.modes_for(auth), "code": code})

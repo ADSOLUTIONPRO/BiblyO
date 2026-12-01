@@ -79,7 +79,9 @@ def test_downgrade_restores_the_shipped_roles_exactly(at_0006):
     assert not tables & {"patrons", "patron_cards", "households", "contacts", "role_permission_changes"}
     assert sequences == {"copy_barcode"}
     command.upgrade(alembic_config(at_0006), "head")  # et l'on remonte sans difficulté
-    assert _shipped(at_0006)["volunteer"] == before["volunteer"] | {"patrons.register"}
+    # 0007 : inscrire ; 0015 : voir l'état des livres et faire un constat
+    added = {"patrons.register", "condition.view", "condition.record"}
+    assert _shipped(at_0006)["volunteer"] == before["volunteer"] | added
 
 
 # --- Rôles personnalisés ------------------------------------------------------------------------------------------

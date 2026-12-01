@@ -27,6 +27,7 @@ from biblyo.modules.catalogue.models import (
     Edition,
     EditionContributor,
     EditionIdentifier,
+    EditionIdentifierStatus,
     Publisher,
     Section,
     Series,
@@ -56,7 +57,9 @@ PHYSICAL_ORDER = "rayon"
 RELEVANCE = "pertinence"
 RELEVANCE_LABEL = _("Pertinence")
 META: dict[str, str] = {
-    "sans-isbn": _("Sans ISBN"),
+    "metadonnees": _("Métadonnées incomplètes"),
+    "a-verifier": _("Informations à vérifier"),
+    "sans-isbn": _("Sans ISBN (livres)"),
     "incomplet": _("Complétude < 50 %"),
     "sans-couverture": _("Sans couverture"),
     "sans-resume": _("Sans résumé"),
@@ -307,12 +310,32 @@ def filtered_statement(criteria: Criteria) -> Select[Any]:
     if criteria.emplacement:
         conditions.append(Work.id.in_(_copies_at(criteria.emplacement)))
     if criteria.meta == "sans-isbn":
+        # L10-B : « sans ISBN » ne vise que les documents où l'ISBN s'applique (profil livre), et pas une édition
+        # principale dont l'ISBN est déclaré « aucun attribué » ou « sans objet ».
         with_isbn = (
             select(Edition.work_id)
             .join(EditionIdentifier, EditionIdentifier.edition_id == Edition.id)
             .where(EditionIdentifier.scheme.in_(("isbn13", "isbn10")))
         )
+        explained = (
+            select(Edition.work_id)
+            .join(EditionIdentifierStatus, EditionIdentifierStatus.edition_id == Edition.id)
+            .where(
+                Edition.is_primary.is_(True),
+                EditionIdentifierStatus.family == "isbn",
+                EditionIdentifierStatus.status.in_(("none_assigned", "not_applicable")),
+            )
+        )
+        books = select(DocumentType.id).where(DocumentType.profile == "book")
         conditions.append(Work.id.not_in(with_isbn))
+        conditions.append(Work.id.not_in(explained))
+        conditions.append(Work.document_type_id.in_(books))
+    elif criteria.meta == "metadonnees":
+        conditions.append(
+            (Work.completeness < 100) | (Work.completeness_missing > 0) | (Work.completeness_review > 0)
+        )
+    elif criteria.meta == "a-verifier":
+        conditions.append(Work.completeness_review > 0)
     elif criteria.meta == "incomplet":
         conditions.append(Work.completeness < LOW_COMPLETENESS)
     elif criteria.meta == "sans-couverture":

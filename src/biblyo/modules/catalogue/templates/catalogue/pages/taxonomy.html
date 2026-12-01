@@ -78,6 +78,18 @@
         {{ button(_("Déplacer"), "s", size="sm", type="submit") }}
       </form>
       {% endif %}
+      {% if kind.code == "types" %}
+      <form method="post" action="/admin/catalogue/{{ kind.code }}" class="col gap-s">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="profil">
+        <input type="hidden" name="element" value="{{ row.id }}">
+        <label class="small b" for="profil-{{ row.id }}">{{ _("Profil : ce qui s’applique à ces notices") }}</label>
+        <select class="in" id="profil-{{ row.id }}" name="profil">
+          {% for code, label in profile_options %}<option value="{{ code }}"{% if code == row.profile %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        {{ button(_("Appliquer le profil"), "s", size="sm", type="submit") }}
+      </form>
+      {% endif %}
       {% if kind.can_disable %}
       <form method="post" action="/admin/catalogue/{{ kind.code }}">
         <input type="hidden" name="_csrf" value="{{ csrf_token }}">

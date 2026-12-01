@@ -455,11 +455,14 @@ def test_nothing_is_written_when_validation_fails(settings, database):
 
 def test_completeness_follows_the_primary_edition(settings, database):
     work = make_notice(settings, authors=("Hergé",), isbn="978-2-07-040850-4", publisher="Casterman", year="1946")
-    assert _notice(database, work).completeness == 52  # auteurs 10, ISBN 20, éditeur 12, année 10
+    # Livre (L10-C) : applicables 91 points (langue 3, public 4, auteurs 12, éditeur 10, date 12, pages 5,
+    # collection 3, ISBN 16, couverture 10, résumé 10, catégories 6 ; ni série ni exemplaire : sans objet).
+    # Renseignés : langue, auteurs, éditeur, date, ISBN = 53 → 58 %.
+    assert _notice(database, work).completeness == 58
     second = service.add_edition(database, work, EditionInput(), None)
-    assert _notice(database, work).completeness == 52  # une édition vide ne change rien
+    assert _notice(database, work).completeness == 58  # une édition vide ne change rien
     service.set_primary_edition(database, second, None)
-    assert _notice(database, work).completeness == 10
+    assert _notice(database, work).completeness == 16  # langue et auteurs de l'œuvre : 15 / 91
 
 
 def test_actions_are_journaled_without_content(settings, database):

@@ -23,7 +23,7 @@ from biblyo.core.media import MAX_UPLOAD_BYTES, STORED_MIME, resolve_media_path
 from biblyo.core.permissions import require
 from biblyo.core.security.sessions import AuthContext, get_auth
 from biblyo.core.text import normalize
-from biblyo.modules.catalogue import covers, forms, listing, search, series_view, service, taxonomy
+from biblyo.modules.catalogue import covers, documents, forms, listing, search, series_view, service, taxonomy
 from biblyo.modules.catalogue import repository as repo
 from biblyo.modules.catalogue.models import Agent, Collection, Copy, Edition, Publisher, Series, Tag
 from biblyo.modules.catalogue.rules import (
@@ -422,6 +422,7 @@ def _notice_page(
     form: FormData | None = None,
     message: str = "",
     status: int = 200,
+    open_form: str = "",
 ) -> HTMLResponse:
     with request.app.state.database.session() as session:
         notice = repo.load_notice(session, work_id)
@@ -450,11 +451,15 @@ def _notice_page(
             **(enrichment or {"enrichment": None}),
             "rows": {},
             "values": {},
+            "open_form": open_form,
+            "form_errors": (errors or {}) if open_form else {},
+            "form_values": forms.form_values(form) if open_form and form is not None else {},
+            **routes_metadata.metadata_context(session, notice),
             **_choices(
                 session, keep_type=notice.document_type.id, keep_section=notice.section.id if notice.section else None
             ),
         }
-        if editing:
+        if editing and not open_form:
             if form is not None:
                 context["values"] = forms.form_values(form)
                 context["rows"] = {
@@ -1048,7 +1053,7 @@ def contributor_page(request: Request, agent_id: int, _auth: CanView) -> HTMLRes
 
 
 # --- Listes du catalogue : types, sections, catégories, genres, mots-clés, éditeurs, collections ----------------------
-TAXONOMY_ACTIONS = ("creer", "renommer", "fusionner", "activer", "desactiver", "parent")
+TAXONOMY_ACTIONS = ("creer", "renommer", "fusionner", "activer", "desactiver", "parent", "profil")
 
 
 def _taxonomy_page(request: Request, kind: taxonomy.Kind, *, message: str = "", status: int = 200) -> HTMLResponse:
@@ -1068,6 +1073,7 @@ def _taxonomy_page(request: Request, kind: taxonomy.Kind, *, message: str = "", 
         "kinds": list(taxonomy.KINDS.values()),
         "rows": selected[start : start + taxonomy.PAGE_SIZE],
         "all_rows": rows,
+        "profile_options": list(documents.PROFILES.items()),
         "total": len(selected),
         "query": query,
         "page": current,
@@ -1120,8 +1126,16 @@ def taxonomy_action(request: Request, code: str, auth: CanEdit, form: Form) -> R
             if kind.code != "sections":
                 raise HTTPException(status_code=404)
             taxonomy.set_parent(database, item, target, auth.user_id)
+        elif action == "profil":
+            if kind.code != "types":
+                raise HTTPException(status_code=404)
+            taxonomy.set_profile(database, item, forms.first(form, "profil"), auth.user_id)
         else:
             taxonomy.set_active(database, kind, item, action == "activer", auth.user_id)
     except BusinessError as exc:
         return _taxonomy_page(request, kind, message=exc.message, status=400)
     return _go_with_flash(request, f"/admin/catalogue/{kind.code}", "taxonomy_updated")
+
+
+# Lot L10 : les routes des dates, des identifiants, de l'assistant et de l'aperçu des exemplaires.
+from biblyo.modules.catalogue import routes_metadata  # noqa: E402

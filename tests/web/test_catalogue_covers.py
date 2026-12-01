@@ -62,7 +62,8 @@ def test_cover_counts_for_completeness_and_can_be_removed(client_as, settings):
     browser = client_as("admin")
     before = _notice(settings, work).completeness
     _upload(browser, edition)
-    assert _notice(settings, work).completeness == before + 14
+    after = _notice(settings, work)
+    assert after.completeness > before and "Couverture" not in after.missing  # poids 10 sur les champs applicables
     assert browser.post(f"/catalogue/editions/{edition}/couverture/retirer").status_code == 303
     assert _notice(settings, work).primary.cover is None
     assert _notice(settings, work).completeness == before

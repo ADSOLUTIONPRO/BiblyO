@@ -19,6 +19,13 @@ MESSAGES: dict[str, tuple[str, str]] = {
     "installed": ("ok", _("Installation terminée. Bienvenue dans biblyO.")),
     "notice_created": ("ok", _("La notice a été créée.")),
     "notice_updated": ("ok", _("La notice a été mise à jour.")),
+    "date_added": ("ok", _("La date a été ajoutée.")),
+    "date_updated": ("ok", _("La date a été modifiée.")),
+    "date_deleted": ("ok", _("La date a été supprimée.")),
+    "identifier_added": ("ok", _("L’identifiant a été ajouté.")),
+    "identifier_removed": ("ok", _("L’identifiant a été retiré.")),
+    "identifier_status": ("ok", _("L’état de l’identifiant a été enregistré.")),
+    "care_recorded": ("ok", _("La décision d’entretien a été enregistrée.")),
     "notice_archived": ("ok", _("La notice a été archivée.")),
     "notice_restored": ("ok", _("La notice a été réactivée.")),
     "notice_deleted": ("ok", _("La notice a été supprimée.")),
@@ -170,6 +177,13 @@ MESSAGES: dict[str, tuple[str, str]] = {
     ),
     "taxonomy_updated": ("ok", _("La liste a été mise à jour.")),
     "taxonomy_merged": ("ok", _("La fusion a été effectuée. Aucune association n’a été perdue.")),
+    # Carnet d'état (L9-B)
+    "condition_validated": ("ok", _("Constat validé. Il ne se modifie plus ; une correction créera une révision.")),
+    "condition_discarded": ("ok", _("Brouillon abandonné : rien n’a été enregistré.")),
+    "condition_catalog": ("ok", _("Référentiel des anomalies mis à jour. Les constats passés gardent leur sens.")),
+    "condition_settings": ("ok", _("Réglages du carnet d’état enregistrés.")),
+    "condition_repair": ("ok", _("L’exemplaire est « En réparation » : il ne sort plus en prêt.")),
+    "condition_purged": ("ok", _("Purge faite : les photos échues sont retirées ; les constats écrits restent.")),
 }
 
 

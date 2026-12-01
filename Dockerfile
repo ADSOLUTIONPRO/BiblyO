@@ -43,6 +43,9 @@ RUN apt-get update \
  && apt-get clean \
  && rm -rf /var/lib/apt/lists/* /var/cache/apt/*.bin /var/cache/ldconfig/aux-cache \
  && rm -f /var/log/apt/* /var/log/dpkg.log /var/log/alternatives.log
+# useradd date le compte (/etc/shadow) : à la date du commit (SOURCE_DATE_EPOCH, transmise par la publication)
+# plutôt qu'au jour de la construction, pour qu'une même version donne la même image d'un jour à l'autre.
+ARG SOURCE_DATE_EPOCH
 RUN useradd --system --uid 10001 --home /nonexistent --shell /usr/sbin/nologin biblyo \
  && mkdir -p /data /backups \
  && chown biblyo:biblyo /data /backups

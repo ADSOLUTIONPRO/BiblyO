@@ -3,7 +3,9 @@
 Gestion de bibliothèque auto-hébergée, en français, pensée pour les petites bibliothèques associatives : catalogue à
 trois niveaux (œuvre, édition, exemplaire), séries et cotes, rangement sur des étagères réelles, lecteurs et familles,
 prêts et retours au comptoir, enrichissement depuis la BnF et le Sudoc, import d'un catalogue Excel avec simulation,
-exports complets, codes-barres et étiquettes A4, scanner universel à la douchette.
+exports complets, codes-barres et étiquettes A4, scanner universel à la douchette, carnet d'état physique des livres
+(constats au prêt et au retour, photos), catalogage avancé (dates, identifiants selon le document, complétude
+contextuelle, assistant de saisie).
 
 - **Installation sur un Synology** (Container Manager, sans ligne de commande) : [`INSTALLATION-SYNOLOGY.md`](INSTALLATION-SYNOLOGY.md)
 - **Mise à jour** : [`docs/MISE-A-JOUR.md`](docs/MISE-A-JOUR.md)
@@ -15,7 +17,7 @@ exports complets, codes-barres et étiquettes A4, scanner universel à la douche
 ## Image Docker
 
 ```sh
-docker pull ghcr.io/adsolutionpro/biblyo:1.2.2
+docker pull ghcr.io/adsolutionpro/biblyo:1.4.0
 ```
 
 Image `linux/amd64`, construite par GitHub Actions depuis l'étiquette de version, après les tests et une recette

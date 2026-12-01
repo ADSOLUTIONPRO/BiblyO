@@ -122,25 +122,8 @@ def format_volume(number: float | None, label: str | None) -> str:
     return format_number(number) if number is not None else ""
 
 
-# Pondération reprise de la maquette : le total fait 100.
-COMPLETENESS_FIELDS: tuple[tuple[str, str, int], ...] = (
-    ("isbn", _("ISBN"), 20),
-    ("publisher", _("Éditeur"), 12),
-    ("year", _("Année"), 10),
-    ("summary", _("Résumé"), 14),
-    ("cover", _("Couverture"), 14),
-    ("categories", _("Catégories"), 8),
-    ("contributors", _("Auteurs"), 10),
-    ("pages", _("Pages"), 6),
-    ("collection", _("Collection"), 6),
-)
-
-
-def completeness(facts: dict[str, bool]) -> tuple[int, list[str]]:
-    """Pourcentage de complétude et libellés de ce qui manque."""
-    score = sum(weight for key, _label, weight in COMPLETENESS_FIELDS if facts.get(key))
-    missing = [label for key, label, _weight in COMPLETENESS_FIELDS if not facts.get(key)]
-    return score, missing
+# La complétude d'une notice est contextuelle depuis le lot L10 : voir `completeness.py` (référentiel des champs, poids
+# par profil documentaire, états renseigné, manquant, incertain, sans objet) et `metadata.refresh`.
 
 
 def cover_color(key: str | None) -> int:

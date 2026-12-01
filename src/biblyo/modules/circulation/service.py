@@ -8,7 +8,7 @@ des identifiants d'opération et des nombres : ni titre, ni lecteur, ni carte.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -263,7 +263,19 @@ def preview(session: Session, request: LendRequest) -> Preview:
         return Preview(borrowing, tuple(plan.general), plan.by_copy, plan.due, plan.rule_due)
 
 
-def lend(database: Database, request: LendRequest, actor: Actor) -> LendResult:
+#: Dans la transaction d'un prêt ou d'un retour, après son écriture : (session, [(prêt, exemplaire)], instant). Le
+#: carnet d'état (L9-B) y enregistre ses constats ; une exception annule tout. La circulation n'en sait pas plus.
+After = Callable[[Session, list[tuple[int, int]], str], None]
+#: Réglages du carnet d'état : « required » impose un constat, donc un `after`, à tout prêt ou retour.
+DEPARTURE_CHECK = "condition.departure_check"
+RETURN_CHECK = "condition.return_check"
+
+
+def _check_required(session: Session, key: str) -> bool:
+    return bool(get_setting(session, key, "proposed") == "required")
+
+
+def lend(database: Database, request: LendRequest, actor: Actor, *, after: After | None = None) -> LendResult:
     """Plusieurs exemplaires, une opération, **tout ou rien** (D6). Un refus ne laisse aucune trace écrite."""
     _require(actor, rules.LEND)
     copy_ids = [item.copy_id for item in request.items]
@@ -281,6 +293,8 @@ def lend(database: Database, request: LendRequest, actor: Actor) -> LendResult:
         code, reason_text = _reason(
             session, request.reason_code, request.reason_text, rules.OVERRIDE_REASONS, patron.id, request.guardian_id
         )
+        if after is None and _check_required(session, DEPARTURE_CHECK):
+            plan.general.append(rules.verdict("C1"))
         every = plan.general + [item for found in plan.by_copy.values() for item in found]
         refused = rules.refusals(every, actor.permissions, has_reason=code is not None)
         if refused or borrowing is None:
@@ -325,6 +339,8 @@ def lend(database: Database, request: LendRequest, actor: Actor) -> LendResult:
             user_id=actor.user_id,
             details={"prets": len(loans), "derogations": bool(rules.overridable(every))},
         )
+        if after is not None:
+            after(session, [(loan.id, loan.copy_id) for loan in loans], moment)
         cautions = tuple(rules.warnings(every))
         return LendResult(
             operation.id, tuple(loan.id for loan in loans), {loan.copy_id: loan.due_on for loan in loans}, cautions
@@ -350,6 +366,7 @@ def return_copy(
     *,
     expected_version: int | None = None,
     expected_loan: int | None = None,
+    after: After | None = None,
 ) -> ReturnResult:
     """Un lecteur suspendu peut toujours rendre. L'exemplaire n'a pas quitté sa place : le retour dit où il va (D10).
 
@@ -376,6 +393,8 @@ def return_copy(
                 verdict=rules.nothing_to_return(),
             )
         _check_version(loan, expected_version)
+        if after is None and _check_required(session, RETURN_CHECK):
+            raise LoanRefused([rules.verdict("C2")])
         moment = now_iso()
         operation = _operation(session, "return", moment, actor)
         late = rules.days_overdue(date.fromisoformat(loan.due_on), today())
@@ -385,6 +404,8 @@ def return_copy(
         audit.record(
             session, "loan.return", "loan_operation", operation.id, user_id=actor.user_id, details={"retard": late}
         )
+        if after is not None:
+            after(session, [(loan.id, copy_id)], moment)
         return ReturnResult(copy_id, loan.id, operation.id, late, path, copy.shelf_position)
 
 

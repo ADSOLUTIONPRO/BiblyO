@@ -1,0 +1,185 @@
+{% from "components/icons.html" import icon %}
+{% from "components/feedback.html" import alert, badge %}
+{% from "components/buttons.html" import button, link_button %}
+{% from "components/layout.html" import progress_bar %}
+{% from "components/forms.html" import field, textarea, select %}
+{% from "components/catalogue.html" import contributor_rows, suggest_field %}
+{% from "catalogue/fragments/metadata.html" import date_fields, identifiers_section with context %}
+{# Assistant de saisie (L10-C). Une étape = un formulaire des écrans classiques, enregistré explicitement. #}
+{% set base = "/catalogue/notices/" ~ notice.id %}
+{% set position = step_codes.index(step) %}
+<div class="wiz" data-wiz data-step="{{ step }}">
+  <div class="wiz-top">
+    <h2 id="assistant-titre" class="grow" tabindex="-1">{{ _("Assistant de saisie") }} <span class="faint">· {{ notice.title }}</span></h2>
+    {% if dialog %}<button type="button" class="icon-btn" data-wiz-close aria-label="{{ _('Fermer l’assistant') }}">{{ icon("x") }}</button>{% endif %}
+  </div>
+  <div class="wiz-progress">
+    {{ progress_bar(((position + 1) * 100) // step_codes | length, _("Étape {n} sur {total}").format(n=position + 1, total=step_codes | length), "cat") }}
+    <p class="small m0"><b>{{ _("Étape {n} sur {total}").format(n=position + 1, total=step_codes | length) }}</b> · {{ _("Notice complète à {n} %%").format(n=quality.score) }}</p>
+  </div>
+  <nav class="wiz-steps" aria-label="{{ _('Étapes de l’assistant') }}">
+    <ol>
+      {% for code, label, state in steps %}
+      <li class="ws-{{ state }}{% if code == step %} is-current{% endif %}">
+        <a href="{{ base }}/assistant?etape={{ code }}" hx-get="{{ base }}/assistant?etape={{ code }}" hx-target="#assistant-corps" hx-swap="innerHTML"{% if code == step %} aria-current="step"{% endif %} data-wiz-nav>
+          <span class="ws-n" aria-hidden="true">{% if state == "done" %}{{ icon("check", 12) }}{% else %}{{ loop.index }}{% endif %}</span>
+          <span>{{ label }}</span>
+          <span class="sr">— {{ step_state_labels[state] }}</span>
+          {% if code in drafts %}<span class="ws-draft">{{ _("mise de côté") }}</span>{% endif %}
+        </a>
+      </li>
+      {% endfor %}
+    </ol>
+  </nav>
+
+  {% if message %}{{ alert(message, "late") }}{% endif %}
+  {% if saved_message %}<div class="callout m-ok" role="status">{{ icon("check", 16) }}<span>{{ saved_message }}</span></div>{% endif %}
+  {% if draft %}
+  <div class="callout m-due" role="status">{{ icon("clock", 16) }}<div>{{ _("Saisie reprise : mise de côté le {date}, pas encore enregistrée.").format(date=draft.updated_at[8:10] ~ "/" ~ draft.updated_at[5:7] ~ " à " ~ draft.updated_at[11:16]) }}{% if draft.stale %} <b>{{ _("La notice a été modifiée depuis : vérifiez avant d’enregistrer.") }}</b>{% endif %}
+    <form method="post" action="{{ base }}/assistant/{{ step }}/brouillon/abandonner" class="inline" hx-post="{{ base }}/assistant/{{ step }}/brouillon/abandonner" hx-target="#assistant-corps" hx-swap="innerHTML"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="linkish small" type="submit">{{ _("Abandonner cette saisie") }}</button></form></div></div>
+  {% endif %}
+
+  <section class="wiz-body" aria-labelledby="wiz-etape-titre">
+    <h3 id="wiz-etape-titre">{{ step_label }}</h3>
+    {% set pending = quality.items | selectattr("step", "equalto", step) | rejectattr("state", "equalto", "filled") | rejectattr("state", "equalto", "na") | list %}
+    {% if pending %}<p class="small muted">{{ _("À renseigner ici :") }} {% for item in pending %}<b>{{ item.label }}</b>{% if item.state == "uncertain" %} ({{ _("à vérifier") }}){% endif %}{% if item.note %} ({{ item.note }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+    {% elif step != "review" %}<p class="small muted">{{ _("Rien ne manque à cette étape. Vous pouvez la vérifier ou passer à la suivante.") }}</p>{% endif %}
+
+    {% if step in form_steps %}
+    <form class="form" method="post" action="{{ base }}/assistant/{{ step }}" novalidate data-guard
+          hx-post="{{ base }}/assistant/{{ step }}" hx-target="#assistant-corps" hx-swap="innerHTML">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <input type="hidden" name="version" value="{{ notice.version }}">
+      <input type="hidden" name="version_edition" value="{{ notice.primary.version }}">
+      {% if step == "identification" %}
+        {{ field("titre", _("Titre"), values.get("titre", ""), required=True, error=errors.get("titre", "")) }}
+        <div class="grid g2">
+          {{ field("sous_titre", _("Sous-titre"), values.get("sous_titre", "")) }}
+          {{ field("titre_original", _("Titre original"), values.get("titre_original", "")) }}
+          {{ select("type", _("Type de document"), type_options, values.get("type", ""), error=errors.get("type", ""), required=True, help=_("Le type décide de ce qui s’applique : ISBN, ISSN et numéro, référence d’un livre ancien…")) }}
+          {{ select("section", _("Section principale"), section_options, values.get("section", "")) }}
+          {{ select("public", _("Public"), audience_options, values.get("public", ""), error=errors.get("public", "")) }}
+          {{ select("langue", _("Langue"), language_options, values.get("langue", "fre"), error=errors.get("langue", "")) }}
+        </div>
+      {% elif step == "people" %}
+        {% if profile == "periodical" %}
+        <div class="grid g2">
+          {{ suggest_field("serie", _("Titre du périodique"), "series", values.get("serie", ""), errors.get("serie", ""), help=_("Les numéros d’un même périodique se suivent comme les tomes d’une série.")) }}
+          {{ field("tome", _("Numéro (pour la frise)"), values.get("tome", ""), error=errors.get("tome", ""), help=_("12, 12,5 ou un libellé : HS 2.")) }}
+          {{ field("numero_fascicule", _("Numéro du fascicule"), values.get("numero_fascicule", ""), error=errors.get("numero_fascicule", ""), help=_("Tel qu’imprimé : « 312 », « 312-313 »…")) }}
+          {{ field("volume_periodique", _("Volume"), values.get("volume_periodique", "")) }}
+          {{ field("hors_serie", _("Hors-série"), values.get("hors_serie", ""), help=_("Son numéro ou son titre, s’il s’agit d’un hors-série.")) }}
+        </div>
+        {{ contributor_rows("contributeur", _("Directeur de publication, rédacteurs (facultatif)"), role_options, rows, errors) }}
+        {% else %}
+        {{ contributor_rows("contributeur", _("Auteurs et contributeurs de l’œuvre"), role_options, rows, errors) }}
+        <div class="grid g2">
+          {{ suggest_field("serie", _("Série"), "series", values.get("serie", ""), errors.get("serie", "")) }}
+          {{ field("tome", _("Tome"), values.get("tome", ""), error=errors.get("tome", ""), help=_("12, 12,5 ou un libellé : HS 2, Intégrale 1.")) }}
+        </div>
+        {% endif %}
+      {% elif step == "publication" %}
+        <div class="grid g2">
+          {{ suggest_field("editeur", _("Éditeur") if profile != "rare_book" else _("Éditeur ou libraire"), "editeurs", values.get("editeur", ""), errors.get("editeur", "")) }}
+          {% if profile == "rare_book" %}
+          {{ field("imprimeur", _("Imprimeur"), values.get("imprimeur", ""), error=errors.get("imprimeur", "")) }}
+          {{ field("lieu", _("Lieu de publication"), values.get("lieu", ""), error=errors.get("lieu", ""), help=_("S’il est connu, tel qu’il figure : « Paris », « À Lyon »…")) }}
+          {% endif %}
+          {% if profile == "book" %}
+          {{ suggest_field("collection", _("Collection"), "collections", values.get("collection", ""), errors.get("collection", "")) }}
+          {{ field("numero_collection", _("Numéro dans la collection"), values.get("numero_collection", "")) }}
+          {% endif %}
+          {{ field("annee", _("Année de publication"), values.get("annee", ""), error=errors.get("annee", ""), inputmode="numeric", help=_("Sur quatre chiffres. Une date approximative (« vers 1890 ») s’ajoute dans les dates ci-dessous.")) }}
+          {{ field("date_publication", _("Date précise"), values.get("date_publication", ""), help=_("AAAA-MM ou AAAA-MM-JJ, si elle est connue.")) }}
+          {% if profile != "periodical" %}{{ field("pages", _("Pages"), values.get("pages", ""), error=errors.get("pages", ""), inputmode="numeric") }}{% endif %}
+          {{ field("mention_edition", _("Mention d’édition"), values.get("mention_edition", ""), help=_("2e édition, édition collector…")) }}
+        </div>
+      {% elif step == "description" %}
+        <p class="small">{{ icon("upload", 14) }} {% if notice.primary.cover %}{{ _("Couverture présente.") }}{% else %}{{ _("Pas de couverture.") }}{% endif %} <a href="{{ base }}/couverture?edition={{ notice.primary.id }}">{{ _("Ajouter ou rechercher une couverture") }}</a> <span class="faint">{{ _("(ouvre l’écran des couvertures ; la saisie non enregistrée est signalée avant de partir)") }}</span></p>
+        {{ textarea("resume", _("Résumé"), values.get("resume", ""), error=errors.get("resume", "")) }}
+        <div class="grid g2">
+          {{ suggest_field("categories", _("Catégories"), "categories", values.get("categories", ""), help=_("Séparées par des virgules.")) }}
+          {{ suggest_field("genres", _("Genres"), "genres", values.get("genres", ""), help=_("Séparés par des virgules.")) }}
+        </div>
+        {{ suggest_field("mots_cles", _("Mots-clés"), "mots-cles", values.get("mots_cles", ""), help=_("Séparés par des virgules.")) }}
+      {% elif step == "complements" %}
+        {{ textarea("notes", _("Notes et particularités") if profile == "rare_book" else _("Notes internes"), values.get("notes", ""), error=errors.get("notes", ""), help=_("Reliure, ex-libris, mentions manuscrites, état de l’exemplaire décrit…") if profile == "rare_book" else "") }}
+        {{ field("description_physique", _("Description physique"), values.get("description_physique", ""), help=_("Dimensions, illustrations, reliure.")) }}
+        {% if copies %}
+        <div class="eyebrow mt-s">{{ _("Exemplaires") }}</div>
+        <ul class="plain small">
+          {% for item in copies %}<li><a class="mono" href="/exemplaires/{{ item.id }}">{{ item.barcode }}</a> · {{ _("Cote") }} {{ item.call_number or _("non renseignée") }} · <a href="/exemplaires/{{ item.id }}">{{ _("Fiche de l’exemplaire : cote, acquisition") }}</a></li>{% endfor %}
+        </ul>
+        {% else %}<p class="small muted">{{ _("Aucun exemplaire : la cote et la date d’acquisition sont sans objet.") }}</p>{% endif %}
+      {% elif step == "identifiers" %}
+        <p class="small">{{ _("Les identifiants s’ajoutent un par un ci-dessous ; cette étape n’a rien d’autre à enregistrer.") }}</p>
+      {% endif %}
+      <div class="wiz-acts">
+        {% if position > 0 %}<a class="btn btn-g" href="{{ base }}/assistant?etape={{ prev_step }}" hx-get="{{ base }}/assistant?etape={{ prev_step }}" hx-target="#assistant-corps" hx-swap="innerHTML" data-wiz-nav>{{ icon("undo", 15) }}<span>{{ _("Précédent") }}</span></a>{% endif %}
+        <span class="grow"></span>
+        {% if step != "identifiers" %}<button class="btn btn-g" type="submit" name="action" value="brouillon">{{ icon("clock", 15) }}<span>{{ _("Mettre de côté") }}</span></button>{% endif %}
+        <a class="btn btn-s" href="{{ base }}/assistant?etape={{ next }}" hx-get="{{ base }}/assistant?etape={{ next }}" hx-target="#assistant-corps" hx-swap="innerHTML" data-wiz-nav>{{ _("Passer cette étape") }}</a>
+        <button class="btn btn-p" type="submit" name="action" value="enregistrer">{{ icon("check", 15) }}<span>{% if step == "identifiers" %}{{ _("Continuer") }}{% else %}{{ _("Enregistrer et continuer") }}{% endif %}</span></button>
+      </div>
+    </form>
+    {% endif %}
+
+    {% if step == "publication" %}
+    <div class="wiz-sub">
+      <h4>{{ icon("calendar", 15) }} {{ _("Dates de cette édition et de l’œuvre") }}</h4>
+      {% if chronology.groups %}<ul class="plain small">{% for group in chronology.groups %}{% for item in group.dates %}<li><b>{{ item.label }}</b> : {{ item.display }} <span class="faint">· {{ item.owner_label }}</span>{% if item.is_uncertain %} {{ badge(_("à vérifier"), "due", dot=False) }}{% endif %}</li>{% endfor %}{% endfor %}</ul>{% else %}<p class="small muted">{{ _("Aucune date.") }}</p>{% endif %}
+      <details class="wiz-add"{% if date_errors %} open{% endif %}>
+        <summary class="btn btn-s btn-sm">{{ icon("plus", 14) }}<span>{{ _("Ajouter une date") }}</span></summary>
+        <form class="form" method="post" action="{{ base }}/dates" novalidate data-guard hx-post="{{ base }}/dates" hx-target="#assistant-corps" hx-swap="innerHTML">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="retour" value="assistant:publication">
+          {{ date_fields("wd", date_values, date_errors, date_targets, date_kinds) }}
+          <div class="form-actions">{{ button(_("Ajouter la date"), "p", "check", type="submit") }}</div>
+        </form>
+      </details>
+    </div>
+    {% elif step == "identifiers" %}
+    <div class="wiz-sub">
+      {% set panel = panels[notice.primary.id] %}
+      <ul class="idf">
+        {% for family in panel.relevant %}
+        <li class="idf-row{% if family.is_expected %} is-main{% endif %}"><span class="idf-k">{{ family.label }}</span>
+          <span class="idf-v">{% for value in family.values %}<b class="mono">{{ value.value }}</b> {% endfor %}
+          {% if family.state != "present" %}
+          <form method="post" action="/catalogue/editions/{{ panel.edition_id }}/identifiants/etat" class="row gap-xs nowrap idf-state" hx-post="/catalogue/editions/{{ panel.edition_id }}/identifiants/etat" hx-target="#assistant-corps" hx-swap="innerHTML">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="famille" value="{{ family.family }}"><input type="hidden" name="retour" value="assistant:identifiers">
+            <label class="sr" for="w-etat-{{ family.family }}">{{ _("État de l’identifiant") }} {{ family.label }}</label>
+            <select class="in in-sm" id="w-etat-{{ family.family }}" name="etat">{% for code, label in status_options %}<option value="{{ code }}"{% if code == family.state %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+            <button class="btn btn-g btn-sm" type="submit">{{ _("Appliquer") }}</button>
+          </form>
+          {% endif %}</span></li>
+        {% endfor %}
+      </ul>
+      <form class="form wiz-ident" method="post" action="/catalogue/editions/{{ notice.primary.id }}/identifiants" novalidate data-guard hx-post="/catalogue/editions/{{ notice.primary.id }}/identifiants" hx-target="#assistant-corps" hx-swap="innerHTML">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="retour" value="assistant:identifiers">
+        <div class="grid g3">
+          {{ select("famille", _("Type d’identifiant"), identifier_options(profile), ident_values.get("famille", ""), error=ident_errors.get("famille", "")) }}
+          {{ field("valeur_identifiant", _("Valeur"), ident_values.get("valeur_identifiant", ""), error=ident_errors.get("valeur_identifiant", "")) }}
+          {{ field("libelle_identifiant", _("Nom du type (« autre »)"), ident_values.get("libelle_identifiant", ""), error=ident_errors.get("libelle_identifiant", "")) }}
+        </div>
+        <div class="form-actions">{{ button(_("Ajouter l’identifiant"), "s", "plus", type="submit") }}</div>
+      </form>
+    </div>
+    {% elif step == "review" %}
+    <ul class="wiz-review">
+      {% for code, label, state in steps if code != "review" %}
+      <li class="ws-{{ state }}"><b>{{ label }}</b> — {{ step_state_labels[state] }}
+        {% set gaps = quality.items | selectattr("step", "equalto", code) | selectattr("state", "in", ["missing", "uncertain"]) | list %}
+        {% if gaps %}: {% for item in gaps %}{{ item.label }}{% if item.state == "uncertain" %} ({{ _("à vérifier") }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %} · <a href="{{ base }}/assistant?etape={{ code }}" hx-get="{{ base }}/assistant?etape={{ code }}" hx-target="#assistant-corps" hx-swap="innerHTML" data-wiz-nav>{{ _("Compléter") }}</a>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <p>{% if quality.is_complete %}<b>{{ _("La notice est entièrement documentée.") }}</b>{% else %}{{ _("Notice complète à {n} %%. Ce qui reste peut attendre : rien n’est perdu en fermant l’assistant.").format(n=quality.score) }}{% endif %}</p>
+    <div class="wiz-acts">
+      <a class="btn btn-g" href="{{ base }}/assistant?etape={{ prev_step }}" hx-get="{{ base }}/assistant?etape={{ prev_step }}" hx-target="#assistant-corps" hx-swap="innerHTML" data-wiz-nav>{{ icon("undo", 15) }}<span>{{ _("Précédent") }}</span></a>
+      <span class="grow"></span>
+      <a class="btn btn-p" href="{{ base }}?onglet=apercu" data-wiz-finish>{{ icon("check", 15) }}<span>{{ _("Terminer") }}</span></a>
+    </div>
+    {% endif %}
+  </section>
+  <p class="wiz-foot small"><a href="{{ base }}?onglet=notice" data-wiz-classic>{{ icon("list", 14) }}{{ _("Revenir aux formulaires classiques") }}</a></p>
+</div>
