@@ -88,6 +88,24 @@ restauration de la sauvegarde prise avant la migration ([`MISE-A-JOUR.md`](../MI
    annoncé ; la base 0018 est mise de côté dans `data`, pas détruite) ; 1.4.0 rend le prêt de départ. De bout en bout :
    mêmes exemplaires, mêmes codes, mêmes inventaires, même séquence.
 
+### Stabilité des parcours navigateur
+
+Au premier passage des barrières, trois parcours anciens ont échoué une fois (WebKit : 247/248 ; Firefox : 246/248),
+sans lien avec 1.5.0. Diagnostiqués un à un, puis corrigés **dans l'outillage de test seulement** (aucune ligne de
+l'application modifiée) :
+
+- **Firefox, polices** : « downloadable font: download failed … status=2152398850 » est l'abandon d'une police encore
+  en téléchargement par la navigation suivante (reproduit en retenant une police puis en changeant de page ; la page
+  suivante charge ses polices ; les fichiers servis sont identiques au dépôt). Le contrôle de la console admet ce seul
+  message, comme il admettait déjà les requêtes annulées ; toute autre erreur reste relevée.
+- **WebKit, contraste** : axe mesurait un titre pendant le fondu d'ouverture d'une fenêtre (2,96:1 à mi-fondu). Fondu
+  terminé : 16,59:1 en thème clair, 14,27:1 en thème sombre (AA : 4,5:1). Les animations encore en cours sont menées à
+  leur fin avant axe ; les règles d'axe sont inchangées.
+- **Douchette lente** : 70 ms demandés entre deux touches arrivaient à 75-80 ms, au bord du seuil du réglage lent
+  (80 ms en moyenne), d'où des lectures refusées sous charge (rien n'est envoyé dans ce cas). Sur 60 essais mesurés
+  sur les trois moteurs, dont 20 sous charge, chaque code envoyé était complet. Cadence simulée à 55 ms (60-70 ms
+  reçus) ; le test vérifie en plus le code envoyé. Scanner et seuils inchangés.
+
 ## 4. Vulnérabilités restantes
 
 Les mêmes qu'en 1.4.0 ([`RECETTE-1.4.0.md`](RECETTE-1.4.0.md) § 4, et [`RECETTE-1.2.0.md`](RECETTE-1.2.0.md) § 2 bis) :

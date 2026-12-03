@@ -18,6 +18,11 @@ from .test_labels_scan import _axe, _books, _capture, _context, _sql
 
 pytestmark = pytest.mark.e2e
 SCANNER_DELAY = 2  # ms entre deux caractères : une douchette USB rapide
+# Douchette lente (Bluetooth) simulée : 55 ms demandés, que la page reçoit à 60-70 ms selon le moteur et la charge
+# (Playwright ajoute 5 à 10 ms par touche, mesuré sur les trois moteurs) : trop lent pour le réglage standard (45 ms
+# en moyenne au plus), au milieu de la plage du réglage lent (80 ms au plus). À 70 ms demandés, la page en recevait
+# 75 à 80 : la lecture tombait au bord du seuil, et une machine chargée la faisait passer au-delà (A21).
+SLOW_SCANNER_DELAY = 55
 SUFFIXES = ("Enter", "Tab", "Tab+Enter", "Enter+Enter", "Enter+Tab")
 
 
@@ -274,22 +279,25 @@ def test_lecture_partout_douchette_lente(browser: Browser, server: Server) -> No
     _csn_book(server, "Bluetooth lente", "CSN900701")
     context = _context(browser, server, ADMIN)
     page = context.new_page()
+    sent = _posts(page, "/scanner/identifier")
     page.goto(f"{server.base_url}/catalogue")
     page.evaluate("localStorage.setItem('biblyo.scanner.partout', 'oui')")
     page.reload()
     page.locator("h1").click()
-    page.keyboard.type("CSN900701", delay=70)  # 70 ms entre deux caractères : trop lent en réglage standard
+    page.keyboard.type("CSN900701", delay=SLOW_SCANNER_DELAY)  # trop lent pour le réglage standard
     page.keyboard.press("Enter")
     page.wait_for_timeout(300)
     expect(page.locator("dialog#scanner")).to_be_hidden()
+    assert sent == []  # ni lecture ni morceau de code envoyé
     page.goto(f"{server.base_url}/scanner/douchette")
     page.get_by_label("Douchette lente").check()
     expect(page.get_by_text("Douchette lente : réglage actif sur ce poste.")).to_be_visible()
     page.goto(f"{server.base_url}/catalogue")
     page.locator("h1").click()
-    page.keyboard.type("CSN900701", delay=70)
+    page.keyboard.type("CSN900701", delay=SLOW_SCANNER_DELAY)
     page.keyboard.press("Enter")
     expect(page.locator("dialog#scanner").get_by_role("heading", name="Bluetooth lente 1")).to_be_visible()
+    assert sent == ["CSN900701"]  # le code entier, une seule fois
     context.close()
 
 

@@ -15,7 +15,7 @@ from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import Browser, Page, expect
 
 from .. import import_samples as samples
-from .conftest import ADMIN, Server, watch
+from .conftest import ADMIN, Server, finish_animations, watch
 
 pytestmark = pytest.mark.e2e
 BLOCKING = {"serious", "critical"}
@@ -38,6 +38,7 @@ def _accessible(page: Page) -> None:
         if page.evaluate("document.getAnimations().every(item => item.playState === 'finished')"):
             break
         page.wait_for_timeout(20)
+    finish_animations(page)
     violations = [v for v in Axe().run(page).response["violations"] if v["impact"] in BLOCKING]
     assert not violations, [(v["id"], [n["html"][:160] for n in v["nodes"]]) for v in violations]
 

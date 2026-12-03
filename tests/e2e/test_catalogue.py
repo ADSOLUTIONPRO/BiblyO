@@ -11,7 +11,7 @@ from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import Browser, Page, expect
 
 from ..factories import make_notice
-from .conftest import ADMIN, VOLUNTEER, Server, watch
+from .conftest import ADMIN, VOLUNTEER, Server, finish_animations, watch
 
 pytestmark = pytest.mark.e2e
 BLOCKING = {"serious", "critical"}
@@ -139,6 +139,7 @@ def test_cover_zoom_is_accessible(
         if page.evaluate("document.getAnimations().every(item => item.playState === 'finished')"):
             break
         page.wait_for_timeout(20)
+    finish_animations(page)
     body = "document.querySelector('#zoom-couverture .modal-b')"
     scrolls = page.evaluate(f"{body}.scrollHeight > {body}.clientHeight")
     assert not scrolls, "la fenêtre défile sans élément focalisable"

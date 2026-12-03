@@ -26,6 +26,11 @@ ROOT = Path(__file__).resolve().parents[2]
 #: Formulation de l'annulation d'une requête par Chromium, WebKit et Firefox. « Frame load interrupted » : WebKit sous
 #: macOS, quand une navigation devient un téléchargement (PDF d'étiquettes).
 CANCELLED = {"net::ERR_ABORTED", "Load request cancelled", "cancelled", "NS_BINDING_ABORTED", "Frame load interrupted"}
+#: Firefox écrit aussi en console l'abandon d'une police encore en téléchargement quand la navigation suivante
+#: l'interrompt (« downloadable font: download failed … status=2152398850 », NS_BINDING_ABORTED) : la même
+#: interruption que les requêtes annulées ci-dessus, sans effet sur la page suivante (A19). Seul ce code d'abandon est
+#: admis : une police absente, refusée ou illisible reste une erreur.
+FONT_ABORTED = ("downloadable font: download failed", "status=2152398850")
 #: Moteur des tests : `make e2e-navigateurs` le fait varier, `make e2e` reste sur Chromium.
 ENGINE = os.environ.get("BIBLYO_E2E_NAVIGATEUR", "chromium")
 #: Sous macOS, WebKit saute les liens à la touche Tab : Option+Tab parcourt tous les éléments, comme Safari.
@@ -154,6 +159,17 @@ def server(tmp_path_factory: pytest.TempPathFactory, browser: Browser) -> Iterat
     stop_server(instance)
 
 
+def finish_animations(page: Page) -> None:
+    """Mène à leur fin les animations encore en cours (fondu d'une fenêtre, apparition d'un toast) : axe mesure l'état
+    stable que voit la personne, jamais un texte en plein fondu. L'horloge des animations peut traîner (WebKit sans
+    affichage, machine chargée) au-delà de l'attente qui précède (A20). Les animations sans fin ne sont pas touchées."""
+    page.evaluate(
+        "() => document.getAnimations()"
+        ".filter((item) => item.effect && Number.isFinite(item.effect.getComputedTiming().endTime))"
+        ".forEach((item) => item.finish())"
+    )
+
+
 def watch(page: Page) -> list[str]:
     """Erreurs vues par le navigateur : violations de CSP, erreurs JavaScript, ressources en échec."""
     problems: list[str] = []
@@ -166,6 +182,8 @@ def watch(page: Page) -> list[str]:
         # En mode captures, WebKit refuse la feuille de style que Playwright injecte pour la capture d'écran : ce
         # message vient de l'outil de test, pas de biblyO. Hors captures, tout refus de la CSP reste une erreur.
         if capturing and message.text.startswith("Refused to apply a stylesheet because its hash"):
+            return
+        if all(part in message.text for part in FONT_ABORTED):
             return
         problems.append(f"console : {message.text}")
 
