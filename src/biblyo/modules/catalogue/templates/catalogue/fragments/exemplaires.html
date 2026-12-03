@@ -1,0 +1,173 @@
+{% from "components/icons.html" import icon %}
+{% from "components/feedback.html" import badge %}
+{% from "components/availability.html" import copy_badge %}
+{#- Lot L11 : filtres avancés partagés, cartes et tableau des exemplaires physiques, deux mesures distinctes.
+    Aucun style en ligne ; l'état n'est jamais porté par la couleur seule. -#}
+
+{# Les deux mesures, jamais confondues : la notice (bibliographique) et le carnet (physique). Le carnet n'est montré
+   qu'avec le droit de le voir ; un remplissage n'est pas une note de qualité. #}
+{% macro measures(completeness, carnet=none, missing=0) %}
+<span class="measures">
+  <span class="ms ms-fiche"{% if missing %} title="{{ ngettext('%(num)d information manque à la notice', '%(num)d informations manquent à la notice', missing) }}"{% endif %}>{{ icon("book", 12) }}<span>{{ _("Fiche") }}</span> <b>{{ completeness }} %</b></span>
+  {% if carnet is not none %}<span class="ms-sep" aria-hidden="true">—</span><span class="ms ms-carnet m-{{ carnet.badge }}" title="{{ carnet.label }}">{{ icon("eye", 12) }}<span>{{ _("Carnet") }}</span> <b>{{ carnet.percent }} %</b></span>{% endif %}
+</span>
+{%- endmacro %}
+
+{# Statut du carnet : son libellé, son pictogramme, la date du dernier constat validé. #}
+{% macro carnet_badge(carnet, with_day=True) %}
+{% if carnet %}<span class="cb">{{ badge(carnet.label, carnet.badge) }}{% if with_day and carnet.day %}<span class="faint small nowrap">{{ carnet.day }}</span>{% endif %}{% if carnet.has_draft and carnet.status != "draft" %} {{ badge(_("Brouillon en cours"), "due", dot=False) }}{% endif %}{% if carnet.is_stale and carnet.status != "stale" %} {{ badge(_("À actualiser"), "late", dot=False) }}{% endif %}</span>{% endif %}
+{%- endmacro %}
+
+{# État physique (lot L10-E) : l'état principal et les signaux d'entretien. #}
+{% macro health_badges(health, carnet=none) %}
+{% if health %}
+{#- « Contrôle d'état manquant » et « Jamais contrôlé » disent la même chose : le carnet le dit déjà. -#}
+{% set quiet = health.state == "unchecked" and carnet is not none %}
+{% if not quiet or health.other_signals %}<span class="hb">{% if not quiet %}{{ badge(health.label, health.badge) }}{% endif %}{% for _flag, label in health.other_signals %}{{ badge(label, "neutral", dot=False) }}{% endfor %}</span>{% endif %}
+{% endif %}
+{%- endmacro %}
+
+{# « Compléter le carnet » : le formulaire du carnet, qui ouvre (ou reprend) l'écran de saisie du constat. #}
+{% macro complete_carnet(row, label="") %}
+<form class="inline" method="post" action="/exemplaires/{{ row.id }}/etat/constat">
+  <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+  <input type="hidden" name="type" value="{{ 'initial' if row.carnet and row.carnet.status in ('never', 'draft') else 'inspection' }}">
+  <button class="btn btn-s btn-sm" type="submit" aria-label="{{ _('Compléter le carnet de') }} {{ row.code }} « {{ row.title }} »">{{ icon("eye", 14) }}<span>{{ label or _("Compléter le carnet") }}</span></button>
+</form>
+{%- endmacro %}
+
+{# Une carte par exemplaire physique (C1). #}
+{% macro copy_card(row, back, private=False, can_record=False, can_edit=False, selectable=False) %}
+<article class="ccard" aria-labelledby="ex-{{ row.id }}"{% if selectable %} data-sel-item{% endif %}>
+  {% if selectable %}<label class="selck"><input type="checkbox" name="ids" value="{{ row.id }}" form="selection-lot" data-sel><span class="sr">{{ _("Sélectionner l’exemplaire %(code)s", code=row.barcode or row.title) }}</span></label>{% endif %}
+  <div class="ccard-cv">
+    {% if row.thumbnail %}<img class="cover-img" src="{{ row.thumbnail }}" alt="" loading="lazy" decoding="async" width="64" height="96" data-apercu="{{ row.preview }}" data-apercu-titre="{{ row.title }}">{% else %}<span class="cover cv-{{ row.color }}" aria-hidden="true"><span class="nu">{{ row.volume }}</span></span>{% endif %}
+  </div>
+  <div class="ccard-b min0">
+    <h3 class="ccard-t" id="ex-{{ row.id }}"><a href="/exemplaires/{{ row.id }}?retour={{ back }}">{{ row.title }}</a></h3>
+    <p class="ccard-a">{% if row.series_title %}{{ row.series_title }}{% if row.volume %} · {{ _("t.") }} {{ row.volume }}{% endif %}{% if row.authors %} · {% endif %}{% endif %}{{ row.authors }}</p>
+    <dl class="ccard-f">
+      <div><dt>{{ _("Code") }}</dt><dd class="mono">{{ row.barcode or "—" }}</dd></div>
+      <div><dt>{{ _("Inventaire") }}</dt><dd class="mono">{{ row.inventory }}</dd></div>
+      <div class="wide"><dt>{{ _("Emplacement") }}</dt><dd>{% if row.location_id %}<a href="/emplacements/{{ row.location_id }}?localiser={{ row.id }}#dos-{{ row.id }}">{{ row.place }}</a>{% else %}<span class="none">{{ _("Non rangé") }}</span>{% endif %}</dd></div>
+    </dl>
+    <div class="ccard-s">{{ copy_badge(row.state) }}{% if row.status not in ("available",) %}{{ badge(row.status_label, row.status_badge, dot=False) }}{% endif %}</div>
+    {% if private %}
+    <div class="ccard-s">{{ health_badges(row.health, row.carnet) }}</div>
+    <div class="ccard-s">{{ carnet_badge(row.carnet) }}</div>
+    {% endif %}
+    <div class="ccard-m">{{ measures(row.completeness, row.carnet if private else none, row.completeness_missing) }}</div>
+    <div class="ccard-acts">
+      <a class="btn btn-g btn-sm" href="/exemplaires/{{ row.id }}?retour={{ back }}" aria-label="{{ _('Ouvrir la fiche de l’exemplaire') }} {{ row.code }}">{{ icon("open", 14) }}<span>{{ _("Ouvrir") }}</span></a>
+      {% if private %}<a class="btn btn-g btn-sm" href="/exemplaires/{{ row.id }}/etat?retour={{ back }}">{{ icon("eye", 14) }}<span>{{ _("Carnet") }}</span></a>{% endif %}
+      {% if private and can_record and row.carnet and (not row.carnet.is_complete or row.carnet.is_stale) %}{{ complete_carnet(row) }}{% endif %}
+      {% if can_edit and row.completeness < 100 %}<a class="btn btn-g btn-sm" href="/catalogue/notices/{{ row.work_id }}/assistant">{{ icon("steps", 14) }}<span>{{ _("Assistant") }}</span></a>{% endif %}
+    </div>
+  </div>
+</article>
+{%- endmacro %}
+
+{# En-tête triable : un lien, l'ordre annoncé (aria-sort), le même en clair pour tous. #}
+{% macro sort_head(query, key, label, extra="") %}
+{% set current = query.tri == key %}
+<th scope="col"{% if extra %} class="{{ extra }}"{% endif %}{% if current %} aria-sort="{{ 'ascending' if query.ordre == 'asc' else 'descending' }}"{% endif %}><a class="th-sort" href="{{ query.sort_url(key) }}">{{ label }}{% if current %}<span aria-hidden="true">{{ " ↑" if query.ordre == "asc" else " ↓" }}</span>{% endif %}</a></th>
+{%- endmacro %}
+
+{# Le tableau dense (C2). Les colonnes facultatives se masquent ; sous 768 px, chaque ligne devient une carte. #}
+{% macro copies_table(rows, query, back, private=False, can_record=False, can_edit=False, selectable=False) %}
+<section class="card tbl-m-cards" aria-label="{{ _('Exemplaires') }}">
+  <div class="tbl-wrap">
+    <table class="tbl tbl-ex">
+      <caption class="sr">{{ _("Exemplaires physiques, un par ligne") }}</caption>
+      <thead><tr>
+        {% if selectable %}<th scope="col" class="td-sel"><span class="sr">{{ _("Sélection") }}</span></th>{% endif %}
+        {{ sort_head(query, "titre", _("Titre"), "th-title") }}
+        {% if query.shows("serie") %}{{ sort_head(query, "serie", _("Série / tome")) }}{% endif %}
+        {{ sort_head(query, "code", _("Code-barres")) }}
+        {% if query.shows("inventaire") %}{{ sort_head(query, "inventaire", _("Inventaire")) }}{% endif %}
+        {% if query.shows("emplacement") %}{{ sort_head(query, "emplacement", _("Emplacement")) }}{% endif %}
+        {{ sort_head(query, "dispo", _("Disponibilité")) }}
+        {% if private and query.shows("etat") %}{{ sort_head(query, "etat", _("État physique")) }}{% endif %}
+        {% if private and query.shows("carnet") %}<th scope="col">{{ _("Carnet d’état") }}</th>{% endif %}
+        {% if private and query.shows("carnet_pct") %}{{ sort_head(query, "carnet", _("Carnet")) }}{% endif %}
+        {% if query.shows("fiche") %}{{ sort_head(query, "fiche", _("Notice")) }}{% endif %}
+        {% if private and query.shows("controle") %}{{ sort_head(query, "controle", _("Dernier contrôle")) }}{% endif %}
+        <th scope="col"><span class="sr">{{ _("Actions") }}</span></th>
+      </tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr{% if selectable %} data-sel-item{% endif %}>
+          {% if selectable %}<td class="td-sel"><label class="selck"><input type="checkbox" name="ids" value="{{ row.id }}" form="selection-lot" data-sel><span class="sr">{{ _("Sélectionner l’exemplaire %(code)s", code=row.barcode or row.title) }}</span></label></td>{% endif %}
+          <td class="td-title"><span class="td-tw">{% if query.shows("couverture") %}{% if row.thumbnail %}<img class="mini-cv" src="{{ row.thumbnail }}" alt="" loading="lazy" decoding="async" width="32" height="48" data-apercu="{{ row.preview }}" data-apercu-titre="{{ row.title }}">{% else %}<span class="mini-cv cover cv-{{ row.color }}" aria-hidden="true"></span>{% endif %}{% endif %}<span class="min0"><a class="t" href="/exemplaires/{{ row.id }}?retour={{ back }}">{{ row.title }}</a>{% if row.authors %}<span class="faint small db">{{ row.authors }}</span>{% endif %}</span></span></td>
+          {% if query.shows("serie") %}<td>{% if row.series_title %}{{ row.series_title }}{% if row.volume %} · {{ _("t.") }} {{ row.volume }}{% endif %}{% endif %}</td>{% endif %}
+          <td><span class="mono nowrap">{{ row.barcode or "—" }}</span></td>
+          {% if query.shows("inventaire") %}<td><span class="mono">{{ row.inventory }}</span></td>{% endif %}
+          {% if query.shows("emplacement") %}<td>{% if row.location_id %}<a href="/emplacements/{{ row.location_id }}?localiser={{ row.id }}#dos-{{ row.id }}">{{ row.place }}</a>{% else %}<span class="faint">{{ _("Non rangé") }}</span>{% endif %}</td>{% endif %}
+          <td>{{ copy_badge(row.state, short=True) }}{% if row.status not in ("available",) %} <span class="faint small">{{ row.status_label }}</span>{% endif %}</td>
+          {% if private and query.shows("etat") %}<td>{{ health_badges(row.health, row.carnet if query.shows("carnet") else none) }}</td>{% endif %}
+          {% if private and query.shows("carnet") %}<td>{{ carnet_badge(row.carnet, with_day=not query.shows("controle")) }}</td>{% endif %}
+          {% if private and query.shows("carnet_pct") %}<td class="num">{% if row.carnet %}<span class="pctc m-{{ row.carnet.badge }}">{{ row.carnet.percent }} %</span>{% endif %}</td>{% endif %}
+          {% if query.shows("fiche") %}<td class="num"><span{% if row.completeness_missing %} title="{{ ngettext('%(num)d information manque', '%(num)d informations manquent', row.completeness_missing) }}"{% endif %}>{{ row.completeness }} %</span></td>{% endif %}
+          {% if private and query.shows("controle") %}<td class="nowrap">{% if row.carnet and row.carnet.day %}{{ row.carnet.day }}{% else %}<span class="faint">{{ _("Jamais") }}</span>{% endif %}</td>{% endif %}
+          <td class="ta-end"><span class="row nowrap gap-xs row-end">
+            {% if private %}<a class="btn btn-g btn-sm" href="/exemplaires/{{ row.id }}/etat?retour={{ back }}" aria-label="{{ _('Carnet d’état de') }} {{ row.code }}">{{ icon("eye", 14) }}<span class="hide-m">{{ _("Carnet") }}</span></a>{% endif %}
+            {% if private and can_record and row.carnet and (not row.carnet.is_complete or row.carnet.is_stale) %}{{ complete_carnet(row, _("Compléter")) }}{% endif %}
+            {% if can_edit and row.completeness < 100 %}<a class="btn btn-g btn-sm" href="/catalogue/notices/{{ row.work_id }}/assistant" aria-label="{{ _('Assistant de la notice') }} « {{ row.title }} »">{{ icon("steps", 14) }}<span class="hide-m">{{ _("Assistant") }}</span></a>{% endif %}
+          </span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{%- endmacro %}
+
+{# Le panneau de filtres avancés (D), partagé : une famille par champ, les valeurs d'une famille en cases à cocher. #}
+{% macro facet_panel(groups, selection, options, open=False) %}
+<details class="adv facets"{% if open %} open{% endif %}>
+  <summary>{{ icon("filter", 15) }}<span>{{ _("Filtres avancés") }}</span>{% if selection %}<em class="fc-n">{{ selection.pairs() | length }}</em>{% endif %}</summary>
+  <p class="faint small m0">{{ _("Les familles se cumulent (ET) ; plusieurs valeurs d’une même famille s’additionnent (OU).") }}</p>
+  {% for code, label, items in groups %}
+  {% set active = items | selectattr("key", "in", selection.keys()) | list | length %}
+  <details class="fc-group"{% if active %} open{% endif %}>
+    <summary><span class="eyebrow" id="fc-{{ code }}">{{ label }}</span>{% if active %}<em class="fc-n">{{ active }}</em>{% endif %}</summary>
+    <div class="fc-grid" role="group" aria-labelledby="fc-{{ code }}">
+      {% for facet in items %}
+      {% set values = options.of(facet) %}
+      {% if facet.kind == "multi" %}
+      {% if values %}
+      <fieldset class="fc">
+        <legend>{{ facet.label }}</legend>
+        <div class="fc-opts{% if values | length > 8 %} fc-long{% endif %}">
+          {% for value, text in values %}
+          <label class="fc-o"><input type="checkbox" id="fc-{{ facet.key }}-{{ loop.index }}" name="{{ facet.key }}" value="{{ value }}"{% if selection.has(facet.key, value) %} checked{% endif %}><span>{{ text }}</span></label>
+          {% endfor %}
+        </div>
+        {% if facet.hint %}<p class="h">{{ facet.hint }}</p>{% endif %}
+      </fieldset>
+      {% endif %}
+      {% else %}
+      <div class="fld fc">
+        <label for="fc-{{ facet.key }}">{{ facet.label }}</label>
+        <input class="in" id="fc-{{ facet.key }}" name="{{ facet.key }}" value="{{ selection.first(facet.key) }}"{% if facet.kind == "date" %} type="date"{% elif facet.kind in ("number", "year") %} inputmode="numeric" pattern="[0-9]*"{% endif %}{% if facet.hint %} placeholder="{{ facet.hint }}"{% endif %}>
+      </div>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </details>
+  {% endfor %}
+  <div class="row gap-xs">
+    <button class="btn btn-p btn-sm" type="submit">{{ icon("filter", 14) }}<span>{{ _("Appliquer") }}</span></button>
+  </div>
+</details>
+{%- endmacro %}
+
+{# Les filtres actifs : une pastille par valeur, chacune retirable seule. #}
+{% macro active_chips(chips, reset_href) %}
+{% if chips %}
+<div class="row gap-xs fc-chips" role="group" aria-label="{{ _('Filtres actifs') }}">
+  {% for item in chips %}<a class="chip" aria-current="true" href="{{ item.href }}">{{ item.label }} {{ icon("x", 13) }}<span class="sr">{{ _("Retirer ce filtre") }}</span></a>{% endfor %}
+  <a class="chip chip-reset" href="{{ reset_href }}">{{ _("Tout effacer") }}</a>
+</div>
+{% endif %}
+{%- endmacro %}

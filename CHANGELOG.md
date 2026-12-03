@@ -1,5 +1,186 @@
 # Notes de version
 
+## 1.5.0
+
+**Catalogue avancé, exemplaires et étagères illustrées.** Une page « Tous les exemplaires » (un livre physique par
+ligne), des filtres avancés partagés avec le catalogue, la complétude du carnet d'état de chaque exemplaire, les
+couvertures sur les séries et sur les dos des étagères, et des cartes de notices qui disent ce qui reste à faire. Les
+**informations communes des séries** (public, présentation, catégories) héritées par leurs tomes, les
+**modifications groupées** avec aperçu obligatoire, la **navigation de tome en tome** et une **fiche de saisie
+compacte** pour compléter des dizaines de tomes d'affilée. Le **carnet d'état en 3D** : le livre qu'on fait pivoter,
+plusieurs parties choisies à la fois, et une déclaration en quatre étapes. Comprend tout 1.4.0.
+
+Révisions du schéma : **0017** (informations communes des séries) puis **0018** (carnet d'état en 3D), appliquées
+ensemble par `biblyo db upgrade` depuis la révision 0016 (1.4.0), après une sauvegarde vérifiée prise
+automatiquement. Elles n'écrivent dans aucune ligne existante : exemplaires, codes-barres, numéros d'inventaire,
+séquences, prêts, lecteurs, séries, éditions, dates, constats, anomalies, photos et décisions d'entretien restent
+identiques ; aucun tome n'hérite d'office (l'harmonisation des publics se propose ensuite, avec aperçu) ; aucune
+anomalie existante ne reçoit de suite, aucun libellé ne change ; seuls quatre types d'anomalie rejoignent le
+référentiel.
+
+Retour arrière : 1.4.0 ne sait pas lire une base en révision 0018 ; face à elle, elle reste en maintenance sans rien
+écrire. Revenir à 1.4.0 demande l'image 1.4.0 **et** la restauration de la sauvegarde prise juste avant la mise à
+jour ; ce qui a été saisi depuis n'y est pas, d'où les précautions de `docs/MISE-A-JOUR.md`. Les descentes 0018 →
+0017 → 0016 sont exactes, et **refusées** dès qu'une information propre à 1.5.0 existe (suite à donner, nouveau type
+d'anomalie, public, présentation ou catégorie d'une série, public ou étiquette hérités) : elles ne perdent jamais rien
+en silence.
+
+### Carnet d'état en 3D
+
+- Le carnet d'un exemplaire suit la maquette validée : la carte du livre (couverture de son édition, titre, auteurs,
+  éditeur, année, ISBN, code, état actuel), « État vérifié, inchangé » et « Ajouter une anomalie », la **comparaison des
+  états** au départ et au retour du dernier prêt contrôlé, puis le livre et la déclaration.
+- Le **livre en 3D**, reconnaissable (couverture réelle quand elle existe, dos titré, tranches, contre-plat et première
+  page) : on le fait pivoter à la souris, au doigt ou au clavier, on le zoome (boutons, clavier, pincement), on l'ouvre ; vues « 3/4 », « 1re », « 4e »,
+  « Dos », « Tranches », « Ouvert » ; plein écran. Les anomalies y sont repérées par des numéros, une forme par évolution
+  (losange : nouvelle, triangle : aggravée, cercle : déjà connue) ; un **dos absent** se montre manquant.
+- **Plusieurs parties à la fois** : sur le livre, sur les vues 2D du carnet (« Zones »), ou dans une liste à cocher
+  (« Liste », utilisable sans JavaScript) ; et des **ensembles complets** d'un geste : livre complet, couverture complète,
+  dos complet, reliure complète, toutes les tranches, ensemble des pages. Les parties choisies sont reliées au livre par
+  une étiquette.
+- **Déclaration en quatre étapes** : 1. les zones choisies, 2. les anomalies (les plus fréquentes d'abord : déchirure de
+  pages, dos absent, page détachée, manquante ou arrachée, reliure arrachée, coin corné, couverture abîmée ; les autres
+  par famille), 3. **une carte par anomalie**, avec ses parties (parmi celles choisies), ses **numéros ou plages de
+  pages** (« 12, 13, 47 », « 12-15 »), sa **gravité**, sa **suite à donner** (« À surveiller », « Réparable », « À
+  nettoyer »), sa note et sa photo, 4. la vérification. Plusieurs anomalies différentes partent en un seul envoi : « dos
+  complet absent, important, réparable », « page 12 déchirée, légère » et « page 47 manquante, importante » gardent
+  chacune ce qui lui est propre. Un récapitulatif dit avant l'envoi quelle anomalie ira sur quelle partie ; une
+  déclaration refusée revient intacte, rien n'est écrit à moitié.
+- Les anomalies rejoignent un **constat en brouillon**, à vérifier puis valider en une fois : rien n'est validé
+  d'office, un constat validé ne se modifie toujours pas (une correction crée une révision). « Réparable » et « À
+  nettoyer » deviennent, à la validation, une décision d'entretien datée et signée. « État vérifié, inchangé »
+  enregistre un contrôle validé qui reprend les anomalies connues, jamais sans constat antérieur.
+- **Un seul éditeur de constat** : la page d'un constat et les fenêtres du **comptoir** et des **retours** prennent le
+  même livre en 3D et la même déclaration. Deux niveaux de contrôle : **rapide** (« État vérifié, inchangé », validé
+  avec le prêt, ou au retour après une confirmation) et **détaillé** (« Contrôle détaillé » : le livre et la
+  déclaration). Au retour, l'état au départ s'affiche sur le livre en 3D. La liste d'où l'on vient (« Tous les
+  exemplaires »…) est gardée jusqu'à la validation.
+- **Au doigt** : un doigt fait pivoter le livre, deux doigts le zooment, deux tapes sur le fond le recentrent ; un
+  toucher bref choisit une partie, et la page ne défile pas pendant qu'on manipule le livre.
+- Révision **0018** : une colonne « suite à donner » sur les anomalies, et quatre types d'anomalie de plus (« Dos
+  absent », « Page arrachée », « Reliure arrachée », « Couverture abîmée »), rangés dans leur famille.
+
+### Informations communes des séries
+
+- Une série reçoit un **public cible**, un **résumé ou présentation** (grand champ) et des **catégories**, prises dans
+  la liste commune (sélection multiple, nouvelle catégorie possible avec le droit de modifier le catalogue).
+- Ses tomes en **héritent** (la série principale, pour une notice de plusieurs séries) : la fiche d'un tome dit
+  « Public : Enfants — hérité de la série », avec « Définir un public différent pour ce tome » et « Reprendre le public
+  de la série ». Un nouveau tome hérite aussitôt. Les catégories héritées s'affichent à part des catégories propres, qui
+  restent modifiables ; le résumé de la série n'est jamais recopié dans les tomes.
+- **Aucune exception n'est écrasée en silence** : toute modification de la série qui touche des tomes montre d'abord
+  un aperçu tome par tome (avant, après, exceptions gardées, catégories ajoutées ou retirées) ; une exception ne
+  s'aligne que si on coche « Aligner sur la série » ; une modification concurrente est refusée.
+- Séries existantes : la fiche propose d'adopter le public commun quand les tomes s'accordent, et montre les conflits
+  quand ils diffèrent ; la page « Harmoniser le public des séries » les rassemble.
+- La fiche de série regroupe en tête présentation, public, catégories, état, tomes possédés et attendus, exemplaires,
+  complétude bibliographique et état physique, avec « Modifier les informations de la série » et « Compléter les fiches
+  de cette série » ; la liste des séries montre le début de la présentation, les catégories et le public.
+- Les filtres et la recherche lisent le public et les catégories **effectifs** (hérités compris).
+
+### Modifications groupées
+
+- Une case par carte et par ligne, sur le catalogue et sur « Tous les exemplaires », et une barre d'actions fixée en
+  bas de la liste : « 12 notices sélectionnées », sélection gardée d'une page à l'autre, cocher la page, ou choisir
+  **les 428 résultats du filtre** (toutes les pages) — deux modes distincts, toujours nommés.
+- Notices : public, catégories, genres, mots-clés, section, type de document, avec **Ne pas modifier / Ajouter /
+  Remplacer / Retirer** ; un champ vide n'efface jamais rien ; jamais de titre, d'ISBN ni de résumé en lot.
+- **Aperçu obligatoire** : valeurs avant et après, notices inchangées, refusées, exceptions et conflits, séries
+  concernées et tomes non sélectionnés ; puis confirmation et rapport (réussies, ignorées, refusées). Une notice
+  modifiée entre l'aperçu et la confirmation est refusée et signalée. Une seule série : accès direct à ses informations
+  communes.
+- Exemplaires : décisions d'entretien (à nettoyer, à examiner, réparation possible — jamais un constat), statuts selon
+  les règles existantes (un exemplaire en prêt est refusé), préparation d'un déplacement, carnets à compléter l'un après
+  l'autre. Jamais de codes-barres, de numéros d'inventaire ni d'historiques de prêt.
+- Journal : chaque notice ou exemplaire modifié a son entrée (avant, après, lot) ; le lot a la sienne (portée exacte,
+  nombre, champs).
+
+### Navigation de tome en tome et fiche compacte
+
+- Sur chaque notice d'une série : **« ← Tome 4 | Série | Tome 5 sur 18 | Tome 6 → »**, avec miniatures, aperçu du
+  titre, progression, retour à la série au tome consulté, flèches désactivées aux extrémités, adaptée au téléphone ;
+  touches « < » et « > ». Ordre bibliographique stable (1, 2, 2,5, 3…, hors-séries, intégrales, tomes sans numéro) ;
+  tomes manquants et numéros à vérifier signalés, jamais ouverts comme des notices ; choix explicite quand plusieurs
+  notices portent le même numéro ; changement de série pour une notice de plusieurs séries.
+- **Fiche compacte** en quatre rubriques (Essentiel, Publication, Contenu, Compléments), deux colonnes sur ordinateur,
+  champs manquants d'abord, champs selon le type de document (BD, magazine, livre ancien…) et « Plus de champs » pour
+  le reste, sans jamais rien retirer en changeant de type ; valeurs héritées affichées avec « Définir une exception ».
+- **Enregistrer**, **Enregistrer et suivant**, **Enregistrer et précédent**, **Terminer la série** au dernier tome : on
+  ne change de tome qu'après un enregistrement réussi, dans la même rubrique, avec « Modifications enregistrées » ;
+  une erreur laisse sur le même tome. Ctrl + Entrée : enregistrer et passer au suivant.
+- **Saisie protégée** : quitter une fiche modifiée propose de la mettre de côté (brouillon de l'assistant, rien
+  d'appliqué), d'abandonner ou de rester. Dans l'assistant, les flèches d'étapes et de tomes sont distinctes.
+- **Saisie directe** depuis la fiche : éditeur, année, pages, résumé, catégories (sélection multiple), titre…
+- **« Compléter les fiches de cette série »** : les tomes dans l'ordre avec leur complétude, « Tome 5 / 18 — Fiche
+  complète à 67 % », champs prioritaires, « Enregistrer | Enregistrer et suivant | Ignorer ce tome » ; le même
+  parcours pour les notices d'une sélection ou d'un filtre.
+- Séries : flèches de la frise, visionneuse des couvertures dans l'ordre, navigation de série en série depuis la liste
+  avec son filtre.
+
+### Tous les exemplaires
+
+- Nouvelle page, dans le menu Collection et depuis le catalogue, les étagères et chaque carte de notice : une carte ou
+  une ligne **par exemplaire physique** ; deux exemplaires d'un même livre sont deux entrées.
+- Grille : couverture, titre, auteur, série et tome, code-barres, inventaire, emplacement, disponibilité, état
+  physique, statut et complétude du carnet, complétude de la notice, signaux d'entretien ; actions vers la fiche de
+  l'exemplaire, son carnet, « Compléter le carnet » et l'assistant de la notice, selon les droits.
+- Tableau dense : colonnes triables, colonnes facultatives à masquer, titre fixe au défilement horizontal, une carte
+  par ligne sur téléphone ; pagination stable.
+- Statistiques de la sélection (ou de tout le fonds) : carnets jamais commencés, brouillons, carnets validés, contrôles
+  à actualiser, entretien nécessaire, **couverture des contrôles** et **remplissage moyen des carnets**, distincts.
+- Filtres enregistrés, propres à chaque compte ; l'adresse garde toute la sélection ; « Retour à la liste » depuis la
+  fiche ou le carnet d'un exemplaire.
+
+### Filtres avancés
+
+- Un panneau partagé par le catalogue et les exemplaires, en quatre groupes repliables : notice, exemplaire physique,
+  carnet d'état, complétude. **ET entre les familles, OU entre les valeurs d'une même famille** ; pastilles retirables
+  une à une ; filtres rapides (à compléter, sans contrôle physique, à nettoyer, à réparer, sans couverture,
+  informations à vérifier).
+- Sur le catalogue des notices, les filtres d'exemplaire portent sur **un même exemplaire** : « disponible » et « à
+  nettoyer » ne désignent jamais deux livres différents de la même œuvre.
+- L'ancien champ « État », la disponibilité, les décisions d'entretien et les constats du carnet restent des familles
+  distinctes. Les exemplaires perdus ou retirés n'apparaissent que s'ils sont choisis.
+- Sans le droit de voir le carnet d'état, ses familles, colonnes, tris et statistiques n'existent pas pour le serveur.
+
+### Complétude du carnet d'état
+
+- Une mesure par exemplaire, distincte de la complétude de la notice : évaluation, état général, examen du livre,
+  anomalies documentées (sans objet s'il n'y en a pas), informations obligatoires d'un retour, validation. Photos
+  facultatives. C'est un remplissage, jamais une note de l'état du livre.
+- Statuts : jamais contrôlé, brouillon en cours, données manquantes, à actualiser (plus de 24 mois, ou entretien
+  postérieur au constat), constat ancien mais valide (plus de 12 mois), constat validé. Un livre jamais contrôlé n'est
+  jamais dit « sans défaut ».
+- Sur la page d'état d'un exemplaire : le pourcentage, ses étapes et « Compléter le carnet ».
+
+### Couvertures
+
+- Séries : une bande de miniatures des tomes dans leur ordre (numéro, exemplaires multiples, manquants confirmés,
+  numéros à vérifier, plusieurs éditions), limitée aux premiers tomes avec un lien vers la suite ; dans la page de la
+  série, une grille de couvertures avec la gestion des tomes, la liste détaillée et la frise.
+- Étagères : la couverture de l'**édition de l'exemplaire** sur son dos, sous une plaque de titre à la couleur de
+  repérage ; option « Couvertures illustrées / Dos classiques », gardée par le navigateur ; mode Rangement et
+  glisser-déposer inchangés.
+- Aperçu agrandi au survol, au focus du clavier (Échap le referme) ou par un appui long au toucher.
+- Miniatures adaptées (200 pixels), dérivées des couvertures déjà enregistrées à la première demande puis gardées ;
+  aucune image extérieure n'est téléchargée à l'affichage.
+
+### Cartes du catalogue
+
+- Complétude de la fiche, carnets « contrôlés / exemplaires » (jamais un 100 % de l'œuvre pour un seul exemplaire
+  contrôlé), exemplaires non contrôlés, à nettoyer ou à réparer, accès direct à leurs exemplaires.
+
+### Limites connues
+
+Acceptées pour cette version et inscrites pour une version ultérieure :
+
+- un même type d'anomalie ne figure qu'une fois par envoi : deux déchirures de gravités différentes se déclarent en
+  deux envois (ou en une seule anomalie, avec ses pages « 12, 47 »), qui rejoignent le même brouillon ;
+- la photo d'une anomalie qui couvre plusieurs parties est rattachée à la première d'entre elles ; d'autres photos
+  s'ajoutent ensuite depuis « Photographies » ;
+- au doigt, le recentrage par deux tapes se fait sur le fond, pas sur une partie du livre (deux tapes sur une partie la
+  choisissent puis la retirent) ; les vues prédéfinies, « Réinitialiser » et le clavier restent disponibles.
+
 ## 1.4.0
 
 **Carnet d'état physique et catalogage avancé.** Cette version réunit le carnet d'état physique des livres (prévu en

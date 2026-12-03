@@ -1,0 +1,13 @@
+{% extends layout %}
+{% from "components/buttons.html" import link_button %}
+{% from "components/icons.html" import icon %}
+{% block title %}{{ _("Sélection") }} — biblyO{% endblock %}
+{% block content %}
+<section class="card" aria-labelledby="titre-page">
+  <div class="card-h"><h1 id="titre-page" tabindex="-1">{{ _("Sélection") }}</h1></div>
+  <div class="card-b">
+    <div class="callout m-due" role="alert">{{ icon("alert", 18) }}<div>{{ message }}</div></div>
+    <div class="form-actions">{{ link_button(_("Revenir à la liste"), back, "p") }}</div>
+  </div>
+</section>
+{% endblock %}

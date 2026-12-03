@@ -1,7 +1,10 @@
 {% extends layout %}
 {% from "components/catalogue.html" import crumbs %}
+{% from "catalogue/fragments/tomes.html" import volume_nav %}
 {% block title %}{{ _("Assistant de saisie") }} — {{ notice.title }} — biblyO{% endblock %}
 {% block content %}
 {{ crumbs([(_("Catalogue"), "/catalogue"), (notice.title, "/catalogue/notices/" ~ notice.id), (_("Assistant de saisie"), "")]) }}
+{# Deux navigations distinctes (L11-N3) : ici, de tome en tome ; dans l'assistant, d'étape en étape. #}
+{{ volume_nav(tomes, _("Tomes de la série : changer de tome")) }}
 <section class="card wiz-page" id="assistant-corps">{% include "catalogue/fragments/assistant.html" %}</section>
 {% endblock %}

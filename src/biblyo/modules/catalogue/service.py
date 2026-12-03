@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
@@ -21,10 +22,10 @@ from biblyo.core.errors import BusinessError, FormErrors
 from biblyo.core.i18n import _
 from biblyo.core.ids import new_public_id
 from biblyo.core.isbn import Isbn, parse_isbn, split_list
-from biblyo.core.media import StoredImage, store_image
+from biblyo.core.media import StoredImage, digest_of_name, store_image, variant_names
 from biblyo.core.models import AuditEntry
 from biblyo.core.text import normalize, sort_name, split_terms, title_sort
-from biblyo.modules.catalogue import metadata, search
+from biblyo.modules.catalogue import heritage, metadata, search
 from biblyo.modules.catalogue import repository as repo
 from biblyo.modules.catalogue.models import (
     Agent,
@@ -43,11 +44,9 @@ from biblyo.modules.catalogue.models import (
     Section,
     Series,
     SeriesExpectedVolume,
-    Tag,
     Work,
     WorkContributor,
     WorkSeries,
-    WorkTag,
 )
 from biblyo.modules.catalogue.rules import (
     ACTIVE_COPY_EXCLUDED,
@@ -362,19 +361,9 @@ def _collection_id(session: Session, name: str, publisher_id: int | None) -> int
     return collection.id
 
 
-def _replace_tags(session: Session, work_id: int, kind: str, text: str) -> None:
-    current = select(Tag.id).where(Tag.kind == kind)
-    session.execute(delete(WorkTag).where(WorkTag.work_id == work_id, WorkTag.tag_id.in_(current)))
-    for label in split_terms(text):
-        key = normalize(label)
-        if not key:
-            continue
-        tag = session.scalar(select(Tag).where(Tag.kind == kind, Tag.label_norm == key))
-        if tag is None:
-            tag = Tag(kind=kind, label=label, label_norm=key, created_at=now_iso())
-            session.add(tag)
-            session.flush()
-        session.add(WorkTag(work_id=work_id, tag_id=tag.id))
+def _replace_tags(session: Session, work_id: int, kind: str, text: str, *, sync: bool = True) -> None:
+    """Les étiquettes **propres** de la notice pour ce type ; celles héritées de la série restent (complément L11)."""
+    heritage.write_own_tags(session, work_id, kind, split_terms(text), sync=sync)
 
 
 def _set_identifiers(session: Session, edition_id: int, parsed: list[Isbn], user_id: int | None = None) -> None:
@@ -438,6 +427,7 @@ def _attach_series(session: Session, work_id: int, title: str, volume: Volume) -
     if not label:
         if current is not None:
             session.delete(current)
+            heritage.sync_works(session, [work_id])  # hors série : la notice garde ce qu'elle avait, en propre
         return
     key = normalize(label)
     series = session.scalar(select(Series).where(Series.title_norm == key))
@@ -470,6 +460,7 @@ def _attach_series(session: Session, work_id: int, title: str, volume: Volume) -
         session.add(current)
     current.volume_number = volume.number
     current.volume_label = volume.label
+    heritage.sync_works(session, [work_id])  # un tome qui rejoint une série en reçoit le public et les catégories
 
 
 # --- Notices ----------------------------------------------------------------------------------------------------------
@@ -543,9 +534,10 @@ def create_notice(
 
 
 def _write_tags(session: Session, work_id: int, content: ContentInput) -> None:
-    _replace_tags(session, work_id, "category", content.categories)
-    _replace_tags(session, work_id, "genre", content.genres)
-    _replace_tags(session, work_id, "keyword", content.keywords)
+    _replace_tags(session, work_id, "category", content.categories, sync=False)
+    _replace_tags(session, work_id, "genre", content.genres, sync=False)
+    _replace_tags(session, work_id, "keyword", content.keywords, sync=False)
+    heritage.sync_works(session, [work_id])
 
 
 def apply_identity(session: Session, work: Work, data: IdentityInput, user_id: int | None) -> None:
@@ -562,7 +554,12 @@ def apply_identity(session: Session, work: Work, data: IdentityInput, user_id: i
     work.original_title = _clean(data.original_title)
     work.document_type_id = data.document_type_id  # type: ignore[assignment]  # validé ci-dessus
     work.section_id = data.section_id
-    work.audience = data.audience or None
+    # Public hérité de la série (complément L11) : un champ vide ou la même valeur le gardent ; une autre valeur en
+    # fait une exception. Un public vide ou égal à celui de la série redevient hérité (`heritage.sync_works`).
+    if not (work.audience_inherited and data.audience in ("", work.audience)):
+        work.audience = data.audience or None
+        work.audience_inherited = False
+    heritage.sync_works(session, [work.id])
     _replace_work_contributors(session, work.id, data.contributors)
     _touch_work(work, user_id)
     after_change(session, work)
@@ -1023,7 +1020,7 @@ def purge_media(
         staged: list[str] = []
         if media_dir.is_dir():
             for path in sorted(media_dir.glob("*.webp")):
-                digest = path.name.split(".")[0].removesuffix("-v")
+                digest = digest_of_name(path.name) or path.name
                 if digest not in known and moment - path.stat().st_mtime > STAGED_FILE_HOURS * 3600:
                     staged.append(path.name)
         removed = [m.sha256 for m in unused]
@@ -1031,7 +1028,7 @@ def purge_media(
             for media in unused:
                 session.delete(media)
             for digest in removed:
-                for name in (f"{digest}.webp", f"{digest}-v.webp"):
+                for name in variant_names(digest):
                     (media_dir / name).unlink(missing_ok=True)
             for name in staged:
                 (media_dir / name).unlink(missing_ok=True)
@@ -1087,7 +1084,7 @@ def withdraw_media(
         )
         if apply:
             session.delete(media)  # l'historique garde ses lignes ; leurs liens vers l'image deviennent vides
-            for name in (f"{digest}.webp", f"{digest}-v.webp"):
+            for name in variant_names(digest):
                 (media_dir / name).unlink(missing_ok=True)
             audit.record(
                 session,
@@ -1394,7 +1391,7 @@ MAX_SAVED_SEARCHES = 50
 MAX_SEARCH_NAME = 60
 
 
-def save_search(database: Database, user_id: int, name: str, criteria: dict[str, str]) -> None:
+def save_search(database: Database, user_id: int, name: str, criteria: dict[str, Any]) -> None:
     """Un nom déjà pris par ce compte voit ses critères remplacés : enregistrer à nouveau, c'est mettre à jour."""
     label = _clean(name)
     if not label:

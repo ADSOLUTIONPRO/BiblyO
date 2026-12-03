@@ -27,10 +27,15 @@ MIN_SIDE = 32
 MAX_SIDE = 12_000
 STORED_SIDE = 1600
 THUMBNAIL_SIDE = 320
+#: Miniature des listes (couvertures d'une série, dos des étagères, exemplaires) : dérivée de la vignette à la première
+#: demande, puis gardée. Une bande de 20 couvertures pèse ainsi quelques dizaines de kilo-octets, pas des centaines.
+MINI_SIDE = 200
 QUALITY = 85
 ACCEPTED_FORMATS = ("JPEG", "PNG", "WEBP")
 STORED_MIME = "image/webp"
-_FILE_NAME = re.compile(r"^(?P<digest>[0-9a-f]{64})(?P<thumbnail>-v)?\.webp$")
+_FILE_NAME = re.compile(r"^(?P<digest>[0-9a-f]{64})(?P<variant>-v|-m)?\.webp$")
+#: Suffixes des fichiers d'une image rangée : l'image, sa vignette, sa miniature (dérivée, régénérable).
+VARIANTS = ("", "-v", "-m")
 
 
 class InvalidImage(BusinessError):
@@ -74,6 +79,12 @@ def _decode(image: Image.Image) -> Image.Image:
         raise InvalidImage(_("Ce fichier est abîmé ou incomplet.")) from exc
 
 
+def check_image(data: bytes) -> None:
+    """Les contrôles de `store_image`, sans rien enregistrer : pour refuser un envoi entier avant d'écrire quoi que ce
+    soit (une déclaration d'anomalies et ses photos, par exemple)."""
+    _decode(_open(data))
+
+
 def _encode(image: Image.Image, side: int) -> bytes:
     resized = image.copy()
     resized.thumbnail((side, side), Image.Resampling.LANCZOS)
@@ -113,9 +124,46 @@ def preview_webp(data: bytes, side: int = THUMBNAIL_SIDE) -> bytes:
     return _encode(_decode(_open(data)), side)
 
 
+def variant_names(digest: str) -> tuple[str, ...]:
+    """Les fichiers d'une image rangée, miniature dérivée comprise : ceux à effacer ensemble."""
+    return tuple(f"{digest}{suffix}.webp" for suffix in VARIANTS)
+
+
+def digest_of_name(name: str) -> str | None:
+    """L'empreinte d'un fichier rangé (« <empreinte>-m.webp » → « <empreinte> »), ou rien pour un autre nom."""
+    match = _FILE_NAME.match(name)
+    return match.group("digest") if match else None
+
+
+def _miniature(directory: Path, digest: str) -> Path | None:
+    """La miniature, dérivée de la vignette (ou de l'image) la première fois qu'on la demande, puis gardée. Tirée d'un
+    fichier que biblyO a lui-même réencodé : aucune image extérieure, aucun appel réseau, rien de recalculé ensuite."""
+    target = directory / f"{digest}-m.webp"
+    if target.is_file():
+        return target
+    for source in (directory / f"{digest}-v.webp", directory / f"{digest}.webp"):
+        if not source.is_file():
+            continue
+        try:
+            with Image.open(source, formats=("WEBP",)) as image:
+                image.load()
+                data = _encode(image.convert("RGBA" if image.mode in ("RGBA", "LA", "PA") else "RGB"), MINI_SIDE)
+        except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+            return None
+        _write_atomically(target, data)
+        return target
+    return None
+
+
 def resolve_media_path(directory: Path, name: str) -> Path | None:
-    """Chemin d'un fichier d'après son nom public. Tout autre nom est refusé : aucun chemin arbitraire."""
-    if not _FILE_NAME.match(name):
+    """Chemin d'un fichier d'après son nom public. Tout autre nom est refusé : aucun chemin arbitraire. Une miniature
+    absente est dérivée de l'image rangée (cache) ; jamais pour une image que biblyO n'a pas déjà."""
+    match = _FILE_NAME.match(name)
+    if not match:
         return None
     path = directory / name
-    return path if path.is_file() else None
+    if path.is_file():
+        return path
+    if match.group("variant") == "-m":
+        return _miniature(directory, match.group("digest"))
+    return None

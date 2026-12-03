@@ -19,7 +19,17 @@ from biblyo.core.errors import BusinessError
 from biblyo.core.i18n import _
 from biblyo.core.text import normalize
 from biblyo.modules.catalogue import search
-from biblyo.modules.catalogue.models import Collection, DocumentType, Edition, Publisher, Section, Tag, Work, WorkTag
+from biblyo.modules.catalogue.models import (
+    Collection,
+    DocumentType,
+    Edition,
+    Publisher,
+    Section,
+    SeriesTag,
+    Tag,
+    Work,
+    WorkTag,
+)
 
 MAX_LABEL = 200
 PAGE_SIZE = 100
@@ -279,9 +289,18 @@ def set_active(database: Database, kind: Kind, item_id: int, active: bool, user_
 def _merge_tags(session: Session, source_id: int, target_id: int) -> tuple[list[int], int]:
     affected = _works_with_tag(session, source_id)
     both = select(WorkTag.work_id).where(WorkTag.tag_id == target_id)
-    # Une œuvre qui porte déjà les deux étiquettes n'en garde qu'une : l'association demeure, sans doublon.
+    # Une œuvre qui porte déjà les deux étiquettes n'en garde qu'une : l'association demeure, sans doublon. Si l'une
+    # des deux était propre à la notice, celle qui reste l'est aussi (complément L11 : le propre l'emporte).
+    own_source = select(WorkTag.work_id).where(WorkTag.tag_id == source_id, WorkTag.inherited == False)  # noqa: E712
+    session.execute(
+        update(WorkTag).where(WorkTag.tag_id == target_id, WorkTag.work_id.in_(own_source)).values(inherited=False)
+    )
     session.execute(delete(WorkTag).where(WorkTag.tag_id == source_id, WorkTag.work_id.in_(both)))
     session.execute(update(WorkTag).where(WorkTag.tag_id == source_id).values(tag_id=target_id))
+    # Les catégories des séries suivent la fusion de la même façon.
+    with_target = select(SeriesTag.series_id).where(SeriesTag.tag_id == target_id)
+    session.execute(delete(SeriesTag).where(SeriesTag.tag_id == source_id, SeriesTag.series_id.in_(with_target)))
+    session.execute(update(SeriesTag).where(SeriesTag.tag_id == source_id).values(tag_id=target_id))
     session.delete(session.get(Tag, source_id))
     return affected, len(affected)
 

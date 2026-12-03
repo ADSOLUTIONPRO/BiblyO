@@ -48,7 +48,7 @@ from biblyo.core.ids import new_public_id
 from biblyo.core.isbn import parse_isbn
 from biblyo.core.settings_store import get_setting
 from biblyo.core.text import normalize, sort_name, title_sort
-from biblyo.modules.catalogue import metadata, search
+from biblyo.modules.catalogue import heritage, metadata, search
 from biblyo.modules.catalogue.models import (
     Agent,
     Collection,
@@ -737,6 +737,7 @@ class _Writer:
     def _derived(self) -> None:
         """Complétude et index de recherche, dans la même transaction que les œuvres."""
         work_ids = sorted(self.works.ids.values())
+        heritage.sync_works(self.session, work_ids)  # complément L11 : les tomes reçoivent ce que leur série porte
         for work_id in work_ids:
             work = self.session.get(Work, work_id)
             assert work is not None

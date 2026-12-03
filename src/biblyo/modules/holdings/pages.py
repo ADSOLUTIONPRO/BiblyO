@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from biblyo.modules.catalogue import search
-from biblyo.modules.catalogue.models import COPY_CODE, Copy, DocumentType, Edition, Series, Work, WorkSeries
+from biblyo.modules.catalogue.models import COPY_CODE, Copy, DocumentType, Edition, MediaFile, Series, Work, WorkSeries
 from biblyo.modules.catalogue.rules import ACTIVE_COPY_EXCLUDED, format_volume
 from biblyo.modules.holdings import availability, drawing, rules
 from biblyo.modules.holdings import repository as repo
@@ -33,12 +33,13 @@ def spine_facts(session: Session, location_ids: Sequence[int]) -> dict[int, list
         select(Copy.id, Copy.location_id, Copy.shelf_position, Copy.status, Copy.call_number)
         .add_columns(Work.title, DocumentType.code, Edition.page_count, Series.title)
         .add_columns(WorkSeries.volume_number, WorkSeries.volume_label)
-        .add_columns(Copy.condition, Copy.barcode, Copy.version)
+        .add_columns(Copy.condition, Copy.barcode, Copy.version, MediaFile.sha256)
         .join(Edition, Edition.id == Copy.edition_id)
         .join(Work, Work.id == Edition.work_id)
         .join(DocumentType, DocumentType.id == Work.document_type_id)
         .outerjoin(WorkSeries, (WorkSeries.work_id == Work.id) & WorkSeries.is_primary.is_(True))
         .outerjoin(Series, Series.id == WorkSeries.series_id)
+        .outerjoin(MediaFile, MediaFile.id == Edition.cover_media_id)  # la couverture de l'édition de cet exemplaire
         .where(Copy.location_id.in_(list(location_ids)), Copy.shelf_position.is_not(None))
         .order_by(Copy.location_id, Copy.shelf_position)
     )
@@ -48,7 +49,7 @@ def spine_facts(session: Session, location_ids: Sequence[int]) -> dict[int, list
     day = availability.today().isoformat()
     for row in rows:
         copy_id, location_id, position, status, call, title, kind, pages, series, number, label = row[:11]
-        state, code, version = row[11:]
+        state, code, version, cover = row[11:]
         found[location_id].append(
             SpineFacts(
                 copy_id=copy_id,
@@ -66,6 +67,7 @@ def spine_facts(session: Session, location_ids: Sequence[int]) -> dict[int, list
                 version=version,
                 due_on=out[copy_id].due_on if copy_id in out else None,
                 overdue=copy_id in out and out[copy_id].due_on < day,
+                cover=cover,
             )
         )
     return found

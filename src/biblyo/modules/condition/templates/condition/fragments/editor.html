@@ -1,9 +1,11 @@
-{# Un constat : éditable tant qu'il est brouillon (livre cliquable, anomalies, photos, état général), figé ensuite.
-   Sert la page, et la fenêtre du comptoir (départ, retour). Toutes les actions renvoient ce même bloc. #}
+{# Un constat : éditable tant qu'il est brouillon (livre en 3D, déclaration, anomalies, photos, état général), figé
+   ensuite. Le seul éditeur : il sert la page d'un constat et les fenêtres du comptoir (départ) et des retours. Toutes
+   les actions renvoient ce même bloc. #}
 {% from "components/buttons.html" import button, link_button %}
 {% from "components/feedback.html" import alert, badge %}
 {% from "components/icons.html" import icon %}
-{% from "condition/fragments/book.html" import book as draw, finding_text, photos %}
+{% from "condition/fragments/book.html" import finding_text, photos %}
+{% from "condition/fragments/book3d.html" import book3d %}
 {% set r = report %}
 {% set target = "#cond-editeur-" ~ r.id %}
 <div id="cond-editeur-{{ r.id }}" class="stack cond-editor" data-cond-editor="{{ r.id }}">
@@ -15,6 +17,9 @@
     <p class="m0 row gap-xs">{{ badge(r.overall_label, r.overall_badge) }}{% if r.draft %}{{ badge(_("Brouillon"), "info", dot=False) }}{% else %}{{ badge(_("Validé"), "ok", dot=False) }}{% endif %}{% if r.needs_inspection %}{{ badge(_("Inspection à faire"), "late", dot=False) }}{% endif %}</p>
   </div>
   {% if errors.get("constat") %}{{ alert(errors.get("constat"), "late") }}{% endif %}
+  {# L'ajout d'une anomalie à l'unité (contrat de l'éditeur L9, sans écran) : ses refus sont dits ici. #}
+  {% for key in ("anomalie", "zone", "position", "gravite", "page") if errors.get(key) and not decl.errors %}{{ alert(errors[key], "late") }}{% endfor %}
+  {% if notice %}<div class="cond-notice" data-cond-notice tabindex="-1">{{ alert(notice, "ok") }}</div>{% endif %}
   {% if r.revision > 1 %}{{ alert(_("Révision n° {n} d’un constat validé. Motif : {m}").format(n=r.revision, m=r.revision_reason), "due") }}{% endif %}
   {% if r.superseded %}{{ alert(_("Ce constat a été corrigé : une révision plus récente le remplace. Il reste lisible tel qu’il a été validé."), "info") }}{% endif %}
   {% if not r.draft %}<p class="m0 b">{{ r.headline }}</p>{% endif %}
@@ -22,11 +27,12 @@
   {# Référence : le départ du prêt, sinon le dernier état regardé. Jamais « inchangé » sans référence. #}
   <p class="small m0">{{ icon("info", 14) }} {{ comparison.reference_label }}{% if reference %} : {{ reference.overall_label }}, {{ _("le {d}").format(d=reference.observed_at | datetime_short) }}, {{ ngettext("%(num)d anomalie connue", "%(num)d anomalies connues", reference.active | length) }}{% endif %}.</p>
 
-  <div class="cond-layout">
-    <div>{{ draw(book, _("Vues du livre")) }}</div>
+  {% if editable %}
+  {% include "condition/fragments/declare.html" %}
+  {% else %}
+  <div class="cond-layout cond-layout-3d">
+    <div class="min0">{{ book3d(decl) }}</div>
     <div class="cond-panel" id="cond-panel-{{ r.id }}" aria-live="polite">
-      {% if editable %}{% include "condition/fragments/panel.html" %}
-      {% else %}
       {% if comparison.groups %}
       {% for code, label, items in comparison.groups %}
       <div class="cond-group g-{{ code }} mt-s"><h3 class="m0 small">{{ label }}</h3>
@@ -36,11 +42,11 @@
       {% elif r.unchanged %}<p class="m0">{{ _("Aucun changement par rapport au constat de référence.") }}</p>
       {% else %}<p class="m0 muted">{{ _("Aucune anomalie dans ce constat.") }}</p>{% endif %}
       {% if r.comment %}<p class="m0 mt-s"><b>{{ _("Commentaire") }}</b> : {{ r.comment }}</p>{% endif %}
-      {% endif %}
     </div>
   </div>
+  {% endif %}
 
-  <section aria-labelledby="cond-liste-{{ r.id }}">
+  <section id="anomalies-{{ r.id }}" aria-labelledby="cond-liste-{{ r.id }}">
     <h3 class="m0" id="cond-liste-{{ r.id }}">{{ _("Anomalies de ce constat") }}</h3>
     {% if r.findings %}
     <ul class="plain-list cond-list mt-xs">
@@ -71,7 +77,7 @@
       </li>
       {% endfor %}
     </ul>
-    {% else %}<p class="muted m0">{{ _("Aucune anomalie.") }}{% if editable %} {{ _("Cliquez sur une partie du livre pour en déclarer une.") }}{% endif %}</p>{% endif %}
+    {% else %}<p class="muted m0">{{ _("Aucune anomalie.") }}{% if editable %} {{ _("Choisissez une partie du livre pour en déclarer une.") }}{% endif %}</p>{% endif %}
     {{ photos(r.photos | selectattr("lineage", "none") | list, _("Photo du constat")) }}
   </section>
 
@@ -126,7 +132,7 @@
       <label class="check"><input type="checkbox" name="reparation" value="1"><span>{{ _("Nécessite une réparation") }}</span></label>
       {{ button(_("Enregistrer le retour avec ce constat"), "p", "ret", type="submit") }}</form>
     {% else %}
-    <form method="post" action="/etat/constats/{{ r.id }}/valider"><input type="hidden" name="_csrf" value="{{ csrf_token }}">{{ button(_("Valider le constat"), "p", "check", type="submit") }}</form>
+    <form method="post" action="/etat/constats/{{ r.id }}/valider"><input type="hidden" name="_csrf" value="{{ csrf_token }}">{% if retour %}<input type="hidden" name="retour" value="{{ retour }}">{% endif %}{{ button(_("Valider le constat"), "p", "check", type="submit") }}</form>
     {% endif %}
     <form method="post" action="/etat/constats/{{ r.id }}/abandonner"{% if mode in ("pret", "retour") %} hx-post="/etat/constats/{{ r.id }}/abandonner" hx-swap="none"{% endif %}><input type="hidden" name="_csrf" value="{{ csrf_token }}">{{ button(_("Abandonner le brouillon"), "g", "trash", type="submit") }}</form>
   </div>

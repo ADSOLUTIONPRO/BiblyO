@@ -1,6 +1,7 @@
-{# Au comptoir, sous chaque livre : son dernier état connu, et le constat de départ en un clic. La décision voyage
-   dans le formulaire du comptoir (`etat_<exemplaire>`) ; elle est revérifiée au serveur, et le constat est validé
-   avec le prêt, dans la même transaction. #}
+{# Au comptoir, sous chaque livre : son dernier état connu, et deux niveaux de contrôle au départ. Contrôle rapide :
+   « État vérifié, inchangé » ; contrôle détaillé : la déclaration simplifiée et le livre en 3D, dans la fenêtre. La
+   décision voyage dans le formulaire du comptoir (`etat_<exemplaire>`) ; elle est revérifiée au serveur, et le constat
+   est validé explicitement avec le prêt (« Confirmer le prêt »), dans la même transaction. #}
 {% from "components/feedback.html" import badge %}
 {% from "components/icons.html" import icon %}
 {% set c = line.condition %}
@@ -9,14 +10,14 @@
   <span class="small grow min0">{{ icon("eye", 14) }}
     {% if c.reference %}<b>{{ c.reference.overall_label }}</b>{% if c.reference.active %} · {{ ngettext("%(num)d anomalie connue", "%(num)d anomalies connues", c.reference.active | length) }}{% endif %} <span class="muted">({{ _("constat du {d}").format(d=c.reference.observed_at | datetime_short) }})</span>
     {% else %}{{ _("Aucun constat d’état") }}{% if c.legacy %} <span class="muted">· {{ _("fiche : {e}").format(e=c.legacy) }}</span>{% endif %}{% endif %}
-    {% if c.decision %}<span class="block">{{ icon("check", 14) }} <b>{{ c.decision_label }}</b></span>{% elif c.required %}<span class="block">{{ badge(_("Constat de départ à faire"), "due", dot=False) }}</span>{% endif %}
+    {% if c.decision %}<span class="block">{{ icon("check", 14) }} <b>{{ c.decision_label }}</b> <span class="muted">· {{ _("validé à la confirmation du prêt") }}</span></span>{% elif c.required %}<span class="block">{{ badge(_("Constat de départ à faire"), "due", dot=False) }}</span>{% endif %}
   </span>
   {% if c.decision %}
   <button type="submit" class="btn btn-g btn-sm" name="etat_effacer" value="{{ line.copy_id }}" hx-post="/comptoir/etat" formaction="/comptoir/etat">{{ _("Changer") }}</button>
   {% elif c.can_record %}
   {% if c.reference %}<button type="submit" class="btn btn-s btn-sm" name="etat_choix" value="{{ line.copy_id }}|unchanged" hx-post="/comptoir/etat" formaction="/comptoir/etat">{{ icon("check", 14) }}<span>{{ _("État vérifié, inchangé") }}</span></button>
   {% else %}<button type="submit" class="btn btn-s btn-sm" name="etat_choix" value="{{ line.copy_id }}|none:good" hx-post="/comptoir/etat" formaction="/comptoir/etat">{{ icon("check", 14) }}<span>{{ _("Vérifié : aucune anomalie") }}</span></button>{% endif %}
-  <button type="button" class="btn btn-s btn-sm" hx-post="/etat/comptoir/{{ line.copy_id }}" hx-target="#etat-dialogue-corps" hx-swap="innerHTML" hx-include="this" data-cond-open-dialog>{{ icon("plus", 14) }}<span>{{ _("Ajouter une anomalie, une photo") }}</span></button>
+  <button type="button" class="btn btn-s btn-sm" hx-post="/etat/comptoir/{{ line.copy_id }}" hx-target="#etat-dialogue-corps" hx-swap="innerHTML" hx-include="this" data-cond-open-dialog>{{ icon("edit", 14) }}<span>{{ _("Contrôle détaillé") }}</span></button>
   {% if c.reference %}<a class="btn btn-g btn-sm" href="/etat/constats/{{ c.reference.id }}" target="_blank" rel="noopener">{{ _("Voir le dernier constat") }}</a>{% endif %}
   {% if c.can_skip %}
   <span class="row gap-xs"><label class="sr" for="etat-motif-{{ line.copy_id }}">{{ _("Motif d’un départ sans contrôle") }}</label>

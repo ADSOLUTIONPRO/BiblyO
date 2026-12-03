@@ -22,7 +22,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from biblyo.core.models_base import TABLE_OPTIONS, Base, IntBool
 
-from .catalog import CHANGES, FAMILIES, OVERALL, REPORT_KINDS, RETURN_OUTCOMES, SEVERITIES, SKIP_REASONS
+from .catalog import CHANGES, FAMILIES, FOLLOW_UPS, OVERALL, REPORT_KINDS, RETURN_OUTCOMES, SEVERITIES, SKIP_REASONS
 
 
 def _in(values: dict[str, str]) -> str:
@@ -119,6 +119,7 @@ class ConditionFinding(Base):
     __table_args__ = (
         CheckConstraint(f"severity IN ({_in(SEVERITIES)})", name="severity_values"),
         CheckConstraint(f"change IN ({_in(CHANGES)})", name="change_values"),
+        CheckConstraint(f"follow_up IN ({_in(FOLLOW_UPS)})", name="follow_up_values"),
         Index("ux_condition_findings_lineage", "report_id", "lineage", unique=True),
         Index("ix_condition_findings_lineage", "lineage"),
         TABLE_OPTIONS,
@@ -143,6 +144,9 @@ class ConditionFinding(Base):
     comment: Mapped[str | None] = mapped_column(Text)
     lineage: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[str] = mapped_column(Text, nullable=False)
+    #: Révision 0018 (L11-O) : la suite choisie à la déclaration (« À surveiller », « Réparable », « À nettoyer »).
+    #: Vide pour une anomalie reprise d'un constat précédent : la décision d'entretien a déjà été prise.
+    follow_up: Mapped[str | None] = mapped_column(Text)
 
 
 class ConditionPhoto(Base):

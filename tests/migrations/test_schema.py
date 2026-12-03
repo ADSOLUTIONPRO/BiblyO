@@ -21,6 +21,8 @@ EXPECTED_TABLES = {
     "catalogue_drafts",  # 0016
     "copy_care_decisions",  # 0016
     "edition_identifier_statuses",  # 0016
+    "series_tags",  # 0017 : informations communes des séries
+    "catalogue_runs",  # 0017 : parcours « Enregistrer et suivant »
     "condition_defect_types",  # 0015 : carnet d'état
     "condition_reports",
     "condition_findings",

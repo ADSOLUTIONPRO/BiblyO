@@ -8,7 +8,10 @@
 {% from "components/availability.html" import copy_badge, work_summary %}
 {% from "catalogue/fragments/fields.html" import identity_fields, series_fields, content_fields, edition_fields, edition_profile_fields %}
 {% from "catalogue/fragments/metadata.html" import quality_panel, dates_section, identifiers_section with context %}
+{% from "catalogue/fragments/tomes.html" import volume_nav %}
+{% from "components/forms.html" import select as select_field %}
 {% set base = "/catalogue/notices/" ~ notice.id %}
+{% set direct_ok = can("catalogue.edit") and not notice.is_archived %}
 {% macro section_card(key, title, editable=True, extra="") %}
 <section class="card" id="sec-{{ key }}" aria-labelledby="titre-{{ key }}">
   <div class="card-h">
@@ -30,12 +33,87 @@
 </form>
 {%- endmacro %}
 {% macro people(items) %}{% for person in items %}{{ person.name }}{% if person.dates %} ({{ person.dates }}){% endif %}, {{ person.role_label | lower }}{% if not loop.last %} · {% endif %}{% endfor %}{% endmacro %}
+{#- Saisie directe (L11-N4) : la valeur se modifie là où on la lit, sans ouvrir de page. Même enregistrement que la
+    fiche compacte : les autres champs ne bougent pas, et une fiche modifiée entre-temps est refusée. -#}
+{% macro direct(name, label, value, kind="text", wide=False, mono=False, edition_id=0) %}
+<div{% if wide %} class="wide"{% endif %}>
+  <dt>{{ label }}</dt>
+  <dd>
+  {% if direct_ok %}
+  <details class="dx">
+    <summary class="dx-v" title="{{ _('Modifier « %(champ)s »', champ=label) }}">{% if value %}{% if mono %}<span class="mono">{{ value }}</span>{% else %}{{ value }}{% endif %}{% else %}<span class="none">{{ _("Non renseigné") }}</span>{% endif %}<span class="dx-ic">{{ icon("edit", 13) }}<span class="sr">{{ _("Modifier") }}</span></span></summary>
+    <form class="dx-f" method="post" action="{{ base }}/champ" novalidate>
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <input type="hidden" name="champ" value="{{ name }}">
+      <input type="hidden" name="version" value="{{ notice.version }}">
+      <input type="hidden" name="version_edition" value="{{ edition.version }}">
+      <input type="hidden" name="edition_id" value="{{ edition_id or edition.id }}">
+      <label class="sr" for="dx-{{ name }}">{{ label }}</label>
+      {% if kind == "long" %}<textarea class="in dx-in" id="dx-{{ name }}" name="valeur" rows="5">{{ value }}</textarea>
+      {% elif kind == "year" %}<input class="in dx-in dx-short" id="dx-{{ name }}" name="valeur" value="{{ value }}" inputmode="numeric" maxlength="4">
+      {% elif kind == "tags" %}
+        {% if name == "categories" and direct_options %}
+        <fieldset class="dx-tags"><legend class="sr">{{ _("Catégories existantes") }}</legend>
+          {% for _id, option in direct_options %}<label class="fc-o"><input type="checkbox" name="choix" value="{{ option }}"{% if option in notice.own_categories %} checked{% endif %}><span>{{ option }}</span></label>{% endfor %}
+        </fieldset>
+        <input class="in dx-in" id="dx-{{ name }}" name="valeur" value="" placeholder="{{ _('Nouvelle catégorie, séparées par des virgules') }}" list="liste-dx-{{ name }}" autocomplete="off" hx-get="/catalogue/suggestions/categories" hx-trigger="input changed delay:200ms" hx-target="#liste-dx-{{ name }}" hx-swap="innerHTML"><datalist id="liste-dx-{{ name }}"></datalist>
+        {% else %}
+        <input class="in dx-in" id="dx-{{ name }}" name="valeur" value="{{ value }}" list="liste-dx-{{ name }}" autocomplete="off" hx-get="/catalogue/suggestions/{{ 'mots-cles' if name == 'mots_cles' else name }}" hx-trigger="input changed delay:200ms" hx-target="#liste-dx-{{ name }}" hx-swap="innerHTML"><datalist id="liste-dx-{{ name }}"></datalist>
+        {% endif %}
+      {% elif kind == "publisher" %}<input class="in dx-in" id="dx-{{ name }}" name="valeur" value="{{ value }}" list="liste-dx-{{ name }}" autocomplete="off" hx-get="/catalogue/suggestions/{{ 'editeurs' if name == 'editeur' else 'collections' }}" hx-trigger="input changed delay:200ms" hx-target="#liste-dx-{{ name }}" hx-swap="innerHTML"><datalist id="liste-dx-{{ name }}"></datalist>
+      {% else %}<input class="in dx-in" id="dx-{{ name }}" name="valeur" value="{{ value }}">{% endif %}
+      <span class="row gap-xs">{{ button(_("Enregistrer"), "p", "check", type="submit", size="sm") }}</span>
+    </form>
+  </details>
+  {% else %}{% if value %}{% if mono %}<span class="mono">{{ value }}</span>{% else %}{{ value }}{% endif %}{% else %}<span class="none">{{ _("Non renseigné") }}</span>{% endif %}{% endif %}
+  </dd>
+</div>
+{%- endmacro %}
+{#- Public : hérité de la série, exception, ou propre ; les deux commandes explicites (L11-J1). -#}
+{% macro audience_fact() %}
+<div>
+  <dt>{{ _("Public") }}</dt>
+  <dd>
+    {% if notice.audience_inherited %}
+      <b>{{ notice.audience_label }}</b> <span class="faint">— {{ _("hérité de la série") }}</span>
+      {% if direct_ok %}
+      <details class="dx">
+        <summary class="linkish small">{{ _("Définir un public différent pour ce tome") }}</summary>
+        <form class="dx-f" method="post" action="{{ base }}/public">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <input type="hidden" name="version" value="{{ notice.version }}">
+          <input type="hidden" name="mode" value="propre">
+          {{ select_field("public", _("Public propre à ce tome"), audience_options[1:], "") }}
+          <span class="row gap-xs">{{ button(_("Définir l’exception"), "p", "check", type="submit", size="sm") }}</span>
+        </form>
+      </details>
+      {% endif %}
+    {% elif notice.audience_exception %}
+      <b>{{ notice.audience_label or _("Non renseigné") }}</b> <span class="faint">— {{ _("propre à ce tome ; la série : %(p)s", p=notice.series.audience_label) }}</span>
+      {% if direct_ok %}
+      <form class="inline" method="post" action="{{ base }}/public">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <input type="hidden" name="version" value="{{ notice.version }}">
+        <input type="hidden" name="mode" value="serie">
+        <button type="submit" class="linkish small">{{ _("Reprendre le public de la série") }}</button>
+      </form>
+      {% endif %}
+    {% elif notice.audience_label %}{{ notice.audience_label }}{% else %}<span class="none">{{ _("Non renseigné") }}</span>{% endif %}
+  </dd>
+</div>
+{%- endmacro %}
+{#- Étiquettes : propres et héritées de la série, distinguées. -#}
+{% macro tags_fact(name, label, own, inherited) %}
+{{ direct(name, label ~ (" " ~ _("propres") if inherited else ""), own | join(", "), "tags") }}
+{% if inherited %}<div><dt>{{ label }} {{ _("héritées de la série") }}</dt><dd>{% for item in inherited %}<span class="chip chip-inh">{{ item }}</span>{% endfor %}</dd></div>{% endif %}
+{%- endmacro %}
 {% macro edition_label(item) %}{{ item.publisher.label if item.publisher else _("Éditeur non renseigné") }}{% if item.year %}, {{ item.year }}{% endif %}{% if item.statement %}, {{ item.statement }}{% endif %}{% endmacro %}
 {% block title %}{{ notice.title }} — biblyO{% endblock %}
 {% block content %}
 {% set trail = [(_("Catalogue"), "/catalogue")] %}
 {% if notice.series %}{% set trail = trail + [(notice.series.title, "/catalogue/series/" ~ notice.series.series_id)] %}{% endif %}
 {{ crumbs(trail + [(notice.title, "")]) }}
+{{ volume_nav(tomes) }}
 {% if message %}{{ alert(message, "late") }}{% endif %}
 {% if notice.is_archived %}{{ alert(_("Cette notice est archivée : elle n’apparaît plus dans le catalogue par défaut."), "due") }}{% endif %}
 {% if notice.duplicates %}
@@ -96,7 +174,7 @@
         {% else %}{{ link_button(_("Prêter"), "/comptoir/livre/" ~ notice.id, "p" if ready else "s", "out") }}{% endif %}
       {% endif %}
       {% if can("circulation.lend") and notice.out_copies %}{{ link_button(_("Enregistrer le retour"), "/comptoir/livre/" ~ notice.id ~ "#retours", "s", "ret") }}{% endif %}
-      {% if can("catalogue.edit") and not notice.is_archived %}{{ link_button(_("Modifier"), base ~ "?onglet=notice&modifier=identification#sec-identification", "s", "edit") }}{% endif %}
+      {% if can("catalogue.edit") and not notice.is_archived %}{{ link_button(_("Modifier"), fiche_href, "s", "edit") }}{% endif %}
       {% if can("holdings.edit") and not notice.is_archived %}{{ link_button(_("Exemplaire"), base ~ "?onglet=exemplaires#ajout-exemplaire", "s", "plus") }}{% endif %}
       {% if can("holdings.edit") and notice.has_copies_in_stock %}{{ link_button(_("Déplacer"), ("/exemplaires/" ~ notice.copies[0].id ~ "/deplacer") if notice.copies | length == 1 else (base ~ "?onglet=exemplaires"), "s", "shelf") }}{% endif %}
       {% if can("enrichment.search") and not notice.is_archived %}{{ link_button(_("Enrichir"), base ~ "/enrichir?edition=" ~ edition.id, "s", "enrich") }}{% endif %}
@@ -190,12 +268,12 @@
   {% else %}
     {% call section_card("identification", _("Identification")) %}
       <dl class="dlist">
-        {{ fact(_("Titre"), notice.title) }}
-        {{ fact(_("Sous-titre"), notice.subtitle) }}
+        {{ direct("titre", _("Titre"), notice.title) }}
+        {{ direct("sous_titre", _("Sous-titre"), notice.subtitle or "") }}
         {{ fact(_("Titre original"), notice.original_title) }}
         {{ fact(_("Type"), notice.document_type.label) }}
         {{ fact(_("Section principale"), notice.section.label if notice.section else "") }}
-        {{ fact(_("Public"), notice.audience_label) }}
+        {{ audience_fact() }}
         {{ fact(_("Auteurs et contributeurs"), people(notice.contributors), wide=True) }}
       </dl>
     {% endcall %}
@@ -246,17 +324,17 @@
         {{ fact(_("Volume"), edition.issue_volume) }}
         {{ fact(_("Hors-série"), edition.special_issue) }}
         {% endif %}
-        {{ fact(_("Éditeur"), edition.publisher.label if edition.publisher else "") }}
+        {{ direct("editeur", _("Éditeur"), edition.publisher.label if edition.publisher else "", "publisher") }}
         {% if notice.profile == "rare_book" or edition.printer or edition.publication_place %}
         {{ fact(_("Imprimeur"), edition.printer) }}
         {{ fact(_("Lieu de publication"), edition.publication_place) }}
         {% endif %}
         {{ fact(_("Collection"), (edition.collection.label ~ (" " ~ edition.collection_number if edition.collection_number else "")) if edition.collection else "") }}
         {{ fact(_("Édition"), edition.statement) }}
-        {{ fact(_("Année"), edition.year) }}
+        {{ direct("annee", _("Année"), edition.year or "", "year") }}
         {{ fact(_("Date précise"), edition.date) }}
         {{ fact(_("Langue"), edition.language_label) }}
-        {{ fact(_("Pages"), edition.pages) }}
+        {{ direct("pages", _("Pages"), edition.pages or "", "year") }}
         {{ fact(_("Description physique"), edition.physical_note) }}
         {% if edition.title_variant %}{{ fact(_("Titre de cette édition"), edition.title_variant) }}{% endif %}
         {% if edition.contributors %}{{ fact(_("Contributeurs de cette édition"), people(edition.contributors), wide=True) }}{% endif %}
@@ -276,10 +354,10 @@
   {% else %}
     {% call section_card("contenu", _("Contenu")) %}
       <dl class="dlist">
-        {{ fact(_("Résumé"), notice.summary, wide=True) }}
-        {{ fact(_("Catégories"), notice.categories | join(", ")) }}
-        {{ fact(_("Genres"), notice.genres | join(", ")) }}
-        {{ fact(_("Mots-clés"), notice.keywords | join(", ")) }}
+        {{ direct("resume", _("Résumé"), notice.summary or "", "long", wide=True) }}
+        {{ tags_fact("categories", _("Catégories"), notice.own_categories, notice.inherited_categories) }}
+        {{ tags_fact("genres", _("Genres"), notice.own_genres, notice.inherited_genres) }}
+        {{ tags_fact("mots_cles", _("Mots-clés"), notice.own_keywords, notice.inherited_keywords) }}
         {% if notice.notes %}{{ fact(_("Notes internes"), notice.notes, wide=True) }}{% endif %}
       </dl>
     {% endcall %}

@@ -52,6 +52,65 @@ intégrité et schéma. Sur un échec, la base n'est pas modifiée.
 - Supprimer les dossiers `data` ou `sauvegardes`.
 - Utiliser l'étiquette `latest` : chaque installation désigne une version précise.
 
+## De la version 1.4.0 à la version 1.5.0
+
+Deux révisions de schéma : **0017** (informations communes des séries) puis **0018** (carnet d'état en 3D),
+appliquées ensemble par `biblyo db upgrade` depuis 1.4.0 (révision **0016**). Ce qui existe n'est pas modifié :
+exemplaires, codes-barres, numéros d'inventaire, séquences, prêts, lecteurs, séries, éditions, dates
+bibliographiques, constats, anomalies, photos et décisions d'entretien. Des colonnes et des tables nouvelles sont
+ajoutées, vides, et quatre types d'anomalie rejoignent le référentiel du carnet. Aucun tome n'hérite d'office du
+public de sa série : l'harmonisation se propose ensuite, avec un aperçu.
+
+**Le retour à 1.4.0 passe par une restauration** : 1.4.0 ne sait pas lire une base en révision 0018. D'où les
+précautions ci-dessous.
+
+1. **Sauvegarder** (étape 2), **Vérifier** : « révision 0016 ». **Télécharger l'archive hors du NAS** (File Station),
+   et noter son empreinte (`shasum -a 256 <archive>`). Noter le nombre de livres, d'exemplaires, de codes-barres et
+   de prêts en cours (Statistiques, ou `biblyo codes etat` dans le terminal).
+2. **Arrêter** le projet, puis **changer de version** (étape 3) : `ghcr.io/adsolutionpro/biblyo:1.5.0` (avec son
+   empreinte, donnée dans les notes de version). Le conteneur redémarre **non sain** : c'est attendu, biblyO reste en
+   maintenance (aucune page, aucune écriture) tant que la base n'est pas migrée.
+3. **Migrer** (étape 4), dans le terminal du conteneur :
+
+   ```sh
+   biblyo db upgrade            # sauvegarde vérifiée « pre-migration », puis 0017 et 0018, puis contrôles
+   biblyo db status             # Révision courante : 0018
+   ```
+
+   Télécharger aussi l'archive `pre-migration` hors du NAS : c'est **la** sauvegarde du retour arrière.
+4. **Vérifier** (étape 5), **avant de rouvrir biblyO à tous** : état **sain** ; mêmes nombres qu'au point 1 ; une
+   fiche, une série, « Tous les exemplaires », la page d'état d'un exemplaire déjà constaté (ses constats, anomalies et
+   photos d'avant, sur le livre en 3D), le scanner (un code-barres ouvre sa fiche) ; une nouvelle sauvegarde
+   **Vérifiée** en révision 0018.
+5. Rien ne change pour les prêts : le carnet d'état garde son réglage (**Paramètres** → **Carnet d'état**).
+
+### Retour arrière vers 1.4.0
+
+**Juste après la migration, avant toute saisie** (une vérification du point 4 échoue) : rien n'est perdu.
+
+1. **Arrêter** le projet. YAML : remettre `ghcr.io/adsolutionpro/biblyo:1.4.0` (avec son empreinte), **Construire**.
+   Le conteneur 1.4.0 refuse la base 0018 : il reste non sain, en maintenance, **sans rien écrire**.
+2. Terminal du conteneur : restaurer l'archive `pre-migration` du point 3 (révision 0016)
+   ([`SAUVEGARDE-RESTAURATION.md`](SAUVEGARDE-RESTAURATION.md)) ; la base 0018 n'est pas détruite, elle est mise de
+   côté dans un dossier daté de `data`.
+3. **Redémarrer** ; `biblyo db status` : révision 0016 ; mêmes nombres qu'au point 1.
+
+**Après des saisies sous 1.5.0** (prêts, retours, constats, photos, notices ou séries modifiées) : la restauration les
+effacerait. Ne jamais la lancer sans l'avoir décidé en connaissance de cause :
+
+1. Créer d'abord une sauvegarde de la base 1.5.0 (révision 0018), la **Vérifier** et la télécharger hors du NAS : elle
+   garde tout ce qui a été saisi depuis la mise à jour.
+2. Relever ce qui a été saisi depuis la mise à jour, pour pouvoir le ressaisir.
+3. Seulement alors, suivre les trois étapes ci-dessus.
+
+Les révisions 0018 et 0017 savent redescendre exactement, et **refusent** de le faire, avec le décompte, dès qu'une
+information propre à 1.5.0 a été saisie (suite à donner, nouveau type d'anomalie, public, présentation ou catégorie
+d'une série, public ou étiquette hérités) ; seules les listes de travail en cours (« Enregistrer et suivant ») sont
+abandonnées. La commande `biblyo db downgrade` est réservée aux essais : en production, elle refuse et renvoie à la
+restauration. Cette suite (1.4.0 publiée → 1.5.0 → migration → descente vers 0016 → retour à 1.4.0, puis retour par
+restauration) a été éprouvée avant la publication, puis sur l'image publiée : voir
+[`rapports/RECETTE-1.5.0.md`](rapports/RECETTE-1.5.0.md).
+
 ## De la version 1.2.x à la version 1.4.0
 
 Deux révisions de schéma : **0015** (carnet d'état physique) puis **0016** (catalogage avancé), appliquées ensemble

@@ -92,7 +92,9 @@ CORNER = FindingInput("corner.dog_ear", "front_corner_top", "tip", severity="mod
 
 def test_la_migration_amorce_un_referentiel_aux_codes_stables(settings):
     codes = {row[0] for row in _rows(settings, "SELECT code FROM condition_defect_types")}
-    assert codes == {defect.code for defect in catalog.DEFECTS} and len(codes) == 65
+    # 65 types amorcés par la révision 0015, 4 de plus par la révision 0018 (lot L11-O)
+    seeded = {defect.code for defect in (*catalog.DEFECTS, *catalog.DEFECTS_0018)}
+    assert codes == seeded and len(codes) == 69
     assert _rows(settings, "SELECT COUNT(*) FROM condition_defect_types WHERE sanitary = 1") == [(5,)]
     for zone in catalog.ZONES:  # chaque zone propose au moins une anomalie
         assert any(defect.family in zone.families for defect in catalog.DEFECTS), zone.code
@@ -304,7 +306,7 @@ def test_referentiel_renomme_retire_ajoute_sans_changer_les_codes(settings, data
     condition.rename_defect(database, defect_id, "Frottement, usure du vernis", ALL, expected_version=version)
     condition.set_defect_active(database, defect_id, False, ALL)
     code = condition.add_defect(database, "cover", "Autocollant de prix", ALL)
-    assert code == "cover.custom_13"
+    assert code == "cover.custom_14"  # 13 types « couverture » depuis la révision 0018 (« Couverture abîmée »)
     assert _rows(settings, "SELECT code, status FROM condition_defect_types WHERE id = ?", defect_id) == [
         ("cover.rub", "retired")
     ]

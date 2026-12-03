@@ -8,6 +8,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlencode
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -145,6 +146,11 @@ class SeriesLink:
     volume_number: float | None
     volume_label: str | None
     call_sequence: int | None
+    audience: str | None = None  # public de la série (complément L11), hérité par ses tomes
+
+    @property
+    def audience_label(self) -> str:
+        return AUDIENCES.get(self.audience or "", "")
 
     @property
     def volume_text(self) -> str:
@@ -235,6 +241,45 @@ class NoticeView:
     duplicates: tuple[DuplicateRef, ...] = field(default=())
     profile: str = "book"
     quality: Any = None  # completeness.Result : le détail, étape par étape
+    # Complément L11 : ce qui vient de la série principale. `categories`, `genres`, `keywords` sont les valeurs
+    # effectives (propres et héritées) ; `inherited_tags` dit lesquelles viennent de la série.
+    audience_inherited: bool = False
+    inherited_tags: frozenset[tuple[str, str]] = frozenset()
+
+    def _own(self, kind: str, labels: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(label for label in labels if (kind, label) not in self.inherited_tags)
+
+    def _inherited(self, kind: str, labels: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(label for label in labels if (kind, label) in self.inherited_tags)
+
+    @property
+    def own_categories(self) -> tuple[str, ...]:
+        return self._own("category", self.categories)
+
+    @property
+    def inherited_categories(self) -> tuple[str, ...]:
+        return self._inherited("category", self.categories)
+
+    @property
+    def own_genres(self) -> tuple[str, ...]:
+        return self._own("genre", self.genres)
+
+    @property
+    def inherited_genres(self) -> tuple[str, ...]:
+        return self._inherited("genre", self.genres)
+
+    @property
+    def own_keywords(self) -> tuple[str, ...]:
+        return self._own("keyword", self.keywords)
+
+    @property
+    def inherited_keywords(self) -> tuple[str, ...]:
+        return self._inherited("keyword", self.keywords)
+
+    @property
+    def audience_exception(self) -> bool:
+        """Public propre différent de celui de la série : une exception, affichée comme telle."""
+        return bool(self.series and self.series.audience and not self.audience_inherited)
 
     @property
     def primary(self) -> EditionView:
@@ -445,13 +490,16 @@ def load_notice(session: Session, work_id: int) -> NoticeView | None:
         .where(WorkSeries.work_id == work_id, WorkSeries.is_primary == True)  # noqa: E712
     ).first()
     tags: dict[str, list[str]] = defaultdict(list)
-    for kind, label in session.execute(
-        select(Tag.kind, Tag.label)
+    inherited: set[tuple[str, str]] = set()
+    for kind, label, from_series in session.execute(
+        select(Tag.kind, Tag.label, WorkTag.inherited)
         .join(WorkTag, WorkTag.tag_id == Tag.id)
         .where(WorkTag.work_id == work_id)
         .order_by(Tag.label_norm)
     ):
         tags[kind].append(label)
+        if from_series:
+            inherited.add((kind, label))
     from biblyo.modules.catalogue import metadata
 
     quality = metadata.evaluate(session, work)
@@ -477,7 +525,14 @@ def load_notice(session: Session, work_id: int) -> NoticeView | None:
             (agent_id, name, dates, role, position) for agent_id, name, dates, role, position in people
         ),
         series=(
-            SeriesLink(link[1].id, link[1].title, link[0].volume_number, link[0].volume_label, link[0].call_sequence)
+            SeriesLink(
+                link[1].id,
+                link[1].title,
+                link[0].volume_number,
+                link[0].volume_label,
+                link[0].call_sequence,
+                link[1].audience,
+            )
             if link
             else None
         ),
@@ -488,6 +543,8 @@ def load_notice(session: Session, work_id: int) -> NoticeView | None:
         duplicates=duplicates_of(session, work_id),
         profile=quality.profile,
         quality=quality,
+        audience_inherited=bool(work.audience_inherited),
+        inherited_tags=frozenset(inherited),
     )
 
 
@@ -519,14 +576,28 @@ class CardView:
     active_copies: int = 0  # exemplaires physiques présents au fonds : ni retirés ni perdus (L10-E)
     health: Any = None  # condition.care.HealthSummary : état physique de ces exemplaires
     completeness_missing: int = 0
+    carnet: Any = None  # condition.carnet.CarnetSummary de ses exemplaires (L11-F), avec le droit de voir le carnet
+    #: Exemplaires portant chaque signal (L11-F), et non leur seul état principal : un livre à nettoyer et jamais
+    #: contrôlé compte dans les deux.
+    unchecked: int = 0
+    to_clean: int = 0
+    to_repair: int = 0
 
     @property
     def is_archived(self) -> bool:
         return self.status == "archived"
 
+    @property
+    def carnet_text(self) -> str:
+        """« 1/3 contrôlés » : jamais un 100 % de l'œuvre quand un seul de ses exemplaires est contrôlé."""
+        if self.carnet is None or not self.carnet.total:
+            return ""
+        return f"{self.carnet.checked}/{self.carnet.total}"
 
-def load_cards(session: Session, work_ids: Sequence[int]) -> list[CardView]:
-    """Cartes des œuvres demandées, dans l'ordre demandé, en quelques requêtes quel que soit leur nombre."""
+
+def load_cards(session: Session, work_ids: Sequence[int], *, private: bool = False) -> list[CardView]:
+    """Cartes des œuvres demandées, dans l'ordre demandé, en quelques requêtes quel que soit leur nombre. `private` :
+    avec le droit de voir le carnet d'état, le résumé des carnets de leurs exemplaires (L11-F)."""
     if not work_ids:
         return []
     ids = list(work_ids)
@@ -606,6 +677,11 @@ def load_cards(session: Session, work_ids: Sequence[int]) -> list[CardView]:
     ):
         active[work_id].append(copy_id)
     healths = care.healths(session, [copy_id for items in active.values() for copy_id in items])
+    carnets: dict[int, Any] = {}
+    if private:
+        from biblyo.modules.condition import carnet as carnet_rules
+
+        carnets = carnet_rules.carnets(session, [copy_id for items in active.values() for copy_id in items])
     cards: dict[int, CardView] = {}
     for work, type_label, section_label in works:
         link = series.get(work.id)
@@ -638,6 +714,14 @@ def load_cards(session: Session, work_ids: Sequence[int]) -> list[CardView]:
                 counts[work.id].available if work.id in counts else 0,
             ),
             completeness_missing=work.completeness_missing,
+            carnet=(
+                carnet_rules.summarize(carnets[copy_id] for copy_id in active.get(work.id, []))
+                if private
+                else None
+            ),
+            unchecked=sum(1 for copy_id in active.get(work.id, []) if "unchecked" in healths[copy_id].flags),
+            to_clean=sum(1 for copy_id in active.get(work.id, []) if "to_clean" in healths[copy_id].flags),
+            to_repair=sum(1 for copy_id in active.get(work.id, []) if care.REPAIR.intersection(healths[copy_id].flags)),
         )
     return [cards[work_id] for work_id in ids if work_id in cards]
 
@@ -710,11 +794,29 @@ def agent_work_counts(session: Session, agent_ids: Iterable[int]) -> dict[int, i
 
 @dataclass(frozen=True)
 class SavedSearchView:
+    """Une recherche enregistrée : celles du catalogue des notices (critères en clés simples, familles de filtres en
+    listes) et celles de « Tous les exemplaires » (marquées ``_page``, paramètres en paires)."""
+
     id: int
     name: str
-    criteria: dict[str, str]
+    criteria: dict[str, Any]
+
+    @property
+    def page(self) -> str:
+        return str(self.criteria.get("_page") or "catalogue")
+
+    @property
+    def href(self) -> str:
+        if self.page == "exemplaires":
+            pairs = [(str(key), str(value)) for key, value in self.criteria.get("pairs", []) if key != "page"]
+            query = urlencode(pairs)
+            return f"/catalogue/exemplaires?{query}" if query else "/catalogue/exemplaires"
+        items = [(key, value) for key, value in self.criteria.items() if not key.startswith("_")]
+        query = urlencode(items, doseq=True)
+        return f"/catalogue?{query}" if query else "/catalogue"
 
 
-def saved_searches(session: Session, user_id: int) -> list[SavedSearchView]:
+def saved_searches(session: Session, user_id: int, page: str = "catalogue") -> list[SavedSearchView]:
     rows = session.scalars(select(SavedSearch).where(SavedSearch.user_id == user_id).order_by(SavedSearch.name))
-    return [SavedSearchView(row.id, row.name, json.loads(row.criteria)) for row in rows]
+    views = [SavedSearchView(row.id, row.name, json.loads(row.criteria)) for row in rows]
+    return [view for view in views if view.page == page]

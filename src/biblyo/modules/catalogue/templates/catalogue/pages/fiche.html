@@ -1,0 +1,215 @@
+{% extends layout %}
+{% from "components/forms.html" import field, select, textarea %}
+{% from "components/buttons.html" import button, link_button %}
+{% from "components/feedback.html" import alert, badge %}
+{% from "components/catalogue.html" import contributor_rows, suggest_field, crumbs, cover %}
+{% from "components/icons.html" import icon %}
+{% from "components/overlays.html" import modal %}
+{% from "catalogue/fragments/tomes.html" import volume_nav, run_progress %}
+{% set base = "/catalogue/notices/" ~ notice.id %}
+{% set missing = priorities | map(attribute="field") | select | list %}
+{% block title %}{{ _("Modifier") }} : {{ notice.title }} — biblyO{% endblock %}
+
+{#- Un champ du formulaire compact, selon son nom. Le libellé peut dépendre du type de document (`disposition.label_of`). -#}
+{% macro widget(name) %}
+<div class="fz-f{% if name in missing %} is-missing{% endif %}" id="champ-{{ name }}">
+{% if name in missing %}<span class="fz-miss">{{ icon("alert", 12) }}{{ _("À compléter") }}</span>{% endif %}
+{% if name == "titre" %}{{ field("titre", disposition.label_of("titre", _("Titre")), values.get("titre", ""), required=True, error=errors.get("titre", "")) }}
+{% elif name == "sous_titre" %}{{ field("sous_titre", _("Sous-titre"), values.get("sous_titre", "")) }}
+{% elif name == "titre_original" %}{{ field("titre_original", _("Titre original"), values.get("titre_original", "")) }}
+{% elif name == "type" %}{{ select("type", _("Type de document"), type_options, values.get("type", ""), error=errors.get("type", ""), required=True, help=_("Changer de type ne retire aucune information : les champs qui ne s’appliquent plus restent dans « Plus de champs ».")) }}
+{% elif name == "section" %}{{ select("section", _("Section principale"), section_options, values.get("section", ""), error=errors.get("section", "")) }}
+{% elif name == "public" %}{{ audience_widget() }}
+{% elif name == "contributeurs" %}{{ contributor_rows("contributeur", disposition.label_of("contributeurs", _("Auteurs et contributeurs")), role_options, rows["work"], errors) }}
+{% elif name == "serie" %}{{ suggest_field("serie", disposition.label_of("serie", _("Série")), "series", values.get("serie", ""), errors.get("serie", "")) }}
+{% elif name == "tome" %}{{ field("tome", disposition.label_of("tome", _("Tome")), values.get("tome", ""), error=errors.get("tome", ""), help=_("12, 12,5 ou un libellé : HS 2, Intégrale 1.")) }}
+{% elif name in ("categories", "genres", "mots_cles") %}{{ tags_widget(name) }}
+{% elif name == "resume" %}{{ textarea("resume", _("Résumé"), values.get("resume", ""), error=errors.get("resume", "")) }}
+{% elif name == "notes" %}{{ textarea("notes", _("Notes internes"), values.get("notes", ""), error=errors.get("notes", "")) }}
+{% elif name == "couverture" %}
+  <div class="fld"><span class="lbl">{{ _("Couverture") }}</span>
+    <div class="fz-cover">
+      <span class="fz-cv">{{ cover(notice.title, notice.series.title if notice.series else "", notice.series.volume_text if notice.series else "", notice.authors_text, notice.color, edition.cover.thumbnail_path if edition.cover else "", kicker=notice.document_type.label) }}</span>
+      <a class="btn btn-s btn-sm" href="{{ base }}/couverture?edition={{ edition.id }}">{{ icon("upload", 14) }}<span>{{ _("Changer la couverture") if edition.cover else _("Ajouter une couverture") }}</span></a>
+    </div>
+  </div>
+{% elif name == "editeur" %}{{ suggest_field("editeur", disposition.label_of("editeur", _("Éditeur")), "editeurs", values.get("editeur", ""), errors.get("editeur", "")) }}
+{% elif name == "collection" %}{{ suggest_field("collection", _("Collection"), "collections", values.get("collection", ""), errors.get("collection", "")) }}
+{% elif name == "numero_collection" %}{{ field("numero_collection", _("Numéro dans la collection"), values.get("numero_collection", "")) }}
+{% elif name == "annee" %}{{ field("annee", _("Année"), values.get("annee", ""), error=errors.get("annee", ""), inputmode="numeric") }}
+{% elif name == "date_publication" %}{{ field("date_publication", disposition.label_of("date_publication", _("Date précise")), values.get("date_publication", ""), error=errors.get("date_publication", ""), help=_("AAAA-MM ou AAAA-MM-JJ, si elle est connue.")) }}
+{% elif name == "mention_edition" %}{{ field("mention_edition", _("Édition"), values.get("mention_edition", ""), help=_("2e édition, édition collector…")) }}
+{% elif name == "langue" %}{{ select("langue", _("Langue"), language_options, values.get("langue", "fre"), error=errors.get("langue", "")) }}
+{% elif name == "pages" %}{{ field("pages", _("Pages"), values.get("pages", ""), error=errors.get("pages", ""), inputmode="numeric") }}
+{% elif name == "description_physique" %}{{ field("description_physique", _("Description physique"), values.get("description_physique", ""), help=_("Dimensions, illustrations, reliure.")) }}
+{% elif name == "titre_edition" %}{{ field("titre_edition", _("Titre de cette édition"), values.get("titre_edition", ""), help=_("Seulement s’il diffère du titre de l’œuvre.")) }}
+{% elif name == "notes_edition" %}{{ textarea("notes_edition", _("Notes sur l’édition"), values.get("notes_edition", "")) }}
+{% elif name == "isbn" %}{{ field("isbn", _("ISBN"), values.get("isbn", ""), error=errors.get("isbn", ""), help=_("10 ou 13 chiffres. Plusieurs : séparez-les par une virgule. Aucun : laissez vide.")) }}
+{% elif name == "numero_fascicule" %}{{ field("numero_fascicule", disposition.label_of("numero_fascicule", _("Numéro du fascicule")), values.get("numero_fascicule", ""), error=errors.get("numero_fascicule", ""), help=_("Tel qu’imprimé : « 312 », « 312-313 ».")) }}
+{% elif name == "volume_periodique" %}{{ field("volume_periodique", _("Volume du périodique"), values.get("volume_periodique", ""), error=errors.get("volume_periodique", "")) }}
+{% elif name == "hors_serie" %}{{ field("hors_serie", _("Hors-série"), values.get("hors_serie", ""), error=errors.get("hors_serie", "")) }}
+{% elif name == "lieu" %}{{ field("lieu", _("Lieu de publication"), values.get("lieu", ""), error=errors.get("lieu", "")) }}
+{% elif name == "imprimeur" %}{{ field("imprimeur", _("Imprimeur"), values.get("imprimeur", ""), error=errors.get("imprimeur", "")) }}
+{% elif name == "edition_contributeurs" %}{{ contributor_rows("edition_contributeur", _("Contributeurs de cette édition : traducteur, illustrateur…"), role_options, rows["edition"], errors) }}
+{% elif name == "identifiants" %}
+  {% set panel = panels[edition.id] %}
+  <div class="fld"><span class="lbl">{{ disposition.label_of("identifiants", _("Identifiants")) }}</span>
+    <ul class="fz-ids">
+      {% for family in panel.families if family.is_expected or family.values %}
+      <li><span class="faint">{{ family.label }}</span> {% if family.values %}{% for item in family.values %}<b class="mono">{{ item.value }}</b>{% if not loop.last %}, {% endif %}{% endfor %}{% else %}<span class="muted">{{ _("non renseigné") }}</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    <a class="btn btn-g btn-sm" href="{{ notice_href }}{{ '&' if '?' in notice_href else '?' }}onglet=notice#sec-identifiants">{{ icon("plus", 14) }}<span>{{ _("Ajouter ou corriger un identifiant") }}</span></a>
+  </div>
+{% elif name == "dates" %}
+  <div class="fld"><span class="lbl">{{ disposition.label_of("dates", _("Dates")) }}</span>
+    {% if principal_dates.get(edition.id) %}<p class="m0">{{ _("Publication :") }} <b>{{ principal_dates[edition.id] }}</b></p>{% else %}<p class="muted m0">{{ _("Aucune date de publication.") }}</p>{% endif %}
+    <a class="btn btn-g btn-sm" href="{{ notice_href }}{{ '&' if '?' in notice_href else '?' }}onglet=notice#sec-dates">{{ icon("plus", 14) }}<span>{{ _("Ajouter une date (même approximative)") }}</span></a>
+  </div>
+{% endif %}
+</div>
+{%- endmacro %}
+
+{#- Public : hérité de la série (valeur affichée, exception discrète), exception (reprendre la série), ou propre. -#}
+{% macro audience_widget() %}
+{% if notice.audience_inherited %}
+<div class="fld fz-herite">
+  <span class="lbl" id="lbl-public">{{ _("Public") }}</span>
+  <p class="herite m0"><b>{{ notice.audience_label }}</b> {{ badge(_("Hérité de la série"), "info", dot=False) }}</p>
+  <details class="fz-exc"{% if errors.get("public") or values.get("public") %} open{% endif %}>
+    <summary class="linkish">{{ _("Définir une exception") }}</summary>
+    {{ select("public", _("Public propre à ce tome"), [("", _("— Garder le public de la série —"))] + audience_options[1:], values.get("public", ""), error=errors.get("public", ""), help=_("Les autres tomes ne changent pas. La série garde son public.")) }}
+  </details>
+</div>
+{% elif notice.audience_exception %}
+<div class="fld">
+  {{ select("public", _("Public propre à ce tome"), audience_options, values.get("public", ""), error=errors.get("public", "")) }}
+  <p class="h m0">{{ _("Exception : la série « %(serie)s » a le public « %(public)s ».", serie=notice.series.title, public=notice.series.audience_label) }}
+    <button type="submit" form="reprendre-public" class="linkish">{{ _("Reprendre le public de la série") }}</button></p>
+</div>
+{% else %}
+{{ select("public", _("Public"), audience_options, values.get("public", ""), error=errors.get("public", "")) }}
+{% endif %}
+{%- endmacro %}
+
+{#- Étiquettes : les propres à la saisie (avec suggestions), les héritées affichées à part, jamais retirées d'ici. -#}
+{% macro tags_widget(name) %}
+{% set labels = {"categories": _("Catégories"), "genres": _("Genres"), "mots_cles": _("Mots-clés")} %}
+{% set kinds = {"categories": "categories", "genres": "genres", "mots_cles": "mots-cles"} %}
+{% set inherited = {"categories": notice.inherited_categories, "genres": notice.inherited_genres, "mots_cles": notice.inherited_keywords}[name] %}
+{{ suggest_field(name, (labels[name] ~ " " ~ _("propres à ce tome")) if inherited else labels[name], kinds[name], values.get(name, ""), errors.get(name, ""), help=_("Séparées par des virgules.")) }}
+{% if inherited %}
+<p class="fz-inh"><span class="faint small">{{ _("Héritées de la série :") }}</span> {% for label in inherited %}<span class="chip chip-inh">{{ label }}</span>{% endfor %}{% if notice.series %} <a class="small" href="/catalogue/series/{{ notice.series.series_id }}/informations">{{ _("Modifier dans la série") }}</a>{% endif %}</p>
+{% endif %}
+{%- endmacro %}
+
+{% block content %}
+{% set trail = [(_("Catalogue"), "/catalogue")] %}
+{% if notice.series %}{% set trail = trail + [(notice.series.title, "/catalogue/series/" ~ notice.series.series_id)] %}{% endif %}
+{{ crumbs(trail + [(notice.title, notice_href), (_("Modifier"), "")]) }}
+
+{{ volume_nav(tomes) }}
+{{ run_progress(tomes, notice) }}
+
+{% if message %}{{ alert(message, "late") }}{% endif %}
+{% if errors %}
+<div class="callout m-late" role="alert" id="erreurs">{{ icon("alert", 18) }}<div><b>{{ _("La fiche n’est pas enregistrée.") }}</b> {{ _("Corrigez :") }}
+  {% for key, text in errors.items() %}<a href="#champ-{{ key.split('_')[0] if key.startswith('contributeur') or key.startswith('edition_contributeur') else key }}">{{ text }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</div></div>
+{% endif %}
+{% if draft_at %}
+<div class="callout m-info" role="status">{{ icon("info", 18) }}<div><b>{{ _("Saisie mise de côté reprise") }}</b> ({{ draft_at[8:10] }}/{{ draft_at[5:7] }}/{{ draft_at[:4] }} {{ draft_at[11:16] }}) : {{ _("vérifiez-la, puis enregistrez.") }}{% if draft_stale %} <b>{{ _("La notice a changé depuis : comparez avant d’enregistrer.") }}</b>{% endif %}
+  <form method="post" action="{{ base }}/modifier/brouillon/abandonner" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token }}">{% for key, value in hidden %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}{{ button(_("Abandonner la saisie mise de côté"), "g", size="sm", type="submit") }}</form></div></div>
+{% endif %}
+
+{% if notice.audience_exception %}
+<form id="reprendre-public" method="post" action="{{ base }}/public" hidden>
+  <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+  <input type="hidden" name="version" value="{{ notice.version }}">
+  <input type="hidden" name="mode" value="serie">
+  <input type="hidden" name="retour" value="fiche">
+  {% for key, value in hidden %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+</form>
+{% endif %}
+
+<form id="fiche" class="form fiche" method="post" action="{{ base }}/modifier" novalidate data-garde data-zone="{{ ctx.zone }}" aria-labelledby="titre-page" data-msg-envoi="{{ _('Enregistrement en cours…') }}" data-msg-brouillon="{{ _('Mise de côté en cours…') }}" data-msg-quitter="{{ _('Quitter cette fiche sans enregistrer vos modifications ?') }}">
+  <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+  <input type="hidden" name="version" value="{{ notice.version }}">
+  <input type="hidden" name="version_edition" value="{{ edition.version }}">
+  <input type="hidden" name="edition_id" value="{{ edition.id }}">
+  {% for key, value in hidden if key != "zone" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+  <input type="hidden" name="zone" value="{{ ctx.zone }}" data-zone-courante>
+
+  <header class="fiche-head">
+    <div class="min0">
+      <h1 id="titre-page" tabindex="-1">{% if tomes and tomes.kind == "serie" %}<span class="muted">{{ tomes.current_label }} ·</span> {% endif %}{{ notice.title }}</h1>
+      <p class="muted m0 small">{{ _("Modification rapide") }} · {{ disposition.label }} · {{ _("fiche complète à %(p)d %%", p=notice.completeness) }}{% if notice.editions | length > 1 %} · {{ _("édition affichée :") }} {{ edition.publisher.label if edition.publisher else _("sans éditeur") }}{% if edition.year %}, {{ edition.year }}{% endif %}{% endif %}</p>
+    </div>
+    <a class="btn btn-g btn-sm push-end" href="{{ notice_href }}">{{ icon("eye", 14) }}<span>{{ _("Voir la fiche") }}</span></a>
+  </header>
+
+  {% if notice.editions | length > 1 %}
+  <div class="row gap-xs fz-eds" role="group" aria-label="{{ _('Édition à modifier') }}">
+    {% for item in notice.editions %}<a class="chip" href="{{ ctx.fiche_url(notice.id, edition_id=item.id) }}"{% if item.id == edition.id %} aria-current="true"{% endif %}>{{ item.publisher.label if item.publisher else _("Éditeur non renseigné") }}{% if item.year %}, {{ item.year }}{% endif %}</a>{% endfor %}
+  </div>
+  {% endif %}
+
+  {% if priorities %}
+  <div class="fz-prio" role="note" aria-labelledby="titre-prio">
+    <b id="titre-prio">{{ _("À compléter en priorité") }}</b>
+    <ul>{% for item in priorities[:6] %}<li>{% if item.anchor %}<a href="#{{ item.anchor }}" data-zone-lien="{{ item.zone }}">{{ item.label }}</a>{% else %}{{ item.label }} <span class="faint small">({{ _("sur les exemplaires") }})</span>{% endif %}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+
+  <div class="fiche-zones">
+    {% for code, label in zones %}
+    {% set shown = disposition.main.get(code, ()) %}
+    {% set more = disposition.more.get(code, ()) %}
+    {% set urgent = (more | select("in", missing) | list) or (more | select("in", errors.keys() | list) | list) %}
+    <section class="card fz fz-{{ code }}" id="zone-{{ code }}" aria-labelledby="titre-zone-{{ code }}" data-zone-code="{{ code }}">
+      {% if code == "complements" %}
+      <details class="fz-fold"{% if ctx.zone == "complements" or urgent or (shown | select("in", missing) | list) or (shown | select("in", errors.keys() | list) | list) %} open{% endif %}>
+        <summary class="fz-h"><h2 id="titre-zone-{{ code }}">{{ label }}</h2><span class="faint small">{{ _("détails physiques, notes, champs avancés") }}</span></summary>
+      {% else %}
+        <div class="fz-h"><h2 id="titre-zone-{{ code }}">{{ label }}</h2></div>
+      {% endif %}
+        <div class="fz-grid">{% for name in shown %}{{ widget(name) }}{% endfor %}</div>
+        {% if more %}
+        <details class="fz-more"{% if urgent %} open{% endif %}>
+          <summary class="linkish">{{ icon("plus", 14) }}{{ _("Plus de champs") }} <span class="faint small">({{ more | length }})</span></summary>
+          <div class="fz-grid">{% for name in more %}{{ widget(name) }}{% endfor %}</div>
+        </details>
+        {% endif %}
+      {% if code == "complements" %}</details>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
+
+  <div class="fiche-actions" role="group" aria-label="{{ _('Enregistrer la fiche') }}">
+    <p class="fa-state sr" aria-live="polite" data-etat-saisie></p>
+    {% if tomes and tomes.previous and tomes.mode != "completer" %}
+      {% for link in tomes.previous %}<button type="submit" class="btn btn-s" name="aller" value="{{ link.work_id }}"{% if loop.first and tomes.previous | length == 1 %} data-save-prev{% endif %} title="{{ link.caption }}">{{ icon("chev", 16) }}<span class="fa-l">{{ _("Enregistrer et précédent") if tomes.previous | length == 1 else _("Enregistrer et ouvrir « %(t)s »", t=link.title) }}</span></button>{% endfor %}
+    {% endif %}
+    <button type="submit" class="btn {{ 'btn-s' if tomes and tomes.next else 'btn-p' }}" name="aller" value="" data-save>{{ icon("check", 16) }}<span>{{ _("Enregistrer") }}</span></button>
+    {% if tomes and tomes.next %}
+      {% for link in tomes.next %}<button type="submit" class="btn btn-p" name="aller" value="{{ link.work_id }}"{% if loop.first %} data-save-next aria-keyshortcuts="Control+Enter"{% endif %} title="{{ link.caption }} — {{ _('Ctrl + Entrée') }}"><span>{{ _("Enregistrer et suivant") if tomes.next | length == 1 else _("Enregistrer et ouvrir « %(t)s »", t=link.title) }}</span>{{ icon("chev", 16) }}</button>{% endfor %}
+    {% elif tomes %}
+      <button type="submit" class="btn btn-p" name="aller" value="fin" data-save-next>{{ icon("check", 16) }}<span>{{ tomes.end_label }}</span></button>
+    {% endif %}
+    {% if tomes and tomes.mode == "completer" and tomes.next %}
+      <a class="btn btn-g" href="{{ tomes.next[0].href }}" data-skip>{{ _("Ignorer ce tome") if tomes.kind == "serie" else _("Ignorer cette notice") }}</a>
+    {% endif %}
+    <span class="grow"></span>
+    {% if user and user.user_id %}<button type="submit" class="btn btn-g btn-sm" name="action" value="brouillon" formnovalidate data-draft>{{ _("Mettre de côté") }}</button>{% endif %}
+    <a class="btn btn-g btn-sm fa-cancel" href="{{ notice_href }}">{{ _("Annuler") }}</a>
+  </div>
+</form>
+
+{% call modal("garde-saisie", _("Modifications non enregistrées")) %}
+  <p class="m0">{{ _("Vous quittez cette fiche sans l’avoir enregistrée. Que voulez-vous faire ?") }}</p>
+  <div class="form-actions">
+    {% if user and user.user_id %}<button type="button" class="btn btn-p" data-garde-brouillon>{{ _("Mettre de côté et continuer") }}</button>{% endif %}
+    <button type="button" class="btn btn-dg" data-garde-quitter>{{ _("Abandonner mes modifications") }}</button>
+    <button type="button" class="btn btn-g" data-garde-rester autofocus>{{ _("Rester sur la fiche") }}</button>
+  </div>
+{% endcall %}
+{% endblock %}

@@ -239,8 +239,11 @@ def test_saved_search_from_the_interface(admin_page: Page, server: Server, notic
     admin_page.goto(f"{server.base_url}/catalogue?cat=roman")
     admin_page.locator(".save-search summary").click()
     admin_page.fill("input[name=nom]", "Romans e2e")
-    admin_page.locator(".save-search button[type=submit]").click()
-    admin_page.wait_for_url(re.compile(r"cat=roman"))
+    # La page est déjà en `cat=roman` : attendre l'URL ne suffit pas, il faut attendre la redirection qui suit
+    # l'enregistrement, sans quoi le `goto` suivant l'interrompt (A18, publication de 1.4.0).
+    with admin_page.expect_navigation():
+        admin_page.locator(".save-search button[type=submit]").click()
+    expect(admin_page.get_by_role("link", name="Romans e2e")).to_be_visible()
     admin_page.goto(f"{server.base_url}/catalogue")
     admin_page.get_by_role("link", name="Romans e2e").click()
     expect(admin_page).to_have_url(re.compile(r"cat=roman"))

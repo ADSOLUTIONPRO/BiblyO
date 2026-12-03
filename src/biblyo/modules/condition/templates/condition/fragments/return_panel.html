@@ -1,9 +1,11 @@
-{# Au retour : l'état au départ (ou le dernier connu), les anomalies déjà connues sur le livre, et les quatre issues.
-   Sans référence, « Aucun changement constaté » n'est pas proposé : on ne compare pas à un état inconnu. #}
+{# Au retour : l'état au départ (ou le dernier connu) sur le livre en 3D, les anomalies déjà connues, et les issues :
+   contrôle rapide (« État vérifié, inchangé », confirmé), contrôle détaillé (la déclaration simplifiée, dans la fenêtre),
+   réparation, réserve. Sans référence, le contrôle rapide n'est pas proposé : on ne compare pas à un état inconnu. #}
 {% from "components/buttons.html" import button %}
 {% from "components/icons.html" import icon %}
 {% from "components/feedback.html" import alert, badge %}
-{% from "condition/fragments/book.html" import book as draw, finding_text, photos %}
+{% from "condition/fragments/book.html" import finding_text, photos %}
+{% from "condition/fragments/book3d.html" import book3d as book_3d %}
 <div class="stack cond-return" id="cond-retour-{{ copy_id }}" data-cond-retour="{{ copy_id }}">
   {% if message %}{{ alert(message, "late") }}{% endif %}
   {% if recorded %}
@@ -24,8 +26,8 @@
   <p class="m0 small">{% if reference_kind == "departure" %}{{ _("Constat de départ du prêt n° {n}").format(n=loan.id) }}{% elif reference %}{{ _("Pour information : dernier état connu, avant ce prêt") }}{% else %}{{ _("Aucun état connu de ce livre.") }}{% endif %}
   {% if reference %} — {{ badge(reference.overall_label, reference.overall_badge) }} {{ _("le {d}").format(d=reference.observed_at | datetime_short) }}{% endif %}</p>
   {% if active %}<p class="small m0 muted">{{ _("Le retour n’est pas encore enregistré.") if required else _("Le retour sera enregistré avec le constat.") }}</p>{% else %}<p class="small m0 muted">{{ _("Retour déjà enregistré : le constat s’y rattache.") }}</p>{% endif %}
-  <div class="cond-layout">
-    <div>{{ draw(book, _("Vues du livre au départ")) }}</div>
+  <div class="cond-layout cond-layout-3d">
+    <div class="min0">{% if book3d %}{{ book_3d(book3d) }}{% endif %}</div>
     <div class="stack">
       <h4 class="m0">{{ _("Anomalies au départ") if reference_kind == "departure" else _("Anomalies connues avant ce prêt") }}</h4>
       {% if known %}<ul class="plain-list cond-list">{% for item in known %}<li class="cond-item"><span class="cond-num" aria-hidden="true">{{ item.number }}</span><div class="min0">{{ finding_text(item) }}{{ photos(item.photos, _("Photo au départ de l’anomalie n° {n}").format(n=item.number)) }}</div></li>{% endfor %}</ul>
@@ -36,16 +38,16 @@
   {% set vals = '{"pret": "' ~ loan.id ~ '", "issue": "' %}
   <div class="cond-actions">
     {% if reference_kind == "departure" %}
-    <button type="button" class="btn btn-p" hx-post="/etat/retour/{{ copy_id }}" hx-vals='{{ vals }}aucun"}' hx-target="#cond-retour-{{ copy_id }}" hx-swap="outerHTML">{{ icon("check", 16) }}<span>{{ _("Aucun changement constaté") }}</span></button>
+    <button type="button" class="btn btn-p" hx-post="/etat/retour/{{ copy_id }}" hx-vals='{{ vals }}aucun"}' hx-target="#cond-retour-{{ copy_id }}" hx-swap="outerHTML" data-cond-confirm="{{ _('Vous avez examiné ce livre et rien n’a changé depuis le départ ? Le retour sera enregistré avec un constat validé à votre nom.') }}">{{ icon("check", 16) }}<span>{{ _("État vérifié, inchangé") }}</span></button>
     {% elif not known %}
     <span class="row gap-xs"><label class="sr" for="retour-etat-{{ copy_id }}">{{ _("État général constaté") }}</label>
       <select class="in in-sm" id="retour-etat-{{ copy_id }}" name="etat">{% for code, label in overall.items() if code != "not_assessed" %}<option value="{{ code }}"{% if code == "good" %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
       <button type="button" class="btn btn-p" hx-post="/etat/retour/{{ copy_id }}" hx-vals='{{ vals }}sans_anomalie"}' hx-include="#retour-etat-{{ copy_id }}" hx-target="#cond-retour-{{ copy_id }}" hx-swap="outerHTML">{{ icon("check", 16) }}<span>{{ _("Aucune anomalie visible") }}</span></button></span>
     {% endif %}
-    <button type="button" class="btn btn-s" hx-post="/etat/retour/{{ copy_id }}/brouillon" hx-vals='{"pret": "{{ loan.id }}"}' hx-target="#etat-dialogue-corps" hx-swap="innerHTML">{{ icon("edit", 16) }}<span>{{ _("Constater les anomalies") if undocumented else _("Signaler une modification") }}</span></button>
+    <button type="button" class="btn btn-s" hx-post="/etat/retour/{{ copy_id }}/brouillon" hx-vals='{"pret": "{{ loan.id }}"}' hx-target="#etat-dialogue-corps" hx-swap="innerHTML">{{ icon("edit", 16) }}<span>{{ _("Contrôle détaillé") }}</span></button>
     <button type="button" class="btn btn-s" hx-post="/etat/retour/{{ copy_id }}" hx-vals='{{ vals }}reparation"}' hx-target="#cond-retour-{{ copy_id }}" hx-swap="outerHTML" data-cond-confirm="{{ _('Enregistrer le retour en signalant qu’une réparation est nécessaire ?') }}">{{ icon("gear", 16) }}<span>{{ _("Nécessite une réparation") }}</span></button>
     <button type="button" class="btn btn-g" hx-post="/etat/retour/{{ copy_id }}" hx-vals='{{ vals }}reserve"}' hx-target="#cond-retour-{{ copy_id }}" hx-swap="outerHTML">{{ icon("alert", 16) }}<span>{{ _("Retour avec réserve") }}</span></button>
   </div>
-  <p class="small muted m0">{{ _("« Retour avec réserve » : le retour est enregistré et une inspection est signalée, sans rien affirmer sur l’état.") }}</p>
+  <p class="small muted m0">{% if reference_kind == "departure" %}{{ _("Contrôle rapide : « État vérifié, inchangé », après confirmation.") }} {% endif %}{{ _("Contrôle détaillé : le livre en 3D et la déclaration, anomalie par anomalie.") }} {{ _("« Retour avec réserve » : le retour est enregistré et une inspection est signalée, sans rien affirmer sur l’état.") }}</p>
   {% endif %}
 </div>

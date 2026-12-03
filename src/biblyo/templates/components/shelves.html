@@ -10,11 +10,15 @@
 {%- endmacro %}
 
 {# Un dos : un lien nommé, le titre en écriture verticale, le tome en pied. L'état est doublé d'un pictogramme.
-   En mode Rangement : le lien choisit le dos ; une fois un dos choisi, chaque autre dos offre « Placer avant ». #}
-{% macro spine(s, show_position=False, arrange=none, level=none) %}
+   En mode Rangement : le lien choisit le dos ; une fois un dos choisi, chaque autre dos offre « Placer avant ».
+   `illustrated` (L11-B) : la couverture de l'édition de l'exemplaire en bande verticale, sous une plaque de titre à la
+   couleur de repérage ; l'aperçu agrandi (survol, focus, appui long) hors du mode Rangement seulement. #}
+{% macro spine(s, show_position=False, arrange=none, level=none, illustrated=False) %}
+{% set with_cover = illustrated and s.cover %}
 <li class="spi{% if s.group_edge %} grp g-{{ s.group_edge }} cv-{{ s.color }}{% endif %}" id="dos-{{ s.copy_id }}"{% if arrange %} data-copy="{{ s.copy_id }}" data-version="{{ s.version }}" data-rank="{{ s.position }}"{% endif %}>
   {% if arrange and arrange.selected and arrange.selected != s.copy_id %}<button class="ins" type="submit" form="f-ins-{{ level.id }}" name="rang" value="{{ s.position }}" aria-label="{{ _('Placer avant « %(title)s », position %(n)s', title=s.title, n=s.position) }}"><span aria-hidden="true">+</span></button>{% endif %}
-  <a class="{{ s.classes }}{% if arrange and arrange.selected == s.copy_id %} sel{% endif %}" href="{% if arrange %}{{ arrange.base }}&amp;choisi={{ s.copy_id }}#dos-{{ s.copy_id }}{% else %}{{ s.href }}{% endif %}" title="{{ s.label }}" aria-label="{% if arrange %}{{ _('Choisir pour le déplacer :') }} {% endif %}{{ s.label }}"{% if s.hit %} aria-current="location"{% elif arrange and arrange.selected == s.copy_id %} aria-current="true"{% endif %}{% if arrange %} draggable="true"{% endif %}>
+  <a class="{{ s.classes }}{% if with_cover %} has-cv{% endif %}{% if arrange and arrange.selected == s.copy_id %} sel{% endif %}" href="{% if arrange %}{{ arrange.base }}&amp;choisi={{ s.copy_id }}#dos-{{ s.copy_id }}{% else %}{{ s.href }}{% endif %}" title="{{ s.label }}" aria-label="{% if arrange %}{{ _('Choisir pour le déplacer :') }} {% endif %}{{ s.label }}"{% if s.hit %} aria-current="location"{% elif arrange and arrange.selected == s.copy_id %} aria-current="true"{% endif %}{% if arrange %} draggable="true"{% endif %}{% if with_cover and not arrange %} data-apercu="{{ s.cover_preview }}" data-apercu-titre="{{ s.title }}"{% endif %}>
+    {% if with_cover %}<img class="spn-cv" src="{{ s.cover_thumbnail }}" alt="" loading="lazy" decoding="async" draggable="false">{% endif %}
     <span class="band" aria-hidden="true">{% if show_position and s.position %}{{ s.position }}{% endif %}</span>
     <span class="tx" aria-hidden="true">{{ s.title }}</span>
     {% if s.state_icon %}<span class="st" aria-hidden="true">{{ icon(s.state_icon, 12) }}</span>{% endif %}
@@ -34,14 +38,14 @@
 {%- endmacro %}
 
 {# Un niveau : son étiquette, ses dos dans l'ordre réel (liste ordonnée), ses places libres, la planche. #}
-{% macro shelf_level(level, heading=3, show_positions=False, arrange=none) %}
+{% macro shelf_level(level, heading=3, show_positions=False, arrange=none, illustrated=False) %}
 <section class="lvl{% if level.focus %} focus{% endif %} fill-{{ level.fill.state }}" aria-labelledby="lv-{{ level.id }}-t"{% if arrange %} data-level="{{ level.id }}" data-level-version="{{ level.version }}" data-count="{{ level.fill.count }}"{% endif %}>
   <div class="level">
     <h{{ heading }} class="level-lab" id="lv-{{ level.id }}-t"><a href="{{ level.href }}">{{ level.caption }}<span class="sr-only"> — {{ level.fill_text }}</span></a></h{{ heading }}>
     {% if level.fill.state == "over" %}<span class="lvl-over" aria-hidden="true">{{ icon("alert", 12) }}{{ _("dépassée de %(n)s", n=level.fill.excess) }}</span>{% endif %}
     {% if level.spines %}
     <ol class="spines">
-      {% for item in level.spines %}{{ spine(item, show_positions, arrange, level) }}{% endfor %}
+      {% for item in level.spines %}{{ spine(item, show_positions, arrange, level, illustrated) }}{% endfor %}
     </ol>
     {% else %}
     <p class="sr-only">{{ _("Aucun exemplaire sur ce niveau.") }}</p>
@@ -65,7 +69,7 @@
 {%- endmacro %}
 
 {# Un meuble en élévation. #}
-{% macro shelf_unit(unit, heading=2, show_positions=False, arrange=none) %}
+{% macro shelf_unit(unit, heading=2, show_positions=False, arrange=none, illustrated=False) %}
 <section class="unit" aria-labelledby="unit-{{ unit.id }}-t">
   <div class="unit-h">
     {{ icon("shelf", 16) }}
@@ -74,13 +78,14 @@
     {% if unit.hint %}<small>{{ unit.hint }}</small>{% endif %}
     <small class="unit-n">{{ unit.count_text }}</small>
   </div>
-  {% for level in unit.levels %}{{ shelf_level(level, heading + 1, show_positions, arrange) }}{% endfor %}
+  {% for level in unit.levels %}{{ shelf_level(level, heading + 1, show_positions, arrange, illustrated) }}{% endfor %}
 </section>
 {%- endmacro %}
 
 {# Légende des dessins : chaque état a sa forme, pas seulement sa couleur. #}
-{% macro shelf_legend() %}
+{% macro shelf_legend(illustrated=False) %}
 <ul class="shelf-legend" aria-label="{{ _('Légende') }}">
+  {% if illustrated %}<li><span class="lg lg-cv" aria-hidden="true"></span>{{ _("Couverture de l’édition : aperçu au survol, au clavier ou par un appui long") }}</li>{% endif %}
   <li><span class="lg lg-in" aria-hidden="true"></span>{{ _("En place") }}</li>
   <li><span class="lg lg-prep" aria-hidden="true"></span>{{ icon("clock", 12) }}{{ _("En préparation") }}</li>
   <li><span class="lg lg-in" aria-hidden="true"></span>{{ icon("gear", 12) }}{{ _("En réparation") }}</li>

@@ -115,7 +115,7 @@
         <p class="small">{{ _("Les identifiants s’ajoutent un par un ci-dessous ; cette étape n’a rien d’autre à enregistrer.") }}</p>
       {% endif %}
       <div class="wiz-acts">
-        {% if position > 0 %}<a class="btn btn-g" href="{{ base }}/assistant?etape={{ prev_step }}" hx-get="{{ base }}/assistant?etape={{ prev_step }}" hx-target="#assistant-corps" hx-swap="innerHTML" data-wiz-nav>{{ icon("undo", 15) }}<span>{{ _("Précédent") }}</span></a>{% endif %}
+        {% if position > 0 %}<a class="btn btn-g" href="{{ base }}/assistant?etape={{ prev_step }}" hx-get="{{ base }}/assistant?etape={{ prev_step }}" hx-target="#assistant-corps" hx-swap="innerHTML" data-wiz-nav>{{ icon("undo", 15) }}<span>{{ _("Étape précédente") }}</span></a>{% endif %}
         <span class="grow"></span>
         {% if step != "identifiers" %}<button class="btn btn-g" type="submit" name="action" value="brouillon">{{ icon("clock", 15) }}<span>{{ _("Mettre de côté") }}</span></button>{% endif %}
         <a class="btn btn-s" href="{{ base }}/assistant?etape={{ next }}" hx-get="{{ base }}/assistant?etape={{ next }}" hx-target="#assistant-corps" hx-swap="innerHTML" data-wiz-nav>{{ _("Passer cette étape") }}</a>
@@ -175,7 +175,7 @@
     </ul>
     <p>{% if quality.is_complete %}<b>{{ _("La notice est entièrement documentée.") }}</b>{% else %}{{ _("Notice complète à {n} %%. Ce qui reste peut attendre : rien n’est perdu en fermant l’assistant.").format(n=quality.score) }}{% endif %}</p>
     <div class="wiz-acts">
-      <a class="btn btn-g" href="{{ base }}/assistant?etape={{ prev_step }}" hx-get="{{ base }}/assistant?etape={{ prev_step }}" hx-target="#assistant-corps" hx-swap="innerHTML" data-wiz-nav>{{ icon("undo", 15) }}<span>{{ _("Précédent") }}</span></a>
+      <a class="btn btn-g" href="{{ base }}/assistant?etape={{ prev_step }}" hx-get="{{ base }}/assistant?etape={{ prev_step }}" hx-target="#assistant-corps" hx-swap="innerHTML" data-wiz-nav>{{ icon("undo", 15) }}<span>{{ _("Étape précédente") }}</span></a>
       <span class="grow"></span>
       <a class="btn btn-p" href="{{ base }}?onglet=apercu" data-wiz-finish>{{ icon("check", 15) }}<span>{{ _("Terminer") }}</span></a>
     </div>

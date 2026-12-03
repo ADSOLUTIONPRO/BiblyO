@@ -1,0 +1,122 @@
+{# La déclaration en quatre étapes (lot L11-O, maquette validée ; gravité propre à chaque anomalie) : 1. les parties
+   choisies (sur le livre en 3D, les vues 2D ou la liste), 2. les anomalies, 3. pour chacune : ses parties, ses pages, sa
+   gravité, sa suite, sa note et sa photo, 4. la vérification. Plusieurs anomalies différentes partent en un seul envoi ;
+   le serveur revérifie tout, et un envoi refusé revient intact. Rien n'est validé ici : les anomalies rejoignent un
+   constat en brouillon. Le même formulaire sert le carnet, la page d'un constat et les fenêtres du comptoir et des
+   retours (htmx : l'éditeur revient à sa place). Sans JavaScript, « Préciser les anomalies cochées » montre leurs
+   cartes. #}
+{% from "components/buttons.html" import button %}
+{% from "components/feedback.html" import alert %}
+{% from "condition/fragments/book3d.html" import book3d %}
+{% set d = decl %}{% set err = d.errors %}{% set p = d.scene.prefix %}
+
+{% macro defect_row(item, family=False) -%}
+{% set off = err.get("anomalie_" ~ item.code) %}
+<div class="dz-d{% if item.code in d.posted.anomalies %} is-on{% endif %}" data-dz-defect="{{ item.code }}" data-family="{{ item.family }}" data-family-label="{{ item.family_label }}" data-pages="{{ '1' if item.pages else '0' }}">
+  <label class="dz-c"><input type="checkbox" name="anomalies" value="{{ item.code }}" data-family="{{ item.family }}" data-label="{{ item.label }}"{% if item.code in d.posted.anomalies %} checked{% endif %}{% if off %} aria-invalid="true"{% endif %}><span>{{ item.label }}{% if family %} <span class="faint small">· {{ item.family_label }}</span>{% endif %}{% if item.proposed %} <span class="faint small">{{ _("(remarque en attente)") }}</span>{% endif %}</span></label>
+</div>
+{%- endmacro %}
+
+{# Une anomalie de la déclaration. `values` : ce qui a été saisi pour elle ; `zones` : (code, libellé, cochée) des parties
+   choisies qu'elle concerne. Le gabarit vide (jetons __CODE__…) sert au script, qui crée la carte d'une anomalie cochée. #}
+{% macro card(code, key, label, family, family_label, pages, values, zones, fresh=False) -%}
+{% set e_zones = err.get("zones_" ~ code) or err.get("anomalie_" ~ code) %}{% set e_pages = err.get("pages_" ~ code) %}
+{% set e_grav = err.get("gravite_" ~ code) %}{% set e_suite = err.get("suite_" ~ code) %}
+{% set e_note = err.get("commentaire_" ~ code) %}{% set e_photo = err.get("photo_" ~ code) %}
+<section class="dz-card" data-dz-card="{{ code }}" data-family="{{ family }}"{% if fresh %} data-dz-new{% endif %} aria-labelledby="{{ p }}-carte-{{ key }}">
+  <div class="dz-card-h">
+    <h4 class="m0" id="{{ p }}-carte-{{ key }}">{{ label }} <span class="faint small">· {{ family_label }}</span></h4>
+    <button type="button" class="dz-x" data-dz-drop="{{ code }}" aria-label="{{ _('Retirer « {a} » de la déclaration').format(a=label) }}">×</button>
+  </div>
+  <input type="hidden" name="zones_{{ code }}_liste" value="1">
+  <fieldset class="dz-card-f"><legend class="small b">{{ _("Parties concernées") }}</legend>
+    <div class="dz-card-zones" data-dz-card-zones>{% for zone_code, zone_label, on in zones %}<label class="check"><input type="checkbox" name="zones_{{ code }}" value="{{ zone_code }}"{% if on %} checked{% endif %}><span>{{ zone_label }}</span></label>{% endfor %}</div>
+    <p class="small muted m0" data-dz-card-none{% if zones %} hidden{% endif %}>{{ _("Aucune des parties choisies n’est concernée : choisissez-en une sur le livre.") }}</p>
+    {% if e_zones %}<p class="dz-err">{{ e_zones }}</p>{% endif %}
+  </fieldset>
+  {% if pages %}<div class="fld" data-dz-pages-block><label for="{{ p }}-pages-{{ key }}">{{ _("Pages") }}</label><input class="in in-sm" id="{{ p }}-pages-{{ key }}" name="pages_{{ code }}" value="{{ values.pages }}" placeholder="{{ _('12, 13, 47 ou 12-15') }}" autocomplete="off" aria-describedby="{{ p }}-pages-aide"{% if e_pages %} aria-invalid="true"{% endif %}>{% if e_pages %}<p class="dz-err">{{ e_pages }}</p>{% endif %}</div>{% endif %}
+  <fieldset class="dz-card-f"><legend class="small b">{{ _("Gravité") }}</legend>
+    <div class="dz-pills">{% for level, level_label in d.severities.items() %}<label><input type="radio" name="gravite_{{ code }}" value="{{ level }}"{% if level == values.gravite %} checked{% endif %}>{{ level_label }}</label>{% endfor %}</div>
+    {% if e_grav %}<p class="dz-err">{{ e_grav }}</p>{% endif %}
+  </fieldset>
+  <fieldset class="dz-card-f"><legend class="small b">{{ _("Suite à donner") }}</legend>
+    <div class="dz-pills"><label><input type="radio" name="suite_{{ code }}" value=""{% if not values.suite %} checked{% endif %}>{{ _("Aucune") }}</label>{% for next_step, next_label in d.follow_ups.items() %}<label><input type="radio" name="suite_{{ code }}" value="{{ next_step }}"{% if next_step == values.suite %} checked{% endif %}>{{ next_label }}</label>{% endfor %}</div>
+    {% if e_suite %}<p class="dz-err">{{ e_suite }}</p>{% endif %}
+  </fieldset>
+  <div class="dz-card-row">
+    <div class="fld grow"><label for="{{ p }}-note-{{ key }}">{{ _("Note (facultatif)") }}</label><input class="in in-sm" id="{{ p }}-note-{{ key }}" name="commentaire_{{ code }}" maxlength="500" value="{{ values.commentaire }}"{% if e_note %} aria-invalid="true"{% endif %}>{% if e_note %}<p class="dz-err">{{ e_note }}</p>{% endif %}</div>
+    <div class="fld"><label for="{{ p }}-photo-{{ key }}">{{ _("Photo (facultatif)") }}</label><input class="in in-sm" id="{{ p }}-photo-{{ key }}" name="photo_{{ code }}" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"{% if e_photo %} aria-invalid="true"{% endif %}>{% if e_photo %}<p class="dz-err">{{ e_photo }}</p>{% endif %}</div>
+  </div>
+</section>
+{%- endmacro %}
+
+<form method="post" action="{{ d.action }}" enctype="multipart/form-data" class="dz" id="declarer" data-dz novalidate
+      {% if d.target %}hx-post="{{ d.action }}" hx-target="{{ d.target }}" hx-swap="outerHTML" hx-encoding="multipart/form-data"{% endif %}
+      data-msg-submit-one="{{ _('Enregistrer l’anomalie') }}" data-msg-submit-many="{{ _('Enregistrer les {n} anomalies') }}"
+      data-msg-count-one="{{ _('1 anomalie sera enregistrée :') }}" data-msg-count-many="{{ _('{n} anomalies seront enregistrées :') }}"
+      data-msg-unmatched="{{ _('« {d} » ne concerne aucune des parties retenues : elle ne sera pas enregistrée.') }}"
+      data-msg-idle="{{ _('Rien ne sera déclaré sur : {z}.') }}" data-msg-too-many="{{ _('Trop d’anomalies d’un coup : 30 au plus. Déclarez en deux fois.') }}"
+      data-msg-unpick="{{ _('Retirer « {z} »') }}" data-msg-pages="{{ _('p. {p}') }}" data-msg-not-here="{{ _('ne concerne pas les parties choisies') }}">
+  <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+  {% if retour %}<input type="hidden" name="retour" value="{{ retour }}">{% endif %}
+  <h2 class="sr" id="{{ p }}-dz-titre">{{ _("Déclarer l’état du livre") }}</h2>
+  {% if err %}
+  <div id="erreurs" class="dz-errors" tabindex="-1">{{ alert(_("La déclaration n’est pas enregistrée : {m}").format(m=(err.values() | list | join(" "))), "late") }}</div>
+  {% endif %}
+  <div class="dz-grid">
+    <div class="dz-book min0">{{ book3d(d) }}</div>
+    <div class="dz-steps">
+      <section class="dz-step" aria-labelledby="{{ p }}-s1">
+        <h3 class="dz-h" id="{{ p }}-s1"><span class="dz-n" aria-hidden="true">1</span>{{ _("Zones sélectionnées") }}</h3>
+        <ul class="dz-chips" data-dz-chips>{% for code in d.posted.zones if code in d.zone_labels %}<li class="dz-chip">{{ d.zone_labels[code] }}</li>{% endfor %}</ul>
+        <p class="small muted m0" data-dz-none{% if d.posted.zones %} hidden{% endif %}>{{ _("Aucune partie choisie : cliquez sur le livre, ou passez par « Zones » ou « Liste ».") }}</p>
+        {% if err.get("zones") %}<p class="dz-err">{{ err.get("zones") }}</p>{% endif %}
+        <button type="button" class="b3-btn" data-dz-clear hidden>{{ _("Tout désélectionner") }}</button>
+      </section>
+
+      <fieldset class="dz-step">
+        <legend class="dz-h"><span class="dz-n" aria-hidden="true">2</span>{{ _("Déclarer une anomalie") }}</legend>
+        {% if err.get("anomalies") %}<p class="dz-err">{{ err.get("anomalies") }}</p>{% endif %}
+        <div class="dz-defects">{% for item in d.frequent %}{{ defect_row(item, True) }}{% endfor %}</div>
+        <details class="dz-more"{% if d.others_open %} open{% endif %}><summary class="small b">{{ _("Autres anomalies, par famille") }}</summary>
+          {% for family_label, items in d.others %}
+          <p class="small muted m0 mt-xs">{{ family_label }}</p>
+          <div class="dz-defects">{% for item in items %}{{ defect_row(item) }}{% endfor %}</div>
+          {% endfor %}
+        </details>
+        <noscript><p class="m0 mt-xs">{{ button(_("Préciser les anomalies cochées"), "s", "edit", type="submit", name="action", value="preciser") }}</p></noscript>
+        {% if d.can_propose %}
+        <details class="dz-more"{% if err.get("remarque") %} open{% endif %}><summary class="small b">{{ _("L’anomalie n’est pas dans la liste ? Proposer une remarque") }}</summary>
+          <div class="grid g3 mt-xs">
+            <div class="fld"><label for="{{ p }}-rem-lib">{{ _("Ce que vous voyez") }}</label><input class="in" id="{{ p }}-rem-lib" name="remarque_libelle" maxlength="80"></div>
+            <div class="fld"><label for="{{ p }}-rem-fam">{{ _("Famille") }}</label><select class="in" id="{{ p }}-rem-fam" name="remarque_famille">{% for code, label in d.families.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></div>
+            <div class="fld"><label for="{{ p }}-rem-grav">{{ _("Gravité") }}</label><select class="in" id="{{ p }}-rem-grav" name="remarque_gravite">{% for code, label in d.severities.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></div>
+          </div>
+          {% if err.get("remarque") %}<p class="dz-err">{{ err.get("remarque") }}</p>{% endif %}
+          <p class="small muted m0">{{ _("Elle s’ajoute, sur les parties choisies, comme remarque ; l’administrateur décide si elle rejoint la liste commune.") }}</p>
+          <div class="mt-xs">{{ button(_("Ajouter la remarque"), "s", "plus", type="submit", name="action", value="remarque") }}</div>
+        </details>
+        {% endif %}
+      </fieldset>
+
+      <section class="dz-step" aria-labelledby="{{ p }}-s3">
+        <h3 class="dz-h" id="{{ p }}-s3" tabindex="-1" data-dz-cards-title><span class="dz-n" aria-hidden="true">3</span>{{ _("État / Gravité, anomalie par anomalie") }}</h3>
+        <p class="small muted m0" data-dz-cards-none{% if d.cards %} hidden{% endif %}>{{ _("Cochez une anomalie : sa carte apparaît ici, avec ses parties, sa gravité, sa suite, ses pages, sa note et sa photo.") }}</p>
+        <div class="dz-cards" data-dz-cards>{% for c in d.cards %}{{ card(c.item.code, c.key, c.item.label, c.item.family, c.item.family_label, c.item.pages, c.saisie, c.zones) }}{% endfor %}</div>
+        <p class="small muted m0" id="{{ p }}-pages-aide">{{ _("Pages : « 12, 13, 47 » ou une plage « 12-15 », propres à chaque anomalie. « Réparable » et « À nettoyer » deviennent une décision d’entretien, à votre nom, quand le constat est validé. Une note dit ce qui a été vu sur le livre, jamais un nom ni une hypothèse sur une personne.") }}</p>
+        {% if err.get("photos") %}<p class="dz-err">{{ err.get("photos") }}</p>{% endif %}
+        <template data-dz-card-template>{{ card("__CODE__", "__KEY__", "__LABEL__", "__FAMILY__", "__FAMILYLABEL__", True, {"pages": "", "gravite": "minor", "suite": "", "commentaire": ""}, [], True) }}</template>
+      </section>
+
+      <section class="dz-step" aria-labelledby="{{ p }}-s4">
+        <h3 class="dz-h" id="{{ p }}-s4"><span class="dz-n" aria-hidden="true">4</span>{{ _("Vérifier et enregistrer") }}</h3>
+        <div class="dz-sum" data-dz-sum aria-live="polite" hidden></div>
+        <div class="dz-actions">
+          <button type="reset" class="btn btn-g" data-dz-reset><span>{{ _("Annuler") }}</span></button>
+          <button type="submit" class="btn btn-p" data-dz-submit><span>{{ _("Enregistrer l’anomalie") }}</span></button>
+        </div>
+        <p class="small muted m0">{{ _("Les anomalies rejoignent un constat en brouillon, à vérifier puis valider en une fois.") }}</p>
+      </section>
+    </div>
+  </div>
+</form>

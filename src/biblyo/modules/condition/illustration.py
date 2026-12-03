@@ -431,6 +431,9 @@ def hit_label(hit: Hit) -> str:
 
 def _anchor(view: View, mark: Mark) -> tuple[float, float] | None:
     candidates = [hit for hit in view.hits if hit.zone == mark.zone]
+    if not candidates and mark.zone in catalog.GROUP_ANCHORS:
+        # Un ensemble (« Dos complet »…) : son repère se pose sur sa partie principale.
+        candidates = [hit for hit in view.hits if hit.zone == catalog.GROUP_ANCHORS[mark.zone]]
     if not candidates:
         return None
     exact = next((hit for hit in candidates if mark.position and hit.position == mark.position), None)
@@ -526,5 +529,7 @@ def views_with_marks(marks: Sequence[Mark]) -> list[tuple[str, str, int]]:
     out = []
     for code, label in catalog.VIEWS.items():
         zones = {hit.zone for hit in VIEWS[code].hits}
-        out.append((code, str(label), sum(1 for mark in marks if mark.zone in zones)))
+        out.append(
+            (code, str(label), sum(1 for mark in marks if catalog.GROUP_ANCHORS.get(mark.zone, mark.zone) in zones))
+        )
     return out

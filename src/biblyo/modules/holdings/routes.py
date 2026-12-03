@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from starlette.datastructures import FormData
 
 from biblyo.core import flash
+from biblyo.core.back import safe_return
 from biblyo.core.errors import BusinessError, FormErrors, PermissionDenied
 from biblyo.core.i18n import _
 from biblyo.core.permissions import require
@@ -123,6 +124,7 @@ def _copy_page(
     context = {
         "record": sheet,
         "copy": sheet.copy,
+        "retour": safe_return(request.query_params.get("retour")),
         "values": values,
         "loanable": loanable,
         "errors": errors or {},
@@ -621,6 +623,29 @@ def place_on_plan(request: Request, room_id: int, auth: CanManage, form: Form) -
     return _go(request, f"/emplacements/{room_id}?edition=plan&meuble={furniture}#plan", "place_updated")
 
 
+#: Dos des étagères (L11-B) : couvertures illustrées (par défaut) ou dos classiques. Une préférence d'affichage, gardée
+#: dans un cookie du navigateur : rien n'est écrit en base, rien ne dit qui consulte.
+SPINE_COOKIE = "biblyo_dos"
+SPINE_MODES: dict[str, str] = {"illustres": _("Couvertures illustrées"), "classiques": _("Dos classiques")}
+
+
+def _spine_mode(request: Request) -> tuple[str, bool]:
+    """Le mode des dos, et s'il vient d'être choisi (à garder dans le cookie)."""
+    asked = request.query_params.get("dos", "")
+    if asked in SPINE_MODES:
+        return asked, True
+    saved = request.cookies.get(SPINE_COOKIE, "")
+    return (saved if saved in SPINE_MODES else "illustres"), False
+
+
+def _spine_views(request: Request, current: str) -> list[dict[str, Any]]:
+    kept = [(key, value) for key, value in request.query_params.multi_items() if key not in ("dos", "choisi")]
+    return [
+        {"label": label, "href": f"{request.url.path}?{urlencode([*kept, ('dos', code)])}", "current": code == current}
+        for code, label in SPINE_MODES.items()
+    ]
+
+
 def _location_page(
     request: Request,
     location_id: int,
@@ -632,6 +657,7 @@ def _location_page(
     status: int = 200,
 ) -> HTMLResponse:
     params = request.query_params
+    spine_mode, spine_chosen = _spine_mode(request)
     with request.app.state.database.session() as session:
         location = session.get(Location, location_id)
         if location is None:
@@ -649,6 +675,8 @@ def _location_page(
             "kind_label": rules.KINDS[location.kind],
             "message": message,
             "editing": False,
+            "illustrated": spine_mode == "illustres",
+            "spine_views": _spine_views(request, spine_mode),
         }
         room = next((item for item in reversed(chain) if item.kind == "room"), None)
         furniture = next((item for item in chain if item.kind == "furniture"), None)
@@ -699,7 +727,14 @@ def _location_page(
             context["arrange"] = _arrange(auth, context["unit"], location.id, picked) if arranging else None
         if location.kind == "virtual":
             context["virtual_copies"] = pages.copies_at(session, location.id)
-    return _render(request, "holdings/pages/place.html", context, status)
+    response = _render(request, "holdings/pages/place.html", context, status)
+    if spine_chosen:
+        settings = request.app.state.settings
+        response.set_cookie(
+            SPINE_COOKIE, spine_mode, max_age=365 * 24 * 3600, path="/", httponly=True, samesite="lax",
+            secure=settings.cookie_secure,
+        )  # fmt: skip
+    return response
 
 
 def _arrange(auth: AuthContext, unit: UnitView, place_id: int, chosen: str) -> dict[str, Any]:

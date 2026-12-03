@@ -91,11 +91,35 @@ class CopyHealth:
     def flag_labels(self) -> tuple[str, ...]:
         return tuple(str(STATES[flag][0]) for flag in self.flags)
 
+    @property
+    def other_signals(self) -> tuple[tuple[str, str], ...]:
+        """Les signaux d'entretien en plus de l'état principal (« à nettoyer » derrière « très abîmé ») : rien ne se
+        perd quand un exemplaire cumule plusieurs états (lot L11)."""
+        return tuple((flag, str(STATES[flag][0])) for flag in self.flags[1:] if flag in NEEDS_ACTION)
+
 
 def record_decision(
     database: Database, copy_id: int, action: str, note: str, actor: service.Actor, report_id: int | None = None
 ) -> CareDecision:
     """Une décision d'entretien, prise par une personne qui a le droit de constater l'état."""
+    with database.session(write=True) as session:
+        row = add_decision(session, copy_id, action, note, actor, report_id)
+        session.expunge(row)
+        return row
+
+
+def add_decision(
+    session: Session,
+    copy_id: int,
+    action: str,
+    note: str,
+    actor: service.Actor,
+    report_id: int | None = None,
+    *,
+    batch: str = "",
+) -> CareDecision:
+    """`record_decision` dans la transaction de l'appelant (lots L11-K4) : mêmes contrôles, même journal, une ligne
+    par exemplaire. Une décision n'est jamais un constat : aucun livre n'est déclaré « examiné » par elle."""
     if not actor.can(catalog.RECORD):
         raise BusinessError(_("Votre compte ne permet pas de qualifier l’état d’un livre."))
     if action not in ACTIONS:
@@ -103,33 +127,27 @@ def record_decision(
     text = " ".join((note or "").split())
     if len(text) > MAX_NOTE:
         raise BusinessError(_("La note est trop longue."))
-    with database.session(write=True) as session:
-        if session.get(Copy, copy_id) is None:
-            raise BusinessError(_("Cet exemplaire n’existe plus."))
-        if report_id is not None:
-            report = session.get(ConditionReport, report_id)
-            if report is None or report.copy_id != copy_id or report.status != "validated":
-                raise BusinessError(_("Ce constat ne concerne pas cet exemplaire."))
-        row = CareDecision(
-            copy_id=copy_id,
-            action=action,
-            report_id=report_id,
-            note=text or None,
-            created_at=now_iso(),
-            created_by=actor.user_id,
-        )
-        session.add(row)
-        session.flush()
-        audit.record(
-            session,
-            "condition.care",
-            "copy",
-            copy_id,
-            user_id=actor.user_id,
-            details={"decision": action, "constat": report_id},
-        )
-        session.expunge(row)
-        return row
+    if session.get(Copy, copy_id) is None:
+        raise BusinessError(_("Cet exemplaire n’existe plus."))
+    if report_id is not None:
+        report = session.get(ConditionReport, report_id)
+        if report is None or report.copy_id != copy_id or report.status != "validated":
+            raise BusinessError(_("Ce constat ne concerne pas cet exemplaire."))
+    row = CareDecision(
+        copy_id=copy_id,
+        action=action,
+        report_id=report_id,
+        note=text or None,
+        created_at=now_iso(),
+        created_by=actor.user_id,
+    )
+    session.add(row)
+    session.flush()
+    details: dict[str, object] = {"decision": action, "constat": report_id}
+    if batch:
+        details["lot"] = batch
+    audit.record(session, "condition.care", "copy", copy_id, user_id=actor.user_id, details=details)
+    return row
 
 
 @dataclass(frozen=True)

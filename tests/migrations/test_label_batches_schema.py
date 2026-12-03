@@ -71,9 +71,11 @@ def test_upgrade_adds_two_tables_and_changes_nothing_else(at_0013):
     before = set(_all(at_0013, "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"))
     copies = _all(at_0013, "SELECT * FROM copies")
     command.upgrade(alembic_config(at_0013), "0014")
-    # À la révision 0014, seuls manquent les objets des révisions suivantes (carnet d'état 0015, catalogage 0016)
+    # À la révision 0014, seuls manquent les objets des révisions suivantes (carnet d'état 0015, catalogage 0016,
+    # informations communes des séries 0017)
     later = ("condition_", "copy_care_decisions", "bibliographic_dates", "edition_identifier", "catalogue_drafts",
-             "'document_types'", "'editions'", "'works'")  # fmt: skip
+             "'document_types'", "'editions'", "'works'", "series_tags", "catalogue_runs", "'series'",
+             "'work_tags'")  # fmt: skip
     assert all(any(name in difference for name in later) for difference in schema_differences(at_0013))
     assert _counts(at_0013) == before_rows
     assert _all(at_0013, "SELECT * FROM copies") == copies

@@ -54,10 +54,27 @@ class FindingView:
     change_label: str
     comment: str | None
     photos: tuple[PhotoView, ...] = ()
+    follow_up: str | None = None  # révision 0018 : « À surveiller », « Réparable », « À nettoyer »
 
     @property
     def closed(self) -> bool:
         return self.change in catalog.CLOSING_CHANGES
+
+    @property
+    def follow_up_label(self) -> str:
+        return str(catalog.FOLLOW_UPS.get(self.follow_up or "", ""))
+
+    @property
+    def page_text(self) -> str:
+        """« p. 12, 13, 47 » pour une liste de pages ; une ancienne saisie libre (« p. 12 », « garde ») telle quelle."""
+        page = (self.page or "").strip()
+        if not page:
+            return ""
+        return _("p. {pages}").format(pages=page) if page[0].isdigit() else page
+
+    @property
+    def page_count(self) -> int:
+        return service.page_count(self.page) if self.page and self.page[0].isdigit() else 0
 
     @property
     def where(self) -> str:
@@ -65,7 +82,7 @@ class FindingView:
         if self.position_label:
             parts.append(self.position_label)
         if self.page:
-            parts.append(self.page)
+            parts.append(self.page_text)
         return ", ".join(parts)
 
     def mark(self) -> Mark:
@@ -256,6 +273,7 @@ def report_views(session: Session, reports: Sequence[ConditionReport], *, reader
                     str(catalog.CHANGES[item.change]),
                     item.comment,
                     tuple(photo for photo in own if photo.lineage == item.lineage),
+                    item.follow_up,
                 )
             )
         out.append(

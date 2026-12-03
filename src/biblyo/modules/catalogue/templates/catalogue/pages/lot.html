@@ -1,0 +1,153 @@
+{% extends layout %}
+{% from "components/forms.html" import select %}
+{% from "components/buttons.html" import button, link_button %}
+{% from "components/feedback.html" import alert, badge %}
+{% from "components/catalogue.html" import crumbs %}
+{% from "components/icons.html" import icon %}
+{% set focus = values.get("focus", "") %}
+{% block title %}{{ _("Modifier en lot") }} — biblyO{% endblock %}
+
+{% macro carried_selection() %}
+<input type="hidden" name="_csrf" value="{{ csrf_token }}">
+{% for key, value in chosen.hidden() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+{%- endmacro %}
+
+{% macro mode_radios(name, allowed, current) %}
+<div class="seg-modes" role="radiogroup" aria-label="{{ _('Que faire de ce champ ?') }}">
+  {% for code in allowed %}<label class="mode"><input type="radio" name="{{ name }}_mode" value="{{ code }}"{% if code == current %} checked{% endif %}><span>{{ modes[code] }}</span></label>{% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro tags_block(name, label) %}
+{% set current = values.get(name ~ "_mode", "") %}
+<fieldset class="fld lot-f{% if current %} is-on{% endif %}" id="lot-{{ name }}"{% if errors.get(name) %} aria-invalid="true"{% endif %}>
+  <legend>{{ label }} <span class="faint small">{{ _("(propres à chaque notice ; celles héritées d’une série ne bougent pas)") }}</span></legend>
+  {{ mode_radios(name, ("", "ajouter", "retirer", "remplacer"), current) }}
+  {% set options = tag_options[name] %}
+  {% if options %}<div class="fc-opts fc-long fc-cols">{% for _id, option in options %}<label class="fc-o"><input type="checkbox" name="{{ name }}_choix" value="{{ option }}"{% if option in lists.get(name ~ "_choix", []) %} checked{% endif %}><span>{{ option }}</span></label>{% endfor %}</div>{% endif %}
+  <div class="fld mt-xs"><label for="lot-in-{{ name }}">{{ _("Autres valeurs, séparées par des virgules") }}</label>
+    <input class="in" id="lot-in-{{ name }}" name="{{ name }}" value="{{ values.get(name, '') }}" autocomplete="off" list="liste-lot-{{ name }}" hx-get="/catalogue/suggestions/{{ 'mots-cles' if name == 'mots_cles' else name }}" hx-trigger="input changed delay:200ms" hx-target="#liste-lot-{{ name }}" hx-swap="innerHTML"><datalist id="liste-lot-{{ name }}"></datalist></div>
+  {% if errors.get(name) %}<span class="err">{{ icon("alert", 14) }}<span>{{ errors[name] }}</span></span>{% endif %}
+</fieldset>
+{%- endmacro %}
+
+{% block content %}
+{{ crumbs([(_("Catalogue"), chosen.source), (_("Modifier en lot"), "")]) }}
+{% if message %}{{ alert(message, "late") }}{% endif %}
+
+{% if step == "report" %}
+<div data-sel-reset="works" hidden></div>
+<section class="card" aria-labelledby="titre-page">
+  <div class="card-h"><h1 id="titre-page" tabindex="-1">{{ _("Lot appliqué") }}</h1></div>
+  <div class="card-b stack">
+    <div class="kpis">
+      <div class="kpi m-ok"><span class="v">{{ report.done | length }}</span><span class="l">{{ _("notices modifiées") }}</span></div>
+      <div class="kpi"><span class="v">{{ report.same | length }}</span><span class="l">{{ _("déjà conformes, ignorées") }}</span></div>
+      <div class="kpi{% if report.refused %} m-late{% endif %}"><span class="v">{{ report.refused | length }}</span><span class="l">{{ _("refusées") }}</span></div>
+    </div>
+    {% if report.refused %}
+    <div class="callout m-late" role="alert">{{ icon("alert", 18) }}<div><b>{{ _("Refusées : rien n’a été changé sur ces notices.") }}</b>
+      <ul class="plain">{% for item in report.refused %}<li><a href="/catalogue/notices/{{ item.work_id }}">{{ item.title }}</a> — {{ item.reason }}</li>{% endfor %}</ul></div></div>
+    {% endif %}
+    {% if report.done %}<details><summary class="b">{{ _("Notices modifiées") }} ({{ report.done | length }})</summary><ul class="plain">{% for item in report.done %}<li><a href="/catalogue/notices/{{ item.work_id }}">{{ item.title }}</a>{% for change in item.changes %} · <span class="faint">{{ change.label }} :</span> {{ change.before }} → <b>{{ change.after }}</b>{% endfor %}</li>{% endfor %}</ul></details>{% endif %}
+    <p class="faint small m0">{{ _("Journal : chaque notice modifiée porte l’entrée de ce lot (avant, après), et le lot la sienne (portée, nombre, champs). Référence du lot :") }} <span class="mono">{{ report.batch_id }}</span></p>
+    <div class="form-actions">{{ link_button(_("Revenir à la liste"), chosen.source, "p") }}</div>
+  </div>
+</section>
+
+{% elif step == "preview" %}
+<section class="card" aria-labelledby="titre-page">
+  <div class="card-h"><h1 id="titre-page" tabindex="-1">{{ _("Aperçu du lot") }}</h1><span class="push-end">{{ badge(chosen.label, "info", dot=False) }}</span></div>
+  <div class="card-b stack">
+    <p class="m0">{{ _("Rien n’est encore modifié. Voici, notice par notice, ce que la confirmation changera.") }}</p>
+    <div class="kpis">
+      <div class="kpi m-info"><span class="v">{{ plan.changes | length }}</span><span class="l">{{ _("notices modifiées") }}</span></div>
+      <div class="kpi"><span class="v">{{ plan.same | length }}</span><span class="l">{{ _("inchangées (déjà conformes)") }}</span></div>
+      <div class="kpi{% if plan.refused %} m-late{% endif %}"><span class="v">{{ plan.refused | length }}</span><span class="l">{{ _("refusées") }}</span></div>
+      <div class="kpi"><span class="v">{{ plan.with_notes | length }}</span><span class="l">{{ _("exceptions ou conflits signalés") }}</span></div>
+    </div>
+    {% if plan.series %}
+    <div class="callout m-info" role="note">{{ icon("series", 18) }}<div><b>{{ _("Séries concernées : seules les notices sélectionnées changent.") }}</b>
+      <ul class="plain">{% for scope in plan.series %}<li>{{ scope.title }} : {{ _("%(s)s sélectionnée(s) sur %(t)s tome(s)", s=scope.selected, t=scope.total) }}{% if scope.others %} — {{ ngettext("%(num)d autre tome n’est pas modifié par ce lot", "%(num)d autres tomes ne sont pas modifiés par ce lot", scope.others) }}{% endif %}</li>{% endfor %}</ul></div></div>
+    {% endif %}
+    <div class="tbl-wrap">
+      <table class="tbl tbl-plan">
+        <caption class="sr">{{ _("Notices modifiées, valeurs avant et après") }}</caption>
+        <thead><tr><th scope="col">{{ _("Notice") }}</th><th scope="col">{{ _("Série") }}</th><th scope="col">{{ _("Avant → après") }}</th><th scope="col">{{ _("À savoir") }}</th></tr></thead>
+        <tbody>
+          {% for item in plan.changes %}
+          <tr><td><a href="/catalogue/notices/{{ item.work_id }}">{{ item.title }}</a></td><td>{{ item.series }}{% if item.volume %} · {{ _("t.") }} {{ item.volume }}{% endif %}</td>
+            <td>{% for change in item.changes %}<div><span class="faint">{{ change.label }} :</span> {{ change.before }} → <b>{{ change.after }}</b></div>{% endfor %}</td>
+            <td>{% for note in item.notes %}<div class="small">{{ note }}</div>{% endfor %}</td></tr>
+          {% else %}
+          <tr><td colspan="4" class="muted">{{ _("Aucune notice ne changerait : rien à appliquer.") }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if plan.same %}<details><summary class="b">{{ _("Inchangées") }} ({{ plan.same | length }})</summary><ul class="plain">{% for item in plan.same %}<li><a href="/catalogue/notices/{{ item.work_id }}">{{ item.title }}</a>{% for note in item.notes %} <span class="faint small">· {{ note }}</span>{% endfor %}</li>{% endfor %}</ul></details>{% endif %}
+    {% if plan.refused %}<details open><summary class="b">{{ _("Refusées") }} ({{ plan.refused | length }})</summary><ul class="plain">{% for item in plan.refused %}<li><a href="/catalogue/notices/{{ item.work_id }}">{{ item.title }}</a> — {{ item.reason }}</li>{% endfor %}</ul></details>{% endif %}
+    <form method="post" action="/catalogue/lot" class="form-actions">
+      {{ carried_selection() }}
+      {% for key, value in plan.request.hidden() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+      <input type="hidden" name="versions" value="{{ plan.versions_text }}">
+      {% if plan.changes %}<button type="submit" class="btn btn-p" name="etape" value="appliquer">{{ icon("check", 16) }}<span>{{ ngettext("Confirmer : modifier %(num)d notice", "Confirmer : modifier %(num)d notices", plan.changes | length) }}</span></button>{% endif %}
+      <button type="submit" class="btn btn-s" name="etape" value="">{{ _("Modifier la demande") }}</button>
+      {{ link_button(_("Annuler"), chosen.source, "g") }}
+    </form>
+  </div>
+</section>
+
+{% else %}
+<section class="card" aria-labelledby="titre-page">
+  <div class="card-h"><h1 id="titre-page" tabindex="-1">{{ _("Modifier en lot") }}</h1><span class="push-end">{{ badge(chosen.label, "info", dot=False) }}</span></div>
+  <div class="card-b stack">
+    {% if scope and scope.single_series %}
+    {% set only = scope.single_series %}
+    <div class="callout m-info" role="note">{{ icon("series", 18) }}<div><b>{{ _("Ces notices appartiennent toutes à la série « %(t)s » (%(s)s sur %(n)s tomes).", t=only.title, s=only.selected, n=only.total) }}</b>
+      {{ _("Deux actions distinctes : modifier seulement ces notices (ci-dessous), ou modifier la série elle-même, dont tous ses tomes héritent (avec un aperçu).") }}
+      <div class="mt-xs">{{ link_button(_("Modifier les informations communes de cette série"), "/catalogue/series/" ~ only.series_id ~ "/informations", "s", "series", "sm") }}</div></div></div>
+    {% elif scope and scope.series | length > 1 %}
+    <details class="callout m-info" open><summary class="b">{{ _("Notices de %(n)s séries", n=scope.series | length) }}</summary>
+      <p class="m0">{{ _("Ce lot ne modifie que les notices sélectionnées. Pour une information commune à toute une série, modifiez la série : ses tomes en héritent.") }}</p>
+      <ul class="plain">{% for item in scope.series %}<li>{{ item.title }} : {{ _("%(s)s sur %(t)s tomes", s=item.selected, t=item.total) }} · <a href="/catalogue/series/{{ item.series_id }}/informations">{{ _("Modifier la série") }}</a></li>{% endfor %}</ul>
+    </details>
+    {% endif %}
+    {% if errors.get("lot") %}<div class="callout m-late" role="alert">{{ icon("alert", 18) }}<div>{{ errors["lot"] }}</div></div>{% endif %}
+    <form method="post" action="/catalogue/lot" class="form lot-form" novalidate>
+      {{ carried_selection() }}
+      <p class="muted m0">{{ _("Pour chaque champ : ne pas modifier, ajouter, retirer ou remplacer. Un champ laissé vide n’efface rien. Jamais en lot : titre, ISBN, résumé.") }}</p>
+      {% set order = ["public", "categories", "genres", "mots_cles", "section", "type"] %}
+      {% if focus == "categories" %}{% set order = ["categories", "public", "genres", "mots_cles", "section", "type"] %}{% endif %}
+      {% for name in order %}
+      {% if name == "public" %}
+      <fieldset class="fld lot-f" id="lot-public"{% if errors.get("public") %} aria-invalid="true"{% endif %}>
+        <legend>{{ _("Public") }} <span class="faint small">{{ _("(sur un tome au public hérité, il devient une exception, signalée dans l’aperçu)") }}</span></legend>
+        {{ mode_radios("public", ("", "remplacer"), values.get("public_mode", "remplacer" if focus == "public" else "")) }}
+        {{ select("public", _("Nouveau public"), [("", _("Choisir…"))] + audience_options, values.get("public", ""), error=errors.get("public", "")) }}
+      </fieldset>
+      {% elif name == "section" %}
+      <fieldset class="fld lot-f" id="lot-section">
+        <legend>{{ _("Section") }}</legend>
+        {{ mode_radios("section", ("", "remplacer", "retirer"), values.get("section_mode", "")) }}
+        {{ select("section", _("Nouvelle section"), [("", _("Choisir…"))] + section_options, values.get("section", ""), error=errors.get("section", "")) }}
+      </fieldset>
+      {% elif name == "type" %}
+      <fieldset class="fld lot-f" id="lot-type">
+        <legend>{{ _("Type de document") }}</legend>
+        {{ mode_radios("type", ("", "remplacer"), values.get("type_mode", "")) }}
+        {{ select("type", _("Nouveau type"), [("", _("Choisir…"))] + type_options, values.get("type", ""), error=errors.get("type", ""), help=_("La complétude de chaque notice est recalculée selon son nouveau profil ; aucune information n’est retirée.")) }}
+      </fieldset>
+      {% else %}
+      {{ tags_block(name, tag_fields[name][1]) }}
+      {% endif %}
+      {% endfor %}
+      <div class="form-actions">
+        <button type="submit" class="btn btn-p" name="etape" value="apercu">{{ icon("eye", 16) }}<span>{{ _("Voir l’aperçu") }}</span></button>
+        {{ link_button(_("Annuler"), chosen.source, "g") }}
+      </div>
+    </form>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

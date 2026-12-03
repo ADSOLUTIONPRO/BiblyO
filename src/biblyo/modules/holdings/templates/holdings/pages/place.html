@@ -60,6 +60,7 @@
     {{ segmented(views, _("Représentation")) }}
     {% if can_arrange and not as_list %}<span class="hide-m">{{ segmented([{"label": _("Consultation"), "href": "/emplacements/" ~ place.id, "current": not arranging}, {"label": _("Rangement"), "href": "/emplacements/" ~ place.id ~ "?mode=rangement", "current": arranging}], _("Mode")) }}</span>{% endif %}
     {% if not as_list %}<a class="chip" href="{{ series_toggle }}"{% if group_series %} aria-current="true"{% endif %}>{{ _("Regrouper par série") }}</a>{% endif %}
+    {% if not as_list %}{{ segmented(spine_views, _("Dos des livres")) }}{% endif %}
     {% if place.kind in ("shelf", "bin") %}<a class="chip" href="/catalogue?view=list&amp;emplacement={{ place.id }}&amp;tri=rayon">{{ icon("book", 14) }}{{ _("Voir dans le catalogue") }}</a>{% endif %}
   </div>
   {% if arranging %}
@@ -68,7 +69,7 @@
     <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="copie"><input type="hidden" name="version"><input type="hidden" name="lieu"><input type="hidden" name="version_lieu"><input type="hidden" name="rang"><input type="hidden" name="retour" value="{{ place.id }}">
   </form>
   {% endif %}
-  {% if as_list %}<div>{{ shelf_table(unit, selectable) }}</div>{% else %}<div{% if arranging %} class="reorder"{% endif %}>{{ shelf_unit(unit, show_positions=arranging, arrange=arrange) }}</div>{{ shelf_legend() }}{% endif %}
+  {% if as_list %}<div>{{ shelf_table(unit, selectable) }}</div>{% else %}<div{% if arranging %} class="reorder"{% endif %}>{{ shelf_unit(unit, show_positions=arranging, arrange=arrange, illustrated=illustrated) }}</div>{{ shelf_legend(illustrated) }}{% endif %}
   {% endif %}
   {% if virtual_copies is defined %}
   <section class="card" aria-labelledby="titre-virtuel">

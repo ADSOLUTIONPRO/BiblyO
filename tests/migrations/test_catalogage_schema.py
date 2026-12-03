@@ -14,6 +14,13 @@ from alembic import command
 from biblyo.core.backup import create_backup, restore_backup, verify_backup
 from biblyo.core.migrate import alembic_config, schema_differences
 
+#: Objets des révisions suivantes (0017, informations communes des séries) : seuls écarts admis à la révision 0016.
+LATER = ("series_tags", "catalogue_runs", "'series'", "'work_tags'", "audience_inherited", "follow_up")
+
+
+def _differences_at_0016(settings) -> list[str]:
+    return [d for d in schema_differences(settings) if not any(name in d for name in LATER)]
+
 #: Tables que la révision 0016 ne touche pas : contenu identique, ligne pour ligne.
 UNTOUCHED = (
     "copies",
@@ -104,7 +111,7 @@ def test_upgrade_changes_nothing_and_seeds_dates_from_old_fields(club_like):
     old_editions = _all(club_like, "SELECT id, publication_year, publication_date FROM editions ORDER BY id")
     old_identifiers = _all(club_like, "SELECT id, edition_id, scheme, value FROM edition_identifiers ORDER BY id")
     command.upgrade(alembic_config(club_like), "0016")
-    assert schema_differences(club_like) == []
+    assert _differences_at_0016(club_like) == []
     assert {table: _fingerprint(club_like, table) for table in UNTOUCHED} == before
     assert _all(club_like, "SELECT id, publication_year, publication_date FROM editions ORDER BY id") == old_editions
     assert (
@@ -139,7 +146,7 @@ def test_backup_and_restore_after_migration(club_like):
     connection.close()
     restore_backup(club_like, info.path)
     assert _all(club_like, "SELECT * FROM bibliographic_dates ORDER BY id") == dates
-    assert schema_differences(club_like) == []
+    assert _differences_at_0016(club_like) == []
 
 
 def test_descent_is_exact_without_new_data(club_like):

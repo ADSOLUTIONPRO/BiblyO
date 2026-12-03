@@ -17,8 +17,9 @@ from sqlalchemy.orm import Session, aliased
 
 from biblyo.core.i18n import _
 from biblyo.core.text import normalize
+from biblyo.modules.catalogue import facets, search
 from biblyo.modules.catalogue import repository as repo
-from biblyo.modules.catalogue import search
+from biblyo.modules.catalogue.facets import Selection
 from biblyo.modules.catalogue.models import (
     Agent,
     Collection,
@@ -131,6 +132,9 @@ class Criteria:
     meta: str = ""
     statut: str = ""
     emplacement: str = ""
+    #: Familles de filtres avancés (L11-D), en paires (clé, valeur) : lues à part, avec les droits du compte
+    #: (`facets.parse`), puis gardées ici pour que chaque adresse de la page les conserve.
+    extra: tuple[tuple[str, str], ...] = ()
 
     @classmethod
     def from_params(cls, params: Mapping[str, Any]) -> Criteria:
@@ -164,7 +168,7 @@ class Criteria:
 
     @property
     def has_filters(self) -> bool:
-        return bool(self.q or any(getattr(self, name) for name in _FILTER_FIELDS))
+        return bool(self.q or self.extra or any(getattr(self, name) for name in _FILTER_FIELDS))
 
     @property
     def advanced_open(self) -> bool:
@@ -178,20 +182,25 @@ class Criteria:
     def effective_sort(self) -> str:
         return self.tri or (RELEVANCE if search.build_match(self.q) else "titre")
 
-    def as_dict(self) -> dict[str, str]:
-        """Critères qui s'enregistrent : ni la page ni les valeurs par défaut."""
+    def as_dict(self) -> dict[str, Any]:
+        """Critères qui s'enregistrent : ni la page ni les valeurs par défaut. Une famille avancée garde toutes ses
+        valeurs, en liste."""
         values = asdict(self)
         values.pop("page")
+        extra = values.pop("extra")
         if values["view"] == "grid":
             values.pop("view")
-        return {key: str(value) for key, value in values.items() if value}
+        out: dict[str, Any] = {key: str(value) for key, value in values.items() if value}
+        for key, value in extra:
+            out.setdefault(key, []).append(value)
+        return out
 
     def query_string(self, **changes: Any) -> str:
         current = replace(self, **changes)
         values = current.as_dict()
         if current.page > 1:
             values["page"] = str(current.page)
-        return urlencode(values)
+        return urlencode(values, doseq=True)
 
     def url(self, **changes: Any) -> str:
         query = self.query_string(**changes)
@@ -423,8 +432,30 @@ class Listing:
         return page_window(self.page, self.pages)
 
 
-def run(session: Session, criteria: Criteria, *, page_size: int = PAGE_SIZE) -> Listing:
-    statement = filtered_statement(criteria)
+def with_facets(
+    session: Session, statement: Select[Any], selection: Selection | None, *, private: bool
+) -> Select[Any]:
+    """Les filtres avancés (L11-D) sur la liste des notices. Les familles de la notice s'ajoutent en SQL ; celles
+    d'exemplaire désignent les œuvres dont **un même exemplaire** les satisfait toutes."""
+    if not selection:
+        return statement
+    statement = statement.where(*facets.work_conditions(selection))
+    if selection.copy_level:
+        from biblyo.modules.catalogue.copies import works_matching
+
+        statement = statement.where(Work.id.in_(facets.id_list(works_matching(session, selection, private=private))))
+    return statement
+
+
+def run(
+    session: Session,
+    criteria: Criteria,
+    *,
+    page_size: int = PAGE_SIZE,
+    selection: Selection | None = None,
+    private: bool = False,
+) -> Listing:
+    statement = with_facets(session, filtered_statement(criteria), selection, private=private)
     unordered = statement.order_by(None)
     total = session.scalar(unordered.with_only_columns(func.count(), maintain_column_froms=True)) or 0
     copies = (
@@ -441,7 +472,16 @@ def run(session: Session, criteria: Criteria, *, page_size: int = PAGE_SIZE) -> 
     ids: list[int] = list(
         session.scalars(_sorted(statement, sort, criteria.emplacement).limit(page_size).offset((page - 1) * page_size))
     )
-    return Listing(repo.load_cards(session, ids), total, copies, page, pages, sort)
+    return Listing(repo.load_cards(session, ids, private=private), total, copies, page, pages, sort)
+
+
+def all_ids(
+    session: Session, criteria: Criteria, *, selection: Selection | None = None, private: bool = False
+) -> list[int]:
+    """Toutes les notices du filtre, dans l'ordre de la liste, sur toutes ses pages (sélection « tous les résultats »,
+    parcours) : les mêmes critères et les mêmes droits que la page, recalculés ici, jamais repris du navigateur."""
+    statement = with_facets(session, filtered_statement(criteria), selection, private=private)
+    return list(session.scalars(_sorted(statement, criteria.effective_sort, criteria.emplacement)))
 
 
 @dataclass(frozen=True)

@@ -36,6 +36,16 @@ MODULE = Module(
             shortcut="c",
         ),
         NavEntry(
+            _("Tous les exemplaires"),
+            "/catalogue/exemplaires",
+            "copies",
+            "cat",
+            "collection",
+            order=15,
+            permission="catalogue.view",
+            code="exemplaires",
+        ),
+        NavEntry(
             _("Séries & collections"),
             "/catalogue/series",
             "series",

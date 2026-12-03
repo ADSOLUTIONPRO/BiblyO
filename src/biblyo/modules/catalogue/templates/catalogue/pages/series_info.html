@@ -1,0 +1,125 @@
+{% extends layout %}
+{% from "components/forms.html" import field, select, textarea %}
+{% from "components/buttons.html" import button, link_button %}
+{% from "components/feedback.html" import alert, badge %}
+{% from "components/catalogue.html" import crumbs %}
+{% from "components/icons.html" import icon %}
+{% block title %}{{ _("Informations de la série") }} : {{ series.title }} — biblyO{% endblock %}
+
+{#- Les valeurs du formulaire, reportées telles quelles dans l'aperçu : la confirmation applique exactement ce qui a été
+    vu, et l'application refuse si la série ou un tome a changé entre-temps (empreinte). -#}
+{% macro carried(info) %}
+<input type="hidden" name="titre" value="{{ info.title }}">
+<input type="hidden" name="etat" value="{{ info.status }}">
+<input type="hidden" name="notes" value="{{ info.notes }}">
+<input type="hidden" name="resume" value="{{ info.summary }}">
+<input type="hidden" name="public" value="{{ info.audience }}">
+{% for label in info.categories %}<input type="hidden" name="categories_choix" value="{{ label }}">{% endfor %}
+{%- endmacro %}
+
+{% block content %}
+{{ crumbs([(_("Séries & collections"), "/catalogue/series"), (series.title, "/catalogue/series/" ~ series.id), (_("Informations communes"), "")]) }}
+{% if message %}{{ alert(message, "late") }}{% endif %}
+
+{% if plan %}
+<section class="card" aria-labelledby="titre-page">
+  <div class="card-h"><h1 id="titre-page" tabindex="-1">{{ _("Aperçu avant modification") }} · {{ series.title }}</h1></div>
+  <div class="card-b stack">
+    <p class="m0">{{ _("Rien n’est encore modifié. Voici exactement ce que la confirmation changera.") }}</p>
+    <dl class="series-kv">
+      {% if plan.audience_changes %}<div><dt>{{ _("Public de la série") }}</dt><dd>{{ plan.audience_before_label }} → <b>{{ plan.audience_after_label }}</b></dd></div>{% endif %}
+      {% if plan.tags_change %}<div><dt>{{ _("Catégories de la série") }}</dt><dd>{{ plan.tags_before | join(", ") or "—" }} → <b>{{ plan.tags_after | join(", ") or "—" }}</b>{% if plan.new_tags %} <span class="faint small">({{ _("nouvelles :") }} {{ plan.new_tags | join(", ") }})</span>{% endif %}</dd></div>{% endif %}
+      <div><dt>{{ _("Tomes de la série") }}</dt><dd><b class="num">{{ plan.volumes | length }}</b> · <b class="num">{{ plan.touched | length }}</b> {{ _("modifiés") }} · <b class="num">{{ plan.unchanged | length }}</b> {{ _("inchangés") }}{% if plan.kept_exceptions %} · {{ ngettext("%(num)d exception gardée", "%(num)d exceptions gardées", plan.kept_exceptions | length) }}{% endif %}</dd></div>
+      {% if plan.other_works %}<div><dt>{{ _("Autres notices") }}</dt><dd>{{ ngettext("%(num)d notice rattachée à cette série sans qu’elle soit sa série principale : elle n’hérite de rien.", "%(num)d notices rattachées à cette série sans qu’elle soit leur série principale : elles n’héritent de rien.", plan.other_works) }}</dd></div>{% endif %}
+    </dl>
+    <form method="post" action="/catalogue/series/{{ series.id }}/informations">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <input type="hidden" name="empreinte" value="{{ plan.fingerprint }}">
+      {{ carried(info) }}
+      {% if plan.kept_exceptions %}
+      <div class="callout m-due" role="note">{{ icon("alert", 18) }}<div><b>{{ _("Exceptions : ces tomes ont un public propre, différent.") }}</b> {{ _("Ils le gardent. Cochez seulement ceux à aligner sur la série.") }}</div></div>
+      {% endif %}
+      <div class="tbl-wrap mt-s">
+        <table class="tbl tbl-plan">
+          <caption class="sr">{{ _("Chaque tome, avant et après") }}</caption>
+          <thead><tr><th scope="col">{{ _("Tome") }}</th><th scope="col">{{ _("Titre") }}</th><th scope="col">{{ _("Public avant → après") }}</th><th scope="col">{{ _("Ce qui change") }}</th><th scope="col">{{ _("Catégories") }}</th></tr></thead>
+          <tbody>
+            {% for item in plan.volumes %}
+            <tr class="{{ 'is-change' if item.changes else 'is-same' }}">
+              <td>{{ item.volume or "—" }}</td>
+              <td><a href="/catalogue/notices/{{ item.work_id }}">{{ item.title }}</a></td>
+              <td>{{ item.audience_before_label }}{% if item.audience_case in ("follow", "receive", "align") %} → <b>{{ item.audience_after_label }}</b>{% endif %}</td>
+              <td>{{ cases[item.audience_case] }}
+                {% if item.audience_case in ("exception", "align") %}<label class="check mt-xs"><input type="checkbox" name="aligner" value="{{ item.work_id }}"{% if item.work_id in align %} checked{% endif %}><span>{{ _("Aligner sur la série") }}</span></label>{% endif %}</td>
+              <td>{% if item.tags_added %}<span class="ok-ink">+ {{ item.tags_added | join(", ") }}</span>{% endif %}{% if item.tags_removed %} <span class="late-ink">− {{ item.tags_removed | join(", ") }}</span>{% endif %}{% if item.tags_own %} <span class="faint small">{{ _("déjà propres :") }} {{ item.tags_own | join(", ") }}</span>{% endif %}{% if not item.tags_added and not item.tags_removed and not item.tags_own %}<span class="faint">—</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="faint small">{{ _("Le résumé de la série n’est jamais recopié dans les tomes. Les catégories propres d’un tome restent les siennes.") }}</p>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-p" name="etape" value="confirmer">{{ icon("check", 16) }}<span>{{ ngettext("Confirmer : modifier la série et %(num)d tome", "Confirmer : modifier la série et ses %(num)d tomes concernés", plan.touched | length) }}</span></button>
+        <button type="submit" class="btn btn-s" name="etape" value="apercu">{{ _("Recalculer l’aperçu") }}</button>
+        <button type="submit" class="btn btn-g" name="etape" value="modifier">{{ _("Revenir au formulaire") }}</button>
+        {{ link_button(_("Annuler"), "/catalogue/series/" ~ series.id, "g") }}
+      </div>
+    </form>
+  </div>
+</section>
+{% else %}
+<section class="card" aria-labelledby="titre-page">
+  <div class="card-h"><h1 id="titre-page" tabindex="-1">{{ _("Modifier les informations de la série") }}</h1></div>
+  <form class="card-b form fiche-serie" method="post" action="/catalogue/series/{{ series.id }}/informations" novalidate data-garde data-msg-envoi="{{ _('Calcul de l’aperçu…') }}" data-msg-brouillon="" data-msg-quitter="{{ _('Quitter sans enregistrer ?') }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <input type="hidden" name="etape" value="apercu">
+    <p class="muted m0">{{ ngettext("Le public et les catégories de la série sont hérités par son tome (série principale).", "Le public et les catégories de la série sont hérités par ses %(num)d tomes (série principale). Un tome peut garder une exception.", volume_count) }} {{ _("Si des tomes changent, un aperçu vous montrera tout avant la confirmation.") }}</p>
+    <div class="grid g2">
+      {{ field("titre", _("Titre de la série"), info.title, error=errors.get("titre", ""), required=True) }}
+      {{ select("etat", _("État de la parution"), status_options, info.status, error=errors.get("statut", "")) }}
+      {{ select("public", _("Public cible"), audience_options, info.audience, error=errors.get("public", ""), help=_("Hérité par les tomes ; une exception reste possible, tome par tome.")) }}
+    </div>
+    <fieldset class="fld fc-pick"{% if errors.get("categories") %} aria-invalid="true"{% endif %}>
+      <legend>{{ _("Catégories de la série") }}</legend>
+      {% if category_options %}
+      <div class="fc-opts fc-long fc-cols">{% for _id, label in category_options %}<label class="fc-o"><input type="checkbox" name="categories_choix" value="{{ label }}"{% if label in chosen_categories %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div>
+      {% endif %}
+      <div class="fld mt-s">
+        <label for="categories_nouvelles">{{ _("Nouvelles catégories") }}</label>
+        <input class="in" id="categories_nouvelles" name="categories_nouvelles" value="{{ (info.categories | reject('in', category_options | map(attribute=1) | list) | join(', ')) }}" list="liste-categories_nouvelles" autocomplete="off" hx-get="/catalogue/suggestions/categories" hx-trigger="input changed delay:200ms" hx-target="#liste-categories_nouvelles" hx-swap="innerHTML" aria-describedby="categories-aide">
+        <datalist id="liste-categories_nouvelles"></datalist>
+        <span class="h" id="categories-aide">{{ _("Séparées par des virgules. Elles rejoignent la liste commune des catégories.") }}</span>
+        {% if errors.get("categories") %}<span class="err">{{ icon("alert", 14) }}<span>{{ errors["categories"] }}</span></span>{% endif %}
+      </div>
+    </fieldset>
+    <div class="fld">
+      <label for="resume">{{ _("Résumé ou présentation de la série") }}</label>
+      <textarea class="in in-big" id="resume" name="resume" rows="10" aria-describedby="resume-aide"{% if errors.get("resume") %} aria-invalid="true"{% endif %}>{{ info.summary }}</textarea>
+      <span class="h" id="resume-aide">{{ _("Affichée en tête de la série et dans la liste. Jamais recopiée dans le résumé des tomes.") }}</span>
+      {% if errors.get("resume") %}<span class="err">{{ icon("alert", 14) }}<span>{{ errors["resume"] }}</span></span>{% endif %}
+    </div>
+    {{ textarea("notes", _("Notes internes"), info.notes) }}
+    <div class="form-actions">
+      {{ button(_("Voir l’aperçu et enregistrer"), "p", "check", type="submit") }}
+      {{ link_button(_("Annuler"), "/catalogue/series/" ~ series.id, "g") }}
+    </div>
+  </form>
+</section>
+{% if survey %}
+<section class="card mt-s" aria-labelledby="titre-publics">
+  <div class="card-h"><h2 id="titre-publics">{{ _("Public actuel des tomes") }}</h2></div>
+  <div class="card-b">
+    <p class="m0">{% for label, count in survey.labelled %}{{ label }} : <b>{{ count }}</b>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+    {% if survey.is_uniform %}<p class="muted m0">{{ _("Tous les tomes renseignés ont le même public : le choisir pour la série ne changera aucun public existant.") }}</p>
+    {% else %}<p class="muted m0">{{ _("Publics différents : ceux qui diffèrent du public choisi resteront des exceptions, sauf si vous cochez « Aligner » dans l’aperçu.") }}</p>{% endif %}
+  </div>
+</section>
+{% endif %}
+{% if exceptions %}
+<section class="card mt-s" aria-labelledby="titre-exceptions">
+  <div class="card-h"><h2 id="titre-exceptions">{{ _("Tomes au public propre (exceptions)") }}</h2></div>
+  <ul class="plain card-b">{% for work_id, title, audience in exceptions %}<li><a href="/catalogue/notices/{{ work_id }}">{{ title }}</a> · {{ audience_options | selectattr(0, "equalto", audience or "") | map(attribute=1) | first | default(_("Non renseigné")) }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -96,11 +96,13 @@ def test_carnet_editeur_et_livre_illustre(client_as, settings, database):
     for view in catalog.VIEWS.values():
         assert view in editor
     assert editor.count('role="button" tabindex="0" data-zone=') >= 60  # chaque partie est un bouton
-    panel = librarian.post(f"/etat/constats/{report}/zone", data={"zone": "front_cover", "position": "top_right"})
-    assert "Première de couverture" in panel.text and "Rayure" in panel.text and "Coin corné" in panel.text
-    assert "Page manquante" not in panel.text  # seules les anomalies de cette partie
-    spine = librarian.post(f"/etat/constats/{report}/zone", data={"zone": "spine"}).text
-    assert "Coiffe endommagée" in spine and "Rayure" not in spine
+    # Depuis L11-O, une partie se choisit sur le livre en 3D, ses vues 2D ou la liste, et l'anomalie dans la
+    # déclaration ; une anomalie qui ne concerne pas la partie choisie est refusée, l'envoi entier
+    assert 'data-b3-stage' in editor and 'name="zones"' in editor and 'name="anomalies"' in editor
+    wrong = librarian.post(
+        f"/etat/constats/{report}/declarations", data={"zones": "spine", "anomalies": "pages.missing"}
+    )
+    assert wrong.status_code == 400 and "ne concerne aucune des parties choisies" in wrong.text
     refused = librarian.post(
         f"/etat/constats/{report}/anomalies", data={"zone": "spine", "anomalie": "pages.missing"}, headers=HX
     )
@@ -208,7 +210,7 @@ def test_retour_obligatoire_comparaison_puis_aucun_changement(client_as, setting
     assert f'hx-get="/etat/retour/{copy_id}"' in line  # rien n'est rendu : la comparaison d'abord
     assert _rows(settings, "SELECT COUNT(*) FROM loans WHERE returned_at IS NULL") == [(1,)]
     panel = desk.get(f"/etat/retour/{copy_id}").text
-    assert "Constat de départ du prêt" in panel and "Rayure" in panel and "Aucun changement constaté" in panel
+    assert "Constat de départ du prêt" in panel and "Rayure" in panel and "État vérifié, inchangé" in panel
     done = desk.post(f"/etat/retour/{copy_id}", data={"issue": "aucun"}, headers=HX)
     assert done.status_code == 200
     assert "Aucun changement constaté du prêt" in done.text
@@ -227,7 +229,7 @@ def test_retour_avec_modification_et_reparation(client_as, settings, database):
     html = _counter_with(librarian, "CARTE-M", "CSN000301")  # départ constaté : « inchangé »
     librarian.post("/comptoir/valider", data=_form(_state(_choose(librarian, html, f"{copy_id}|unchanged"))))
     panel = librarian.get(f"/etat/retour/{copy_id}").text
-    assert "Constat de départ du prêt" in panel and "Aucun changement constaté" in panel
+    assert "Constat de départ du prêt" in panel and "État vérifié, inchangé" in panel
     editor = librarian.post(f"/etat/retour/{copy_id}/brouillon", headers=HX).text
     report = int(re.search(r'data-cond-editor="(\d+)"', editor).group(1))
     lineage = re.search(r'name="lignee" value="([0-9a-f]+)"', editor).group(1)
@@ -261,7 +263,7 @@ def test_pret_anterieur_sans_aucun_constat_rien_n_est_dit_inchange(client_as, se
     desk = client_as("volunteer")
     panel = desk.get(f"/etat/retour/{copy_id}").text
     assert "État initial non documenté" in panel and "Aucun état connu de ce livre" in panel
-    assert "Aucun changement constaté" not in panel and "Aucune anomalie visible" in panel
+    assert "État vérifié, inchangé" not in panel and "Aucune anomalie visible" in panel
     forced = desk.post(f"/etat/retour/{copy_id}", data={"issue": "aucun"}, headers=HX)
     assert forced.status_code == 409 and "inchangé" in forced.text
     assert _rows(settings, "SELECT COUNT(*) FROM loans WHERE returned_at IS NULL") == [(1,)]

@@ -176,7 +176,8 @@ def identity_values(notice: NoticeView) -> dict[str, str]:
         "titre_original": notice.original_title or "",
         "type": str(notice.document_type.id),
         "section": str(notice.section.id) if notice.section else "",
-        "public": notice.audience or "",
+        # Public hérité : le champ reste vide (« garder celui de la série ») ; une valeur en fait une exception
+        "public": "" if notice.audience_inherited else (notice.audience or ""),
     }
 
 
@@ -191,9 +192,10 @@ def content_values(notice: NoticeView) -> dict[str, str]:
     return {
         "resume": notice.summary or "",
         "notes": notice.notes or "",
-        "categories": ", ".join(notice.categories),
-        "genres": ", ".join(notice.genres),
-        "mots_cles": ", ".join(notice.keywords),
+        # Les étiquettes propres seulement : celles héritées de la série s'affichent à part (complément L11)
+        "categories": ", ".join(notice.own_categories),
+        "genres": ", ".join(notice.own_genres),
+        "mots_cles": ", ".join(notice.own_keywords),
     }
 
 

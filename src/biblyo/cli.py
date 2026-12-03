@@ -137,12 +137,12 @@ def db_check() -> None:
 
 def _search_problems(settings: Settings) -> list[str]:
     from biblyo.core.db import Database
-    from biblyo.modules.catalogue import search
+    from biblyo.modules.catalogue import heritage, search
 
     database = Database(settings.database_path)
     try:
         with database.session() as session:
-            return search.inconsistencies(session)
+            return search.inconsistencies(session) + heritage.inconsistencies(session)
     finally:
         database.dispose()
 

@@ -177,9 +177,33 @@ MESSAGES: dict[str, tuple[str, str]] = {
     ),
     "taxonomy_updated": ("ok", _("La liste a été mise à jour.")),
     "taxonomy_merged": ("ok", _("La fusion a été effectuée. Aucune association n’a été perdue.")),
+    # Complément L11 : fiche compacte, navigation de tome en tome, héritage des séries, parcours
+    "fiche_saved": ("ok", _("Modifications enregistrées.")),
+    "fiche_unchanged": ("ok", _("Aucune modification : la fiche est inchangée.")),
+    "fiche_drafted": (
+        "ok",
+        _("Saisie mise de côté : rien n’a été appliqué. Elle vous sera proposée en rouvrant la fiche."),
+    ),
+    "fiche_draft_dropped": ("ok", _("Saisie mise de côté abandonnée.")),
+    "series_end": ("ok", _("Modifications enregistrées. Dernier tome atteint : la série est terminée.")),
+    "run_end": ("ok", _("Modifications enregistrées. Fin du parcours.")),
+    "run_all_complete": ("ok", _("Toutes les notices de ce parcours sont complètes.")),
+    "series_all_complete": ("ok", _("Toutes les fiches de cette série sont complètes.")),
+    "audience_exception": ("ok", _("Ce tome a désormais son propre public, différent de celui de la série.")),
+    "audience_follow": ("ok", _("Ce tome reprend le public de la série.")),
+    "series_info_updated": ("ok", _("Les informations de la série ont été enregistrées.")),
     # Carnet d'état (L9-B)
     "condition_validated": ("ok", _("Constat validé. Il ne se modifie plus ; une correction créera une révision.")),
     "condition_discarded": ("ok", _("Brouillon abandonné : rien n’a été enregistré.")),
+    "condition_declared": (
+        "ok",
+        _("Anomalies ajoutées au constat en cours. Vérifiez-les ci-dessous, puis validez le constat."),
+    ),
+    "condition_unchanged": ("ok", _("État vérifié, inchangé : le contrôle est enregistré et validé.")),
+    "condition_declared_photos": (
+        "due",
+        _("Anomalies ajoutées au constat en cours ; une photo n’a pas pu être ajoutée (douze au plus par constat)."),
+    ),
     "condition_catalog": ("ok", _("Référentiel des anomalies mis à jour. Les constats passés gardent leur sens.")),
     "condition_settings": ("ok", _("Réglages du carnet d’état enregistrés.")),
     "condition_repair": ("ok", _("L’exemplaire est « En réparation » : il ne sort plus en prêt.")),

@@ -20,19 +20,23 @@ ROLES = ("admin", "librarian", "volunteer", "viewer")
 #: Entrées de la barre latérale attendues pour chaque rôle, modules à venir compris.
 EXPECTED = {
     "admin": {
-        "Tableau de bord", "Statistiques", "Catalogue", "Séries & collections", "Étagères", "Prêts & retours",
-        "Lecteurs & familles", "Enrichissement", "Inventaire", "Import & export",
+        "Tableau de bord", "Statistiques", "Catalogue", "Tous les exemplaires", "Séries & collections", "Étagères",
+        "Prêts & retours", "Lecteurs & familles", "Enrichissement", "Inventaire", "Import & export",
         "Utilisateurs", "Paramètres", "À propos",
     },
     "librarian": {
-        "Tableau de bord", "Statistiques", "Catalogue", "Séries & collections", "Étagères", "Prêts & retours",
-        "Lecteurs & familles", "Enrichissement", "Inventaire", "Import & export", "Paramètres", "À propos",
+        "Tableau de bord", "Statistiques", "Catalogue", "Tous les exemplaires", "Séries & collections", "Étagères",
+        "Prêts & retours", "Lecteurs & familles", "Enrichissement", "Inventaire", "Import & export", "Paramètres",
+        "À propos",
     },
     "volunteer": {
-        "Tableau de bord", "Statistiques", "Catalogue", "Séries & collections", "Étagères", "Prêts & retours",
-        "Lecteurs & familles", "Inventaire", "À propos",
+        "Tableau de bord", "Statistiques", "Catalogue", "Tous les exemplaires", "Séries & collections", "Étagères",
+        "Prêts & retours", "Lecteurs & familles", "Inventaire", "À propos",
     },
-    "viewer": {"Tableau de bord", "Statistiques", "Catalogue", "Séries & collections", "Étagères", "À propos"},
+    "viewer": {
+        "Tableau de bord", "Statistiques", "Catalogue", "Tous les exemplaires", "Séries & collections", "Étagères",
+        "À propos",
+    },
 }  # fmt: skip
 
 
@@ -162,6 +166,7 @@ class TestProduction:
         assert _entries(html) == {
             "Tableau de bord",
             "Catalogue",
+            "Tous les exemplaires",
             "Séries & collections",
             "Étagères",
             "Prêts & retours",

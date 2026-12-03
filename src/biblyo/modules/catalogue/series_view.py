@@ -16,9 +16,21 @@ from sqlalchemy.orm import Session
 
 from biblyo.core.i18n import _
 from biblyo.core.text import normalize
-from biblyo.modules.catalogue.models import Copy, Edition, Publisher, Series, SeriesExpectedVolume, Work, WorkSeries
+from biblyo.modules.catalogue.models import (
+    Copy,
+    Edition,
+    MediaFile,
+    Publisher,
+    Series,
+    SeriesExpectedVolume,
+    SeriesTag,
+    Tag,
+    Work,
+    WorkSeries,
+)
 from biblyo.modules.catalogue.rules import (
     ACTIVE_COPY_EXCLUDED,
+    AUDIENCES,
     SERIES_STATUSES,
     cover_color,
     series_strip,
@@ -35,6 +47,8 @@ FILTERS: dict[str, str] = {
     "metadonnees": _("Métadonnées incomplètes"),
 }
 PAGE_SIZE = 40
+#: Cases de couverture montrées par série dans la liste ; la suite s'ouvre dans la page de la série.
+MAX_TILES = 18
 
 
 @dataclass(frozen=True)
@@ -48,6 +62,50 @@ class StripItem:
     href: str = ""
     badge: str = ""
     out: bool = False  # possédé, mais tous ses exemplaires sont sortis : jamais « manquant » pour autant
+
+
+@dataclass(frozen=True)
+class CoverTile:
+    """Une case de la bande de couvertures (lot L11-A) : un tome présent avec sa couverture réelle (ou le visuel de
+    remplacement), un tome manquant confirmé, ou un numéro à vérifier. Jamais une image venue d'ailleurs."""
+
+    number: float | None
+    label: str
+    state: str  # present, missing, unverified
+    title: str  # nom accessible : « Tome 3 : Le Phare, 2 exemplaires »
+    href: str = ""
+    cover: str = ""  # empreinte de la couverture de l'édition principale (sinon d'une autre édition) ; vide sinon
+    copies: int = 0  # exemplaires du fonds pour ce tome
+    covers: int = 0  # éditions ayant une couverture : plus d'une, c'est signalé
+    works: int = 1  # notices pour ce numéro : plus d'une, c'est un doublon
+    out: bool = False
+    caption: str = ""  # titre de l'œuvre, pour l'aperçu
+
+    @property
+    def thumbnail(self) -> str:
+        return f"/medias/{self.cover}-m.webp" if self.cover else ""
+
+    @property
+    def preview(self) -> str:
+        return f"/medias/{self.cover}-v.webp" if self.cover else ""
+
+
+def covers_of(session: Session, work_ids: Iterable[int]) -> dict[int, tuple[str, ...]]:
+    """Les couvertures rangées de chaque œuvre, édition principale d'abord : des médias déjà enregistrés, rien
+    d'extérieur. Une seule requête, quel que soit le nombre de tomes."""
+    ids = list(dict.fromkeys(work_ids))
+    if not ids:
+        return {}
+    found: dict[int, list[str]] = defaultdict(list)
+    for work_id, sha in session.execute(
+        select(Edition.work_id, MediaFile.sha256)
+        .join(MediaFile, MediaFile.id == Edition.cover_media_id)
+        .where(Edition.work_id.in_(ids), Edition.status == "active")
+        .order_by(Edition.work_id, Edition.is_primary.desc(), Edition.publication_year.desc(), Edition.id)
+    ):
+        if sha not in found[work_id]:
+            found[work_id].append(sha)
+    return {work_id: tuple(items) for work_id, items in found.items()}
 
 
 @dataclass(frozen=True)
@@ -168,6 +226,24 @@ class SeriesCard:
     strip: tuple[StripItem, ...]
     info: InfoStats = InfoStats()
     health: Any = None  # condition.care.HealthSummary : état physique de ses exemplaires
+    tiles: tuple[CoverTile, ...] = ()  # bande de couvertures (L11-A), dans l'ordre des tomes
+    # Complément L11-J : informations communes, héritées par les tomes
+    audience: str | None = None
+    summary: str | None = None
+    categories: tuple[str, ...] = ()
+
+    @property
+    def audience_label(self) -> str:
+        return AUDIENCES.get(self.audience or "", "")
+
+    @property
+    def summary_short(self) -> str:
+        """Le début de la présentation, pour les cartes de la liste : une phrase ou deux, jamais coupée en plein mot."""
+        text = " ".join((self.summary or "").split())
+        if len(text) <= SUMMARY_SHORT:
+            return text
+        cut = text[:SUMMARY_SHORT].rsplit(" ", 1)[0]
+        return cut.rstrip(",;:.") + "…"
 
     @property
     def present(self) -> int:
@@ -236,6 +312,34 @@ class SeriesCard:
 
     def matches(self, filter_code: str) -> bool:
         return self.counts.matches(filter_code)
+
+    @property
+    def tiles_preview(self) -> tuple[CoverTile, ...]:
+        """Les premières cases de la bande, pour la liste des séries : une longue série ne charge pas toutes ses
+        couvertures ; la suite est dans la page de la série."""
+        return self.tiles[:MAX_TILES]
+
+    @property
+    def tiles_more(self) -> int:
+        return max(0, len(self.tiles) - MAX_TILES)
+
+
+SUMMARY_SHORT = 180
+
+
+def categories_by_series(session: Session, series_ids: list[int]) -> dict[int, tuple[str, ...]]:
+    """Les catégories de chaque série (révision 0017), par libellé."""
+    if not series_ids:
+        return {}
+    found: dict[int, list[str]] = defaultdict(list)
+    for series_id, label in session.execute(
+        select(SeriesTag.series_id, Tag.label)
+        .join(Tag, Tag.id == SeriesTag.tag_id)
+        .where(SeriesTag.series_id.in_(series_ids))
+        .order_by(Tag.label_norm)
+    ):
+        found[series_id].append(label)
+    return {series_id: tuple(labels) for series_id, labels in found.items()}
 
 
 def info_by_series(session: Session, series_ids: list[int]) -> dict[int, InfoStats]:
@@ -339,6 +443,7 @@ def _links_by_series(session: Session, series_ids: list[int] | None = None) -> d
         select(WorkSeries.series_id, Work.id, WorkSeries.volume_number, WorkSeries.volume_label, Work.title)
         .join(Work, Work.id == WorkSeries.work_id)
         .where(Work.status == "active")
+        .order_by(Work.title_sort, Work.id)  # un ordre stable pour les tomes de même numéro et ceux sans numéro (L11-N)
     )
     if series_ids is not None:
         statement = statement.where(WorkSeries.series_id.in_(series_ids))
@@ -416,6 +521,36 @@ def _present_item(
     return StripItem(number, "present", label, title, f"/catalogue/notices/{works[0].work_id}", badge, out)
 
 
+def _tile(
+    item: StripItem, works: list[_Link], copies: dict[int, int], covers: Mapping[int, tuple[str, ...]]
+) -> CoverTile:
+    if item.state != "present":
+        return CoverTile(item.number, item.label, item.state, item.title)
+    found = next((covers[link.work_id] for link in works if covers.get(link.work_id)), ())
+    count = sum(copies.get(link.work_id, 0) for link in works)
+    parts = [str(_("Tome {label}").format(label=item.label)) if item.label else str(_("Hors numérotation"))]
+    parts.append(works[0].title)
+    if count != 1:
+        parts.append(str(_("{n} exemplaires").format(n=count)))
+    if len(works) > 1:
+        parts.append(str(_("{n} notices").format(n=len(works))))
+    if item.out:
+        parts.append(str(_("tous sortis")))
+    return CoverTile(
+        number=item.number,
+        label=item.label,
+        state="present",
+        title=" · ".join(parts),
+        href=item.href,
+        cover=found[0] if found else "",
+        copies=count,
+        covers=len(found),
+        works=len(works),
+        out=item.out,
+        caption=works[0].title,
+    )
+
+
 def _build_card(
     series: Series,
     links: list[_Link],
@@ -425,8 +560,11 @@ def _build_card(
     states: Mapping[int, WorkCounts] | None = None,
     info: InfoStats | None = None,
     health: Any = None,
+    covers: Mapping[int, tuple[str, ...]] | None = None,
+    categories: tuple[str, ...] = (),
 ) -> SeriesCard:
     states = states or {}
+    covers = covers or {}
     by_number: dict[float, list[_Link]] = defaultdict(list)
     labelled: dict[str, list[_Link]] = defaultdict(list)
     for link in links:
@@ -435,6 +573,7 @@ def _build_card(
         elif link.label:
             labelled[link.label].append(link)
     strip_items: list[StripItem] = []
+    tiles: list[CoverTile] = []
     for state in series_strip(set(by_number), set(confirmed)):
         if state.state == "present":
             works = by_number[state.number]
@@ -442,14 +581,18 @@ def _build_card(
             out = _all_out(works, states)
             strip_items.append(_present_item(state.number, state.label, series.id, works, badge, out))
         elif state.state == "missing":
+            works = []
             title = _("Tome {label} : manquant confirmé").format(label=state.label)
             strip_items.append(StripItem(state.number, "missing", state.label, title))
         else:
+            works = []
             title = _("Tome {label} : à vérifier, sa parution n’est pas confirmée").format(label=state.label)
             strip_items.append(StripItem(state.number, "unverified", state.label, title))
-    for label, works in sorted(labelled.items()):
+        tiles.append(_tile(strip_items[-1], works, copies, covers))
+    for label, works in sorted(labelled.items(), key=lambda item: (normalize(item[0]), item[0])):
         badge = _item_badge(works, editions, copies)
         strip_items.append(_present_item(None, label, series.id, works, badge, _all_out(works, states)))
+        tiles.append(_tile(strip_items[-1], works, copies, covers))
     counts = tally(
         ((link.work_id, link.number, link.label) for link in links),
         confirmed,
@@ -468,6 +611,10 @@ def _build_card(
         strip=tuple(strip_items),
         info=info or InfoStats(),
         health=health,
+        tiles=tuple(tiles),
+        audience=series.audience,
+        summary=series.summary,
+        categories=categories,
     )
 
 
@@ -492,6 +639,9 @@ def _cards_of(session: Session, series_ids: list[int]) -> list[SeriesCard]:
     states = for_works(session, [link.work_id for items in links.values() for link in items])
     info = info_by_series(session, series_ids)
     health = health_by_series(session, series_ids)
+    shown = [link.work_id for series_id in series_ids for link in links.get(series_id, [])]
+    covers = covers_of(session, shown)
+    categories = categories_by_series(session, series_ids)
     return [
         _build_card(
             found[series_id],
@@ -502,6 +652,8 @@ def _cards_of(session: Session, series_ids: list[int]) -> list[SeriesCard]:
             states,
             info.get(series_id),
             health.get(series_id),
+            covers,
+            categories.get(series_id, ()),
         )
         for series_id in series_ids
         if series_id in found
@@ -591,6 +743,42 @@ def list_series(session: Session, query: str = "", filter_code: str = "", page: 
     return SeriesListing(cards, len(matching), incomplete, current, pages)
 
 
+def matching_ids(session: Session, query: str = "", filter_code: str = "") -> list[int]:
+    """Les séries de la liste, dans son ordre, avec sa recherche et son filtre (navigation de série en série)."""
+    term = normalize(query)
+    series_ids = ordered_series_ids(session, term)
+    if not filter_code:
+        return series_ids
+    if filter_code == "metadonnees":
+        wanted = metadata_incomplete_ids(session)
+        return [series_id for series_id in series_ids if series_id in wanted]
+    counts = classify(series_ids, load_facts(session, with_duplicates=filter_code == "doublons"))
+    return [series_id for series_id in series_ids if counts[series_id].matches(filter_code)]
+
+
+@dataclass(frozen=True)
+class SeriesNeighbours:
+    """Série précédente et suivante dans la liste d'où l'on vient, filtre et recherche gardés (L11-N2)."""
+
+    index: int
+    total: int
+    previous: tuple[int, str] | None
+    next: tuple[int, str] | None
+
+
+def neighbours(session: Session, series_id: int, query: str = "", filter_code: str = "") -> SeriesNeighbours | None:
+    ids = matching_ids(session, query, filter_code)
+    if series_id not in ids:
+        return None
+    index = ids.index(series_id)
+    wanted = [item for item in (ids[index - 1] if index else None, ids[index + 1] if index + 1 < len(ids) else None)
+              if item is not None]  # fmt: skip
+    titles = dict(session.execute(select(Series.id, Series.title).where(Series.id.in_(wanted))).all()) if wanted else {}
+    previous = (ids[index - 1], titles[ids[index - 1]]) if index else None
+    following = (ids[index + 1], titles[ids[index + 1]]) if index + 1 < len(ids) else None
+    return SeriesNeighbours(index + 1, len(ids), previous, following)
+
+
 @dataclass(frozen=True)
 class EditionLine:
     label: str
@@ -612,6 +800,19 @@ class VolumeRow:
     editions: tuple[EditionLine, ...] = ()
     copies: int = 0
     duplicate: bool = False
+    covers: tuple[str, ...] = ()  # couvertures rangées de ses éditions, la principale d'abord (L11-A)
+
+    @property
+    def cover(self) -> str:
+        return self.covers[0] if self.covers else ""
+
+    @property
+    def thumbnail(self) -> str:
+        return f"/medias/{self.cover}-m.webp" if self.cover else ""
+
+    @property
+    def preview(self) -> str:
+        return f"/medias/{self.cover}-v.webp" if self.cover else ""
 
 
 def _editions_of(session: Session, work_ids: list[int]) -> tuple[dict[int, list[EditionLine]], dict[int, int]]:
@@ -650,7 +851,9 @@ def _detail_rows(
     confirmed: dict[float, str | None],
     editions: dict[int, list[EditionLine]],
     totals: dict[int, int],
+    covers: Mapping[int, tuple[str, ...]] | None = None,
 ) -> list[VolumeRow]:
+    covers = covers or {}
     by_number: dict[float, list[_Link]] = defaultdict(list)
     labelled: dict[str, list[_Link]] = defaultdict(list)
     unnumbered: list[_Link] = []
@@ -662,32 +865,34 @@ def _detail_rows(
         else:
             unnumbered.append(link)
 
-    def row(number: float | None, label: str, link: _Link, siblings: int) -> VolumeRow:
+    def row(number: float | None, label: str, link: _Link, siblings: int, first: bool = True) -> VolumeRow:
+        # Une ancre par ligne, unique : le premier tome d'un numéro le porte, les autres notices le leur (L11-N)
         return VolumeRow(
             number=number,
             label=label,
             state="present",
-            anchor=f"tome-{label}" if label else "",
+            anchor=f"tome-{label}" if label and first else f"notice-{link.work_id}",
             work_id=link.work_id,
             title=link.title,
             editions=tuple(editions.get(link.work_id, ())),
             copies=totals.get(link.work_id, 0),
             duplicate=siblings > 1,
+            covers=covers.get(link.work_id, ()),
         )
 
     rows: list[VolumeRow] = []
     for state in series_strip(set(by_number), set(confirmed)):
         if state.state == "present":
             siblings = by_number[state.number]
-            rows += [row(state.number, state.label, link, len(siblings)) for link in siblings]
+            rows += [row(state.number, state.label, link, len(siblings), i == 0) for i, link in enumerate(siblings)]
         elif state.state == "missing":
             rows.append(
                 VolumeRow(state.number, state.label, "missing", f"tome-{state.label}", confirmed.get(state.number))
             )
         else:
             rows.append(VolumeRow(state.number, state.label, "unverified", f"tome-{state.label}"))
-    for label, works in sorted(labelled.items()):
-        rows += [row(None, label, link, len(works)) for link in works]
+    for label, works in sorted(labelled.items(), key=lambda item: (normalize(item[0]), item[0])):
+        rows += [row(None, label, link, len(works), i == 0) for i, link in enumerate(works)]
     rows += [row(None, "", link, 1) for link in unnumbered]
     return rows
 
@@ -708,13 +913,15 @@ def detail(session: Session, series_id: int) -> SeriesDetail | None:
     confirmed = _confirmed_by_series(session, only).get(series_id, {})
     work_ids = [link.work_id for link in links]
     states = for_works(session, work_ids)
+    covers = covers_of(session, work_ids)
     card = _build_card(series, links, confirmed, _edition_counts(session, only), _copy_counts(session, only), states,
-                       info_by_series(session, only).get(series_id), health_by_series(session, only).get(series_id))
+                       info_by_series(session, only).get(series_id), health_by_series(session, only).get(series_id),
+                       covers, categories_by_series(session, only).get(series_id, ()))
     editions, totals = _editions_of(session, work_ids)
     in_use = bool(
         session.scalar(select(func.count()).select_from(WorkSeries).where(WorkSeries.series_id == series_id))
     )
-    return SeriesDetail(card, _detail_rows(links, confirmed, editions, totals), in_use)
+    return SeriesDetail(card, _detail_rows(links, confirmed, editions, totals, covers), in_use)
 
 
 def incomplete_count(session: Session, term: str = "") -> int:

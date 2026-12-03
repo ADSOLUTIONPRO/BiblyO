@@ -21,6 +21,8 @@
   --she:#A0642A; --she-soft:#F5E9DC; --she-ink:#774615;
   --loan:#0F6E6E; --loan-soft:#DDF0EE; --loan-ink:#0B5252;
   --rdr:#7B4FBF; --rdr-soft:#EFE7FA; --rdr-ink:#5C3896;
+  /* parties choisies sur le livre du carnet d'état (lot L11-O) : le violet de la maquette validée */
+  --pick:#6B3FA0; --pick-soft:#F1EAFB; --pick-ink:#4F2A80;
   --enr:#B83280; --enr-soft:#F8E3EF; --enr-ink:#8C2161;
   --inv:#5F7D1F; --inv-soft:#ECF3DC; --inv-ink:#455C14;
   --io:#4A5B6B; --io-soft:#E6EBF0; --io-ink:#36444F;
@@ -64,6 +66,7 @@
   --she:#D9A26B; --she-soft:#3A2817; --she-ink:#EBC59D;
   --loan:#4FB8AE; --loan-soft:#163633; --loan-ink:#8FD9D0;
   --rdr:#B898EA; --rdr-soft:#2C2240; --rdr-ink:#D4C0F5;
+  --pick:#B79AE6; --pick-soft:#2D2244; --pick-ink:#DCCBF7;
   --enr:#EB86C0; --enr-soft:#3D1D30; --enr-ink:#F5B6DA;
   --inv:#A9C76A; --inv-soft:#26301A; --inv-ink:#C9DF9E;
   --io:#A3B4C4; --io-soft:#232C34; --io-ink:#C9D4DE;

@@ -6,7 +6,10 @@
 {% from "components/catalogue.html" import book_card, mini, filter_select %}
 {% from "components/availability.html" import work_summary %}
 {% from "catalogue/fragments/metadata.html" import copy_pictos %}
+{% from "catalogue/fragments/exemplaires.html" import facet_panel, active_chips with context %}
+{% from "catalogue/fragments/selection.html" import select_box, works_bar with context %}
 {% set can_lend = can("circulation.lend") and can("patrons.view") %}
+{% set selectable = can("catalogue.edit") %}
 {% block title %}{{ _("Catalogue") }} — biblyO{% endblock %}
 {% block content %}
 <div id="zone-catalogue">
@@ -50,6 +53,10 @@
       <noscript><button class="btn btn-s btn-sm" type="submit">{{ _("Filtrer") }}</button></noscript>
       {% if criteria.has_filters %}{{ link_button(_("Effacer"), "/catalogue" ~ ("?view=list" if criteria.view == "list" else ""), "g", "x", "sm") }}{% endif %}
     </div>
+    <div class="row gap-xs" role="group" aria-label="{{ _('Filtres rapides') }}">
+      <span class="faint small">{{ _("Filtres rapides") }}</span>
+      {% for item in quick %}<a class="chip"{% if item.active %} aria-current="true"{% endif %} href="{{ item.href }}">{{ item.label }}</a>{% endfor %}
+    </div>
     <details class="adv"{% if criteria.advanced_open %} open{% endif %}>
       <summary>{{ _("Recherche avancée") }}</summary>
       <div class="adv-grid">
@@ -69,12 +76,15 @@
         <div class="fld"><label for="f-annee-max">{{ _("Année, jusqu’à") }}</label><input class="in" id="f-annee-max" name="annee_max" inputmode="numeric" value="{{ criteria.annee_max }}"></div>
       </div>
     </details>
+    {{ facet_panel(facet_groups, selection, facet_options, open=selection | length > 0) }}
+    <p class="faint small m0">{{ _("Les filtres d’exemplaire désignent les notices dont un même exemplaire les remplit tous, jamais deux exemplaires différents du même livre.") }}</p>
   </form>
+  {{ active_chips(facet_chips, criteria.url(extra=(), page=1)) }}
   {% if saved %}
   <div class="row gap-xs">
     <span class="faint small">{{ _("Recherches enregistrées") }}</span>
     {% for item in saved %}
-    <span class="saved"><a class="chip" href="/catalogue?{{ item.criteria | urlencode }}">{{ icon("star", 13) }}{{ item.name }}</a><form method="post" action="/catalogue/recherches/{{ item.id }}/supprimer"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="chip" type="submit" aria-label="{{ _('Supprimer la recherche') }} {{ item.name }}">✕</button></form></span>
+    <span class="saved"><a class="chip" href="{{ item.href }}">{{ icon("star", 13) }}{{ item.name }}</a><form method="post" action="/catalogue/recherches/{{ item.id }}/supprimer"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="chip" type="submit" aria-label="{{ _('Supprimer la recherche') }} {{ item.name }}">✕</button></form></span>
     {% endfor %}
   </div>
   {% endif %}
@@ -106,11 +116,13 @@
     <div class="tbl-wrap">
       <table class="tbl">
         <thead><tr>
+          {% if selectable %}<th scope="col" class="td-sel"><span class="sr">{{ _("Sélection") }}</span></th>{% endif %}
           <th scope="col">{{ _("Titre") }}</th><th scope="col">{{ _("Auteurs") }}</th><th scope="col">{{ _("Série") }}</th><th scope="col">{{ _("Cote") }}</th><th scope="col">{{ _("Emplacement") }}</th><th scope="col" class="hmd">{{ _("Éditeur") }}</th><th scope="col" class="hmd">{{ _("Année") }}</th><th scope="col" class="hmd">{{ _("ISBN") }}</th><th scope="col" class="hmd hmw">{{ _("Éditions") }}</th><th scope="col" class="hmd hmw">{{ _("Exempl.") }}</th><th scope="col">{{ _("Disponibilité") }}</th><th scope="col" class="hmd hmw">{{ _("Complétude") }}</th><th scope="col"><span class="sr">{{ _("Actions") }}</span></th>
         </tr></thead>
         <tbody>
           {% for card in result.cards %}
-          <tr>
+          <tr{% if selectable %} data-sel-item{% endif %}>
+            {% if selectable %}<td class="td-sel">{{ select_box(card.id, card.title) }}</td>{% endif %}
             <td><span class="row nowrap gap-xs">{{ mini(card.title, card.color, card.thumbnail) }}<a class="t" href="/catalogue/notices/{{ card.id }}">{{ card.title }}</a>{% if card.is_archived %}<span class="soon-tag">{{ _("Archivée") }}</span>{% endif %}</span></td>
             <td class="hm">{{ card.authors_text }}</td>
             <td>{% if card.series_title %}{{ card.series_title }}{% if card.volume_text %} · {{ _("t.") }} {{ card.volume_text }}{% endif %}{% endif %}</td>
@@ -120,7 +132,7 @@
             <td class="hm hmd">{{ card.year or "" }}</td>
             <td class="hm hmd"><span class="mono small">{{ card.isbn }}</span></td>
             <td class="hm hmd hmw">{{ card.edition_count }}</td>
-            <td class="hm hmd hmw">{{ copy_pictos(card, can("condition.view")) }}</td>
+            <td class="hm hmd hmw">{{ copy_pictos(card, can("condition.view")) }}{% if card.carnet_text %}<div class="faint small nowrap" title="{{ _('Exemplaires dont un constat validé fait foi') }}">{{ _("Carnets") }} {{ card.carnet_text }}</div>{% endif %}{% if card.active_copies %}<a class="small nowrap" href="/catalogue/exemplaires?oeuvre={{ card.id }}" aria-label="{{ _('Gérer les exemplaires de') }} « {{ card.title }} »">{{ _("Gérer") }}</a>{% endif %}</td>
             <td>{{ work_summary(card.availability, with_total=False) }}</td>
             <td class="hm hmd hmw"><span{% if card.completeness_missing %} title="{{ ngettext('%(num)d information manque', '%(num)d informations manquent', card.completeness_missing) }}"{% endif %}>{{ card.completeness }} %</span></td>
             <td class="ta-end"><span class="row nowrap gap-xs row-end loan-acts">
@@ -134,7 +146,7 @@
     </div>
   </section>
   {% else %}
-  <div class="cgrid">{% for card in result.cards %}{{ book_card(card, can_lend, can("condition.view")) }}{% endfor %}</div>
+  <div class="cgrid">{% for card in result.cards %}{{ book_card(card, can_lend, can("condition.view"), selectable) }}{% endfor %}</div>
   {% endif %}
 
   {% if result.pages > 1 %}
@@ -148,6 +160,7 @@
     {% if result.page < result.pages %}<a href="{{ criteria.url(page=result.page + 1) }}" rel="next" aria-label="{{ _('Page suivante') }}">›</a>{% endif %}
   </nav>
   {% endif %}
+  {% if selectable %}{{ works_bar(result.total, result.cards | length, criteria.query_string(page=1), criteria.url(page=result.page)) }}{% endif %}
 {% elif criteria.has_filters %}
 <section class="card" aria-label="{{ _('Résultats') }}">{{ empty_state("search", _("Aucun résultat"), _("Aucune notice ne correspond à ces critères. Élargissez la recherche.")) }}</section>
 {% else %}

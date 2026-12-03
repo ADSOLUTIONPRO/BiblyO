@@ -1,0 +1,108 @@
+{% extends layout %}
+{% from "components/forms.html" import select, field %}
+{% from "components/buttons.html" import button, link_button %}
+{% from "components/feedback.html" import alert, badge %}
+{% from "components/catalogue.html" import crumbs %}
+{% from "components/icons.html" import icon %}
+{% block title %}{{ _("Action sur des exemplaires") }} — biblyO{% endblock %}
+
+{% macro carried_selection() %}
+<input type="hidden" name="_csrf" value="{{ csrf_token }}">
+{% for key, value in chosen.hidden() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+{%- endmacro %}
+
+{% macro items_table(items, caption) %}
+<div class="tbl-wrap">
+  <table class="tbl tbl-plan">
+    <caption class="sr">{{ caption }}</caption>
+    <thead><tr><th scope="col">{{ _("Code-barres") }}</th><th scope="col">{{ _("Titre") }}</th><th scope="col">{{ _("Avant → après") }}</th><th scope="col">{{ _("À savoir") }}</th></tr></thead>
+    <tbody>
+      {% for item in items %}
+      <tr><td class="mono nowrap"><a href="/exemplaires/{{ item.copy_id }}">{{ item.barcode }}</a></td><td>{{ item.title }}</td><td>{{ item.before }}{% if item.after %} → <b>{{ item.after }}</b>{% endif %}</td><td class="small">{{ item.reason }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{%- endmacro %}
+
+{% block content %}
+{{ crumbs([(_("Tous les exemplaires"), chosen.source), (_("Action groupée"), "")]) }}
+{% if message %}{{ alert(message, "late") }}{% endif %}
+
+{% if step == "report" %}
+<div data-sel-reset="copies" hidden></div>
+<section class="card" aria-labelledby="titre-page">
+  <div class="card-h"><h1 id="titre-page" tabindex="-1">{{ _("Action appliquée") }} · {{ plan.value_label }}</h1></div>
+  <div class="card-b stack">
+    <div class="kpis">
+      <div class="kpi m-ok"><span class="v">{{ report.done | length }}</span><span class="l">{{ _("exemplaires traités") }}</span></div>
+      <div class="kpi"><span class="v">{{ report.same | length }}</span><span class="l">{{ _("déjà dans cet état, ignorés") }}</span></div>
+      <div class="kpi{% if report.refused %} m-late{% endif %}"><span class="v">{{ report.refused | length }}</span><span class="l">{{ _("refusés") }}</span></div>
+    </div>
+    {% if report.refused %}{{ items_table(report.refused, _("Exemplaires refusés")) }}{% endif %}
+    <p class="faint small m0">{{ _("Chaque exemplaire porte sa décision dans son journal ; le lot a sa propre entrée. Référence :") }} <span class="mono">{{ report.batch_id }}</span></p>
+    <div class="form-actions">{{ link_button(_("Revenir aux exemplaires"), chosen.source, "p") }}</div>
+  </div>
+</section>
+
+{% elif step == "preview" %}
+<section class="card" aria-labelledby="titre-page">
+  <div class="card-h"><h1 id="titre-page" tabindex="-1">{{ _("Aperçu") }} · {{ plan.value_label }}</h1><span class="push-end">{{ badge(chosen.label, "info", dot=False) }}</span></div>
+  <div class="card-b stack">
+    <p class="m0">{{ _("Rien n’est encore modifié.") }} {% if plan.action == "entretien" %}{{ _("Une décision d’entretien n’est pas un constat : aucun livre n’est déclaré examiné ni en bon état, et les constats validés ne changent pas.") }}{% endif %}</p>
+    <div class="kpis">
+      <div class="kpi m-info"><span class="v">{{ plan.changes | length }}</span><span class="l">{{ _("exemplaires concernés") }}</span></div>
+      <div class="kpi"><span class="v">{{ plan.same | length }}</span><span class="l">{{ _("déjà dans cet état") }}</span></div>
+      <div class="kpi{% if plan.refused %} m-late{% endif %}"><span class="v">{{ plan.refused | length }}</span><span class="l">{{ _("refusés (prêt, statut)") }}</span></div>
+    </div>
+    {% if plan.changes %}{{ items_table(plan.changes, _("Exemplaires concernés")) }}{% endif %}
+    {% if plan.refused %}<details open><summary class="b">{{ _("Refusés") }} ({{ plan.refused | length }})</summary>{{ items_table(plan.refused, _("Exemplaires refusés")) }}</details>{% endif %}
+    <form method="post" action="/catalogue/exemplaires/lot" class="form-actions">
+      {{ carried_selection() }}
+      <input type="hidden" name="action" value="{{ plan.action }}">
+      <input type="hidden" name="valeur" value="{{ plan.value }}">
+      <input type="hidden" name="note" value="{{ plan.note }}">
+      <input type="hidden" name="versions" value="{{ plan.versions_text }}">
+      {% if plan.changes %}<button type="submit" class="btn btn-p" name="etape" value="appliquer">{{ icon("check", 16) }}<span>{{ ngettext("Confirmer pour %(num)d exemplaire", "Confirmer pour %(num)d exemplaires", plan.changes | length) }}</span></button>{% endif %}
+      {{ link_button(_("Annuler"), chosen.source, "g") }}
+    </form>
+  </div>
+</section>
+
+{% else %}
+<section class="card" aria-labelledby="titre-page">
+  <div class="card-h"><h1 id="titre-page" tabindex="-1">{{ _("Action groupée sur des exemplaires") }}</h1><span class="push-end">{{ badge(chosen.label, "info", dot=False) }}</span></div>
+  <div class="card-b stack">
+    <p class="muted m0">{{ _("Jamais en lot : codes-barres internes, numéros d’inventaire, historiques de prêt. Un exemplaire en prêt garde son statut jusqu’à son retour.") }}</p>
+    {% if rights.get("condition.record") %}
+    <form method="post" action="/catalogue/exemplaires/lot" class="form lot-f" novalidate>
+      {{ carried_selection() }}
+      <input type="hidden" name="action" value="entretien">
+      <h2 class="eyebrow">{{ _("Décision d’entretien") }}</h2>
+      {{ select("valeur", _("Décision"), care_options, values.get("valeur", "") if values.get("action") == "entretien" else "", error=errors.get("valeur", "") if values.get("action") == "entretien" else "") }}
+      {{ field("note", _("Note (facultative)"), values.get("note", "") if values.get("action") == "entretien" else "", error=errors.get("note", "") if values.get("action") == "entretien" else "") }}
+      <div class="form-actions"><button type="submit" class="btn btn-p" name="etape" value="apercu">{{ icon("eye", 16) }}<span>{{ _("Voir l’aperçu") }}</span></button></div>
+    </form>
+    {% endif %}
+    {% if status_options %}
+    <form method="post" action="/catalogue/exemplaires/lot" class="form lot-f" novalidate>
+      {{ carried_selection() }}
+      <input type="hidden" name="action" value="statut">
+      <h2 class="eyebrow">{{ _("Statut administratif") }}</h2>
+      {{ select("valeur", _("Changement de statut"), status_options, values.get("valeur", "") if values.get("action") == "statut" else "", error=errors.get("valeur", "") if values.get("action") == "statut" else "") }}
+      {{ field("note", _("Motif (obligatoire pour un retrait)"), values.get("note", "") if values.get("action") == "statut" else "", error=errors.get("note", "") if values.get("action") == "statut" else "") }}
+      <div class="form-actions"><button type="submit" class="btn btn-p" name="etape" value="apercu">{{ icon("eye", 16) }}<span>{{ _("Voir l’aperçu") }}</span></button></div>
+    </form>
+    {% endif %}
+    {% if can_move or can_carnets %}
+    <form method="post" action="/catalogue/exemplaires/lot" class="row gap-s">
+      {{ carried_selection() }}
+      {% if can_move %}<button type="submit" class="btn btn-s" name="action" value="deplacer">{{ icon("shelf", 16) }}<span>{{ _("Préparer un déplacement (%(n)s au plus)", n=max_move) }}</span></button>{% endif %}
+      {% if can_carnets %}<button type="submit" class="btn btn-s" name="action" value="carnets">{{ icon("steps", 16) }}<span>{{ _("Compléter les carnets, l’un après l’autre") }}</span></button>{% endif %}
+    </form>
+    {% endif %}
+    <div class="form-actions">{{ link_button(_("Annuler"), chosen.source, "g") }}</div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

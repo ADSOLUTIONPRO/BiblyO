@@ -1,0 +1,27 @@
+{% extends layout %}
+{% from "components/buttons.html" import link_button %}
+{% from "components/feedback.html" import badge, empty_state %}
+{% from "components/catalogue.html" import crumbs %}
+{% from "components/icons.html" import icon %}
+{% block title %}{{ _("Public des séries") }} — biblyO{% endblock %}
+{% block content %}
+{{ crumbs([(_("Séries & collections"), "/catalogue/series"), (_("Public des séries"), "")]) }}
+<section class="card" aria-labelledby="titre-page">
+  <div class="card-h"><h1 id="titre-page" tabindex="-1">{{ _("Harmoniser le public des séries") }}</h1></div>
+  <div class="card-b stack">
+    <p class="m0">{{ _("Séries sans public défini dont des tomes ont un public. Rien n’est modifié ici : chaque série passe par son aperçu, et les tomes au public différent restent des exceptions tant que vous ne les alignez pas.") }}</p>
+    <h2 class="eyebrow">{{ _("Tomes d’accord : public à proposer") }} ({{ uniform | length }})</h2>
+    {% if uniform %}
+    <ul class="plain harm">
+      {% for item in uniform %}<li><a class="b" href="/catalogue/series/{{ item.series_id }}">{{ item.title }}</a> · {{ badge(item.proposal_label, "info", dot=False) }} <span class="faint small">{{ ngettext("%(num)d tome", "%(num)d tomes", item.volumes) }}{% if item.missing %}, {{ _("dont %(n)s sans public", n=item.missing) }}{% endif %}</span> {{ link_button(_("Voir l’aperçu"), "/catalogue/series/" ~ item.series_id ~ "/informations?public=" ~ item.proposal, "s", size="sm") }}</li>{% endfor %}
+    </ul>
+    {% else %}<p class="muted m0">{{ _("Aucune.") }}</p>{% endif %}
+    <h2 class="eyebrow">{{ _("Publics différents : à trancher") }} ({{ conflicts | length }})</h2>
+    {% if conflicts %}
+    <ul class="plain harm">
+      {% for item in conflicts %}<li><a class="b" href="/catalogue/series/{{ item.series_id }}">{{ item.title }}</a> · {% for label, count in item.labelled %}{{ label }} ({{ count }}){% if not loop.last %}, {% endif %}{% endfor %} {{ link_button(_("Choisir"), "/catalogue/series/" ~ item.series_id ~ "/informations", "g", size="sm") }}</li>{% endfor %}
+    </ul>
+    {% else %}<p class="muted m0">{{ _("Aucune.") }}</p>{% endif %}
+  </div>
+</section>
+{% endblock %}

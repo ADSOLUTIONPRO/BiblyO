@@ -1,0 +1,87 @@
+{# Les textes peints sur le livre (titre, auteurs, « Dos absent ») sont décoratifs : ils viennent d'attributs, affichés
+   par la feuille de style ; la carte du livre et la liste les disent en clair. #}
+{# Le livre en 3D du carnet d'état (lot L11-O, maquette validée). Trois manières de voir ou de choisir les parties :
+   « Vue interactive » (le livre en 3D, qu'on fait pivoter et qu'on zoome), « Zones » (les huit vues 2D du lot L9) et
+   « Liste » (des cases à cocher : elles font foi, et marchent sans JavaScript). Sans JavaScript, seule la liste est
+   montrée. Aucun style en ligne : les repères sont placés par des classes, la rotation par des variables CSS que pose
+   carnet3d.js. Les repères numérotés viennent des anomalies enregistrées, jamais d'ailleurs. #}
+{% from "condition/fragments/book.html" import book as draw, finding_text %}
+
+{% macro face(sc, name) -%}
+<div class="b3-f b3-{{ name }}" data-face="{{ name }}">
+  {{- caller() -}}
+  {%- for part in sc.parts_of(name) %}{% if sc.interactive %}<button type="button" class="b3-part b3-s-{{ part.shape }}" data-zone="{{ part.zone }}" aria-pressed="false" aria-label="{{ part.label }}"></button>{% else %}<span class="b3-part b3-s-{{ part.shape }}" data-zone="{{ part.zone }}"></span>{% endif %}{% endfor -%}
+  {%- for pin in sc.face_pins(name) %}<span class="b3-pin x{{ pin.x }} y{{ pin.y }}" data-numbers="{{ pin.numbers | join(' ') }}" title="{{ pin.title }}">{{ pin.svg }}</span>{% endfor -%}
+</div>
+{%- endmacro %}
+
+{% macro book3d(d) -%}
+{% set sc = d.scene %}{% set p = sc.prefix %}{% set c = sc.card %}
+<div class="b3 b3-{{ c.shape }}{% if sc.spine_missing %} is-spine-missing{% endif %}{% if sc.interactive %} is-picking{% endif %}" data-b3>
+  <div class="b3-tabs" role="tablist" aria-label="{{ _('Choisir les parties du livre') if sc.interactive else _('Voir le livre') }}" data-b3-tabs hidden>
+    <button type="button" class="b3-tab" role="tab" id="{{ p }}-tab-3d" aria-controls="{{ p }}-pan-3d" aria-selected="false" tabindex="-1" data-b3-tab="3d">{{ _("Vue interactive") }}</button>
+    <button type="button" class="b3-tab" role="tab" id="{{ p }}-tab-2d" aria-controls="{{ p }}-pan-2d" aria-selected="false" tabindex="-1" data-b3-tab="2d">{{ _("Zones") }}</button>
+    <button type="button" class="b3-tab" role="tab" id="{{ p }}-tab-liste" aria-controls="{{ p }}-pan-liste" aria-selected="true" tabindex="0" data-b3-tab="liste">{{ _("Liste") }}</button>
+  </div>
+
+  <div class="b3-pan" role="tabpanel" id="{{ p }}-pan-3d" aria-labelledby="{{ p }}-tab-3d" data-b3-pan="3d" hidden>
+    {% if sc.interactive %}
+    <div class="b3-sets" role="group" aria-label="{{ _('Ensembles complets') }}">
+      {% for code, label in d.sets %}<button type="button" class="b3-set" data-b3-set="{{ code }}" aria-pressed="false">{{ label }}</button>{% endfor %}
+    </div>
+    {% endif %}
+    <div class="b3-stage" data-b3-stage tabindex="0" role="group" aria-roledescription="{{ _('livre en 3D') }}" aria-label="{{ c.title }} — {{ sc.summary }}" aria-describedby="{{ p }}-b3-aide">
+      <div class="b3-scene">
+        <div class="b3-book" data-b3-book>
+          <div class="b3-board" data-b3-board>
+            {% call face(sc, "front") %}{% if c.cover_url %}<img class="b3-cover" src="{{ c.cover_url }}" alt="" decoding="async" draggable="false">{% else %}<span class="b3-art cv-{{ c.color }}" aria-hidden="true" data-title="{{ c.title }}" data-volume="{{ c.volume }}"></span>{% endif %}{% endcall %}
+            {% call face(sc, "inside") %}<span class="b3-endpaper" aria-hidden="true"></span>{% endcall %}
+          </div>
+          {% call face(sc, "page") %}<span class="b3-page-t" aria-hidden="true" data-title="{{ c.title }}" data-authors="{{ c.authors }}"></span>{% endcall %}
+          {% call face(sc, "spine") %}<span class="b3-spine-t cv-{{ c.color }}" aria-hidden="true" data-title="{{ c.title }}{% if c.volume %} · {{ c.volume }}{% endif %}"></span><span class="b3-gone" aria-hidden="true" data-text="{{ _('Dos absent') }}"></span>{% endcall %}
+          {% call face(sc, "fore") %}{% endcall %}
+          {% call face(sc, "top") %}{% endcall %}
+          {% call face(sc, "bottom") %}{% endcall %}
+          {% call face(sc, "back") %}<span class="b3-back-art cv-{{ c.color }}" aria-hidden="true"></span>{% endcall %}
+        </div>
+      </div>
+      <svg class="b3-lines" data-b3-lines aria-hidden="true" focusable="false"></svg>
+      <div class="b3-callouts" data-b3-callouts aria-hidden="true"></div>
+    </div>
+    <p class="small muted m0 b3-help" id="{{ p }}-b3-aide">{{ _("Faire glisser pour faire pivoter le livre ; au doigt, deux doigts pour zoomer et deux tapes sur le fond pour recentrer ; au clavier, les flèches le font pivoter, + et − zooment.") }}{% if sc.interactive %} {{ _("Cliquez sur une partie pour la choisir ; plusieurs à la fois si besoin.") }}{% endif %}</p>
+    <div class="b3-ctrl">
+      <div class="b3-views" role="group" aria-label="{{ _('Vues prédéfinies') }}">
+        {% for code, label in (("trois-quarts", _("3/4")), ("face", _("1re")), ("quatrieme", _("4e")), ("dos", _("Dos")), ("tranches", _("Tranches")), ("ouvert", _("Ouvert"))) %}<button type="button" class="b3-btn" data-b3-view="{{ code }}" aria-pressed="false">{{ label }}</button>{% endfor %}
+      </div>
+      <div class="b3-zoom" role="group" aria-label="{{ _('Zoom') }}">
+        <button type="button" class="b3-btn b3-ico" data-b3-zoom="-1" aria-label="{{ _('Réduire') }}">−</button>
+        <output class="b3-pct" data-b3-pct aria-live="polite">100 %</output>
+        <button type="button" class="b3-btn b3-ico" data-b3-zoom="1" aria-label="{{ _('Agrandir') }}">+</button>
+      </div>
+      <button type="button" class="b3-btn" data-b3-reset>{{ _("Réinitialiser") }}</button>
+      <button type="button" class="b3-btn" data-b3-full hidden aria-pressed="false">{{ _("Plein écran") }}</button>
+    </div>
+    {% if sc.findings %}
+    <ul class="cond-legend" aria-label="{{ _('Légende des repères') }}">{% for shape, text in d.legend %}<li>{{ shape }}{{ text }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if sc.off_model %}<p class="small muted m0">{{ ngettext("%(num)d anomalie porte sur une partie que le livre en 3D ne montre pas (jaquette, éléments joints, garde arrière…) : voyez « Zones » ou « Liste ».", "%(num)d anomalies portent sur des parties que le livre en 3D ne montre pas (jaquette, éléments joints, garde arrière…) : voyez « Zones » ou « Liste ».", sc.off_model | length) }}</p>{% endif %}
+  </div>
+
+  <div class="b3-pan" role="tabpanel" id="{{ p }}-pan-2d" aria-labelledby="{{ p }}-tab-2d" data-b3-pan="2d" hidden>
+    {{ draw(d.book, _("Vues du livre")) }}
+  </div>
+
+  <div class="b3-pan" role="tabpanel" id="{{ p }}-pan-liste" aria-labelledby="{{ p }}-tab-liste" data-b3-pan="liste">
+    {% if sc.interactive %}
+    {% for label, items in d.groups %}
+    <fieldset class="b3-list"><legend class="small b">{{ label }}</legend>
+      <div class="b3-checks">{% for z in items %}<label class="check"><input type="checkbox" name="zones" value="{{ z.code }}" data-families="{{ z.families }}"{% if z.members %} data-members="{{ z.members }}"{% endif %}{% if z.code in d.posted.zones %} checked{% endif %}><span>{{ z.label }}</span></label>{% endfor %}</div>
+    </fieldset>
+    {% endfor %}
+    {% for zone, value in d.posted.positions.items() %}<input type="hidden" name="position_{{ zone }}" value="{{ value }}" data-b3-position="{{ zone }}">{% endfor %}
+    {% elif sc.findings %}
+    <ul class="plain-list cond-list">{% for item in sc.findings %}<li class="cond-item" data-zone="{{ item.zone }}"><span class="cond-num" aria-hidden="true">{{ item.number }}</span><div class="min0">{{ finding_text(item) }}</div></li>{% endfor %}</ul>
+    {% else %}<p class="muted m0">{{ _("Aucune anomalie connue.") }}</p>{% endif %}
+  </div>
+</div>
+{%- endmacro %}

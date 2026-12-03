@@ -183,7 +183,7 @@ def generate(folder: Path, notices: int, seed: int) -> dict[str, Any]:
     from biblyo.core.isbn import to_isbn10
     from biblyo.core.migrate import upgrade
     from biblyo.core.text import normalize, sort_name, title_sort
-    from biblyo.modules.catalogue.rules import completeness
+    from biblyo.modules.catalogue import completeness as completeness_rules
 
     (folder / "data").mkdir(parents=True)
     (folder / "backups").mkdir()
@@ -254,19 +254,20 @@ def generate(folder: Path, notices: int, seed: int) -> dict[str, Any]:
         pages = rng.randint(24, 900) if rng.random() < 0.7 else None
         publisher = rng.randint(1, len(publishers)) if rng.random() < 0.9 else None
         collection = rng.randint(1, len(collections)) if rng.random() < 0.3 else None
-        score, _missing = completeness(
-            {
-                "isbn": has_isbn,
-                "publisher": publisher is not None,
-                "year": year is not None,
-                "summary": has_summary,
-                "cover": False,
-                "categories": bool(categories),
-                "contributors": bool(author_ids),
-                "pages": pages is not None,
-                "collection": collection is not None,
-            }
-        )
+        # Complétude contextuelle (lot L10-C) : profil « livre », champs absents du jeu d'essai comptés manquants.
+        filled = {
+            "identifier": has_isbn,
+            "publisher": publisher is not None,
+            "publication_date": year is not None,
+            "summary": has_summary,
+            "cover": False,
+            "categories": bool(categories),
+            "contributors": bool(author_ids),
+            "pages": pages is not None,
+            "collection": collection is not None,
+        }
+        states = {key: "filled" if value else "missing" for key, value in filled.items()}
+        score = completeness_rules.evaluate("book", states).score
         works.append(
             (
                 work_id,

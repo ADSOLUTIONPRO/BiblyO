@@ -14,6 +14,7 @@ from biblyo.core.db import Database
 from biblyo.modules.condition import service as condition
 
 from .conftest import ADMIN, VOLUNTEER, Server, watch
+from .test_l11o_carnet_3d import _defect, _zones
 from .test_labels_scan import _axe, _books, _capture, _context, _sql
 
 pytestmark = pytest.mark.e2e
@@ -42,14 +43,23 @@ def _set_modes(server: Server, departure: str, back: str) -> None:
     database.dispose()
 
 
-def _declare(page: Page, zone: str, position: str, defect: str, severity: str = "Modéré") -> None:
-    """Cliquer sur la partie du livre, choisir l'anomalie et sa gravité, ajouter."""
-    page.locator(f'.bz[data-zone="{zone}"][data-position="{position}"]').first.click()
-    panel = page.locator(".cond-panel").last
-    expect(panel.get_by_role("heading", level=3)).to_be_focused()
-    panel.get_by_label(defect, exact=True).check()
-    panel.get_by_label(severity, exact=True).check()
-    panel.get_by_role("button", name="Ajouter l’anomalie").click()
+def _declare_page(
+    page: Page, zone: str, position: str, code: str, severity: str = "Modéré", view: str = ""
+) -> None:
+    """Page entière du constat (lot L11-O) : la partie choisie sur une vue 2D (onglet « Zones », position précise
+    comprise), l'anomalie cochée dans la déclaration en quatre étapes, sa gravité, puis l'enregistrement."""
+    page.get_by_role("tab", name="Zones", exact=True).click()
+    views = page.locator('[data-b3-pan="2d"]')
+    if view:
+        views.get_by_role("tab", name=view, exact=True).click()
+    views.locator(f'.bz[data-zone="{zone}"][data-position="{position}"]').first.click()
+    row = page.locator(f'[data-dz-defect="{code}"]').first
+    if not row.is_visible():
+        page.locator(".dz-more summary").first.click()
+    row.locator("input[name=anomalies]").check()
+    page.locator(f'[data-dz-card="{code}"]').get_by_role("radio", name=severity, exact=True).check()
+    page.locator("[data-dz-submit]").click()
+    expect(page.locator("[data-cond-notice]")).to_contain_text("au constat en cours")
 
 
 def test_premier_constat_sur_le_livre_illustre(browser: Browser, server: Server) -> None:
@@ -60,29 +70,37 @@ def test_premier_constat_sur_le_livre_illustre(browser: Browser, server: Server)
     page.goto(f"{server.base_url}/exemplaires/{copy_id}/etat")
     expect(page.get_by_text("Aucun constat d’état pour cet exemplaire")).to_be_visible()
     page.get_by_role("button", name="Faire le premier constat").click()
-    expect(page.get_by_role("tab", name="Première de couverture")).to_have_attribute("aria-selected", "true")
+    # Depuis L11-O, la page entière du constat montre le livre en 3D et la déclaration en quatre étapes ; les vues 2D
+    # du lot L9 sont sous l'onglet « Zones » (les fenêtres du comptoir et des retours gardent l'éditeur L9).
+    expect(page.get_by_role("tab", name="Vue interactive")).to_have_attribute("aria-selected", "true")
     _capture(page, "l9b-01-editeur-vierge")
-    _declare(page, "front_cover", "top_right", "Rayure")
+    _declare_page(page, "front_cover", "top_right", "cover.scratch")
     expect(page.locator(".cond-item").first).to_contain_text("Rayure")
-    expect(page.locator(".bm-moderate")).to_have_count(1)  # le repère sur le dessin
-    # Au clavier : flèche droite jusqu'au dos, puis une zone choisie par Entrée
-    page.get_by_role("tab", name="Première de couverture").focus()
+    expect(page.locator('[data-b3-pan="2d"] .bm-moderate')).to_have_count(1)  # le repère sur le dessin 2D
+    expect(page.locator(".b3-pin")).to_have_count(1)  # et sur le livre en 3D
+    assert _sql(server, "SELECT position FROM condition_findings ORDER BY id DESC LIMIT 1") == [("top_right",)]
+    # Au clavier : dans les vues 2D, flèche droite jusqu'au dos, puis une zone choisie par Entrée
+    page.get_by_role("tab", name="Zones", exact=True).click()
+    views = page.locator('[data-b3-pan="2d"]')
+    views.get_by_role("tab", name="Première de couverture").focus()
     page.keyboard.press("ArrowRight")
     page.keyboard.press("ArrowRight")
-    expect(page.get_by_role("tab", name="Dos")).to_be_focused()
-    zone = page.locator('.bz[data-zone="spine"][data-position="middle"]')
+    expect(views.get_by_role("tab", name="Dos", exact=True)).to_be_focused()
+    zone = views.locator('.bz[data-zone="spine"][data-position="middle"]')
     zone.focus()
     page.keyboard.press("Enter")
-    expect(page.get_by_role("heading", name="Dos", level=3)).to_be_focused()
-    page.get_by_label("Fissure", exact=True).check()
-    page.get_by_role("button", name="Ajouter l’anomalie").click()
+    expect(page.locator('input[name=zones][value="spine"]')).to_be_checked()
+    page.locator(".dz-more summary").first.click()
+    page.locator('[data-dz-defect="spine.crack"] input[name=anomalies]').check()
+    page.locator("[data-dz-submit]").click()
     expect(page.locator(".cond-item")).to_have_count(2)
     page.get_by_label("Très bon", exact=True).check()
     page.get_by_role("button", name="Enregistrer l’état général").click()
     _capture(page, "l9b-02-editeur-deux-anomalies")
     assert _axe(page) == []
     page.get_by_role("button", name="Valider le constat").click()
-    expect(page.get_by_text("Constat validé")).to_be_visible()
+    # Le message de validation ; depuis L11, le carnet porte aussi un badge « Constat validé »
+    expect(page.get_by_text("Constat validé. Il ne se modifie plus")).to_be_visible()
     expect(page.locator(".cond-timeline li")).to_have_count(1)
     _capture(page, "l9b-03-carnet-de-l-exemplaire")
     assert _axe(page) == []
@@ -105,10 +123,13 @@ def test_depart_au_comptoir_constat_prepare_puis_pret(browser: Browser, server: 
     page.keyboard.type("CSN700101", delay=2)
     page.keyboard.press("Enter")
     expect(page.get_by_text("Aucun constat d’état")).to_be_visible()
-    page.get_by_role("button", name="Ajouter une anomalie, une photo").click()
+    page.get_by_role("button", name="Contrôle détaillé").click()
     dialog = page.locator("dialog#etat-dialogue")
     expect(dialog).to_be_visible()
-    _declare(page, "front_corner_bottom", "", "Coin corné", "Léger")
+    # Depuis L11-O, la fenêtre du comptoir prend le même éditeur que la page d'un constat (livre en 3D, déclaration)
+    _zones(dialog, "front_corner_bottom")
+    _defect(dialog, "corner.dog_ear", severity="Léger")
+    dialog.locator("[data-dz-submit]").click()
     expect(dialog.locator(".cond-item")).to_have_count(1)
     _capture(page, "l9b-04-comptoir-fenetre-constat")
     assert _axe(page) == []
@@ -118,8 +139,8 @@ def test_depart_au_comptoir_constat_prepare_puis_pret(browser: Browser, server: 
     _capture(page, "l9b-05-comptoir-constat-garde")
     page.get_by_role("button", name="Confirmer le prêt du livre").click()
     expect(page.get_by_role("heading", name="Prêt enregistré")).to_be_visible()
-    rows = _sql(server, "SELECT r.status, l.copy_id FROM condition_reports r JOIN loans l ON l.id = r.loan_id")
-    assert rows == [("validated", copy_id)]
+    linked = "SELECT r.status, l.copy_id FROM condition_reports r JOIN loans l ON l.id = r.loan_id WHERE l.copy_id = ?"
+    assert _sql(server, linked, copy_id) == [("validated", copy_id)]  # ce livre seul : la base est partagée
     assert problems == []
     context.close()
 
@@ -133,7 +154,7 @@ def test_retour_obligatoire_comparaison_et_modification(browser: Browser, server
     # Un constat initial, puis un prêt « État vérifié, inchangé »
     page.goto(f"{server.base_url}/exemplaires/{copy_id}/etat")
     page.get_by_role("button", name="Faire le premier constat").click()
-    _declare(page, "front_cover", "center", "Tache", "Léger")
+    _declare_page(page, "front_cover", "center", "cover.stain", "Léger")
     page.get_by_role("button", name="Valider le constat").click()
     page.goto(f"{server.base_url}/comptoir")
     expect(page.locator("#cp-saisie")).to_be_focused()
@@ -152,18 +173,19 @@ def test_retour_obligatoire_comparaison_et_modification(browser: Browser, server
     page.keyboard.press("Enter")
     panel = page.locator(".cond-return")
     expect(panel.get_by_text("Constat de départ du prêt")).to_be_visible()
-    expect(panel.get_by_role("button", name="Aucun changement constaté")).to_be_visible()
+    expect(panel.get_by_role("button", name="État vérifié, inchangé")).to_be_visible()
     active = "SELECT COUNT(*) FROM loans WHERE returned_at IS NULL AND copy_id = ?"
     assert _sql(server, active, copy_id) == [(1,)]  # pas encore rendu
     _capture(page, "l9b-06-retour-comparaison")
     assert _axe(page) == []
-    panel.get_by_role("button", name="Signaler une modification").click()
+    panel.get_by_role("button", name="Contrôle détaillé").click()
     dialog = page.locator("dialog#etat-dialogue")
     expect(dialog).to_be_visible()
     dialog.locator("select[name=evolution]").first.select_option("worsened")
     expect(dialog.locator(".cond-item.is-new")).to_have_count(1)
-    dialog.get_by_role("tab", name="Livre ouvert").click()
-    _declare(page, "page_right", "bottom_right", "Déchirure", "Important")
+    _zones(dialog, "page_right")
+    _defect(dialog, "pages.tear", severity="Important")
+    dialog.locator("[data-dz-submit]").click()
     expect(dialog.locator(".cond-item")).to_have_count(2)
     _capture(page, "l9b-07-retour-modification")
     dialog.get_by_role("button", name="Enregistrer le retour avec ce constat").click()
@@ -186,8 +208,8 @@ def test_telephone(browser: Browser, server: Server, what: str) -> None:
     page.goto(f"{server.base_url}/exemplaires/{copy_id}/etat")
     if what == "editeur":
         page.get_by_role("button", name="Faire le premier constat").click()
-        page.locator('.bz[data-zone="front_cover"][data-position="center"]').click()
-        expect(page.get_by_label("Rayure", exact=True)).to_be_visible()
+        page.locator('.b3-part[data-zone="front_cover"]').click()
+        expect(page.locator(".dz-chip")).to_have_count(1)
         expect(page.locator("input[type=file][capture=environment]")).to_have_count(1)  # appareil photo du téléphone
     page.wait_for_load_state("networkidle")
     overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
@@ -228,12 +250,13 @@ def test_parcours_complet_sur_telephone(browser: Browser, server: Server) -> Non
     _scan(page, "CARTE-TEL")
     expect(page.get_by_text("Lina Essai").first).to_be_visible()
     _scan(page, "CSN700401")
-    page.get_by_role("button", name="Ajouter une anomalie, une photo").click()
+    page.get_by_role("button", name="Contrôle détaillé").click()
     dialog = page.locator("dialog#etat-dialogue")
     expect(dialog).to_be_visible()
-    page.locator('.bz[data-zone="front_cover"][data-position="top_left"]').tap()
-    dialog.get_by_label("Pli", exact=True).check()
-    dialog.get_by_role("button", name="Ajouter l’anomalie").click()
+    dialog.locator('.b3-part[data-zone="front_cover"]').tap()  # du doigt, sur le livre en 3D
+    expect(dialog.locator(".dz-chip")).to_have_count(1)
+    _defect(dialog, "cover.crease", severity="Léger")
+    dialog.locator("[data-dz-submit]").click()
     expect(dialog.locator(".cond-item")).to_have_count(1)
     _capture(page, "l9b-tel-02-comptoir-anomalie")
     dialog.get_by_role("button", name="Garder ce constat pour le prêt").click()
@@ -246,18 +269,16 @@ def test_parcours_complet_sur_telephone(browser: Browser, server: Server) -> Non
         expect(page.locator("#cp-saisie")).to_be_focused()
         _scan(page, "CSN700401")
         panel = page.locator(".cond-return")
-        expect(panel.get_by_role("button", name="Aucun changement constaté")).to_be_visible()
+        expect(panel.get_by_role("button", name="État vérifié, inchangé")).to_be_visible()
         _capture(page, "l9b-tel-03-retour-comparaison")
-        panel.get_by_role("button", name="Signaler une modification").click()
+        panel.get_by_role("button", name="Contrôle détaillé").click()
         expect(dialog).to_be_visible()
         dialog.locator("select[name=evolution]").first.select_option("worsened")
-        expect(dialog.locator(".bm-worsened")).to_have_count(1)  # triangle : aggravée
-        dialog.get_by_role("tab", name="Dos").click()
-        page.locator('.bz[data-zone="spine"][data-position="lower"]').tap()
-        dialog.get_by_label("Fissure", exact=True).check()
-        dialog.get_by_role("button", name="Ajouter l’anomalie").click()
+        expect(dialog.locator(".b3-pin .bm-worsened")).to_have_count(1)  # triangle sur le livre : aggravée
+        _zones(dialog, "spine")
+        _defect(dialog, "spine.crack", severity="Modéré")
+        dialog.locator("[data-dz-submit]").click()
         expect(dialog.locator(".cond-item")).to_have_count(2)
-        dialog.get_by_role("tab", name="Première de couverture").click()
         _capture(page, "l9b-tel-04-retour-reperes")
         dialog.get_by_role("button", name="Enregistrer le retour avec ce constat").click()
         expect(page.get_by_text("Anomalies nouvelles ou aggravées constatées au retour du prêt")).to_be_visible()
@@ -290,7 +311,7 @@ def test_retour_d_un_ancien_pret_etat_initial_non_documente(browser: Browser, se
         _scan(page, "CSN700501")
         panel = page.locator(".cond-return")
         expect(panel.get_by_text("État initial non documenté")).to_be_visible()
-        expect(panel.get_by_role("button", name="Aucun changement constaté")).to_have_count(0)
+        expect(panel.get_by_role("button", name="État vérifié, inchangé")).to_have_count(0)
         _capture(page, "l9b-10-retour-etat-initial-non-documente")
         assert _axe(page) == []
         panel.get_by_role("button", name="Aucune anomalie visible").click()
@@ -312,7 +333,7 @@ def test_remarque_proposee_puis_validee(browser: Browser, server: Server) -> Non
     login(page, server.base_url, "bibliothecaire-l9")
     page.goto(f"{server.base_url}/exemplaires/{copy_id}/etat")
     page.get_by_role("button", name="Faire le premier constat").click()
-    page.locator('.bz[data-zone="front_cover"][data-position="bottom_right"]').click()
+    page.locator('.b3-part[data-zone="front_cover"]').click()
     page.get_by_text("L’anomalie n’est pas dans la liste ? Proposer une remarque").click()
     page.get_by_label("Ce que vous voyez").fill("Étiquette de prix collée")
     page.get_by_role("button", name="Ajouter la remarque").click()

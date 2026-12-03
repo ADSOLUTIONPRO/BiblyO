@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
-// Carnet d'état (lot L9-B) : le livre illustré, ses onglets et ses zones ; la fenêtre du constat au comptoir et aux
-// retours. Rien ne s'enregistre ici : chaque action passe par un formulaire du serveur, qui revérifie tout.
+// Carnet d'état (lot L9-B, harmonisé en L11-O) : les onglets des vues 2D du livre ; la fenêtre du constat au comptoir
+// et aux retours (le même éditeur que la page d'un constat : le choix des parties est dans carnet3d.js). Rien ne
+// s'enregistre ici : chaque action passe par un formulaire du serveur, qui revérifie tout.
 (function () {
   "use strict";
 
@@ -39,42 +40,26 @@
     next.focus();
   });
 
-  // --- Une partie du livre : clic, Entrée ou Espace --------------------------------------------------------------
-  function pick(zone) {
-    var editor = zone.closest("[data-cond-editor]");
-    if (!editor || !window.htmx) {
-      // Dessin en lecture : on met en évidence les anomalies de cette partie dans la liste voisine.
-      var scope = zone.closest(".card, .cond-return") || document;
-      scope.querySelectorAll(".cond-item").forEach(function (item) {
-        item.classList.toggle("is-new", item.getAttribute("data-zone") === zone.getAttribute("data-zone"));
-      });
-      return;
+  // --- L'éditeur de constat (page, fenêtres du comptoir et des retours) ------------------------------------------
+  // Un refus (400, 409) renvoie l'éditeur ou le panneau du retour avec ses erreurs : il s'affiche à sa place (htmx 2
+  // ne remplace rien sur une erreur, par défaut). Les autres requêtes en erreur gardent ce comportement.
+  document.addEventListener("htmx:beforeSwap", function (event) {
+    var target = event.detail.target;
+    var status = event.detail.xhr ? event.detail.xhr.status : 0;
+    if ((status === 400 || status === 409) && target && target.id &&
+        (target.id.indexOf("cond-editeur-") === 0 || target.id.indexOf("cond-retour-") === 0)) {
+      event.detail.shouldSwap = true;
+      event.detail.isError = false;
     }
-    editor.querySelectorAll(".bz.is-on").forEach(function (item) { item.classList.remove("is-on"); });
-    zone.classList.add("is-on");
-    var id = editor.getAttribute("data-cond-editor");
-    window.htmx.ajax("POST", "/etat/constats/" + id + "/zone", {
-      source: editor, target: "#cond-panel-" + id, swap: "innerHTML",
-      values: { zone: zone.getAttribute("data-zone"), position: zone.getAttribute("data-position") || "" },
-    });
-  }
-
-  document.addEventListener("click", function (event) {
-    var zone = event.target.closest && event.target.closest(".bz");
-    if (zone) pick(zone);
   });
 
-  document.addEventListener("keydown", function (event) {
-    var zone = event.target.closest && event.target.closest(".bz");
-    if (!zone || (event.key !== "Enter" && event.key !== " ")) return;
-    event.preventDefault();
-    pick(zone);
-  });
-
-  // Le panneau d'une partie arrive : le focus va à son titre, pour un lecteur d'écran comme au clavier.
-  document.addEventListener("htmx:afterSwap", function (event) {
-    var title = event.detail.target && event.detail.target.querySelector && event.detail.target.querySelector("[data-cond-zone-title]");
-    if (title) title.focus();
+  // Après une déclaration : le message « N anomalies ajoutées » reçoit le focus, pour un lecteur d'écran comme au
+  // clavier (les erreurs, elles, sont prises par carnet3d.js).
+  document.addEventListener("htmx:afterSettle", function () {
+    var notice = document.querySelector("[data-cond-notice]:not(.is-seen)");
+    if (!notice || document.getElementById("erreurs")) return;
+    notice.classList.add("is-seen");
+    notice.focus();
   });
 
   // --- La fenêtre du comptoir et des retours -------------------------------------------------------------------

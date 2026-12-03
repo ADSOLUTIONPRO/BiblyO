@@ -20,7 +20,7 @@
 {# Une anomalie, en texte : numéro (le même que sur le dessin), nature, lieu précis, gravité, évolution. #}
 {% macro finding_text(item) -%}
 <b>{{ item.defect_label }}</b> — {{ item.where }}
-<span class="block small">{{ _("Gravité") }} : {{ item.severity_label }} · {{ item.change_label }}{% if item.comment %} · « {{ item.comment }} »{% endif %}</span>
+<span class="block small">{{ _("Gravité") }} : {{ item.severity_label }} · {{ item.change_label }}{% if item.follow_up_label %} · {{ _("Suite") }} : {{ item.follow_up_label }}{% endif %}{% if item.comment %} · « {{ item.comment }} »{% endif %}</span>
 {%- endmacro %}
 
 {% macro photos(list, alt) -%}

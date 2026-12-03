@@ -1,15 +1,22 @@
 {% extends layout %}
-{% from "components/layout.html" import ring %}
+{% from "components/layout.html" import ring, segmented %}
 {% from "components/feedback.html" import badge, alert %}
 {% from "components/forms.html" import field, select, textarea %}
 {% from "components/buttons.html" import button, link_button %}
-{% from "components/catalogue.html" import crumbs, series_strip, series_legend %}
+{% from "components/catalogue.html" import crumbs, series_strip, series_legend, cover %}
 {% from "components/icons.html" import icon %}
 {% from "catalogue/fragments/metadata.html" import health_line %}
 {% block title %}{{ detail.card.title }} — biblyO{% endblock %}
 {% set card = detail.card %}
 {% block content %}
-{{ crumbs([(_("Séries & collections"), "/catalogue/series"), (card.title, "")]) }}
+{{ crumbs([(_("Séries & collections"), list_href), (card.title, "")]) }}
+{% if neighbours %}
+<nav class="series-nav" aria-label="{{ _('Navigation entre les séries de la liste') }}" data-tomes>
+  {% if neighbours.previous %}<a class="btn btn-g btn-sm" href="/catalogue/series/{{ neighbours.previous[0] }}{{ liste_suffix }}" data-tome-nav="prev" title="{{ _('Série précédente') }}">{{ icon("chev", 14) }}<span class="sn-t">{{ neighbours.previous[1] }}</span></a>{% else %}<span class="btn btn-g btn-sm is-off" aria-disabled="true">{{ _("Début de la liste") }}</span>{% endif %}
+  <a class="btn btn-g btn-sm" href="{{ list_href }}">{{ icon("list", 14) }}<span>{{ _("Retour à la liste") }} · {{ _("%(i)s sur %(n)s", i=neighbours.index, n=neighbours.total) }}</span></a>
+  {% if neighbours.next %}<a class="btn btn-g btn-sm" href="/catalogue/series/{{ neighbours.next[0] }}{{ liste_suffix }}" data-tome-nav="next" title="{{ _('Série suivante') }}"><span class="sn-t">{{ neighbours.next[1] }}</span>{{ icon("chev", 14) }}</a>{% else %}<span class="btn btn-g btn-sm is-off" aria-disabled="true">{{ _("Fin de la liste") }}</span>{% endif %}
+</nav>
+{% endif %}
 {% if message %}{{ alert(message, "late") }}{% endif %}
 <section class="card card-fold mb-s" aria-labelledby="titre-page">
   <div class="series-band cv-{{ card.color }}"></div>
@@ -22,6 +29,33 @@
       <h1 id="titre-page" tabindex="-1">{{ card.title }}</h1>
       <p class="muted m0">{{ card.status_label }}</p>
       {% if card.is_complete %}<div class="mt-xs">{{ badge(card.complete_label, "ok") }}</div>{% endif %}
+      {# Complément L11-J4 : les informations communes, en tête, héritées par les tomes #}
+      <div class="series-common series-common-lg">
+        <dl class="series-kv">
+          <div><dt>{{ _("Public") }}</dt><dd>{% if card.audience_label %}<b>{{ card.audience_label }}</b> <span class="faint small">{{ _("hérité par les tomes") }}{% if exceptions %} · {{ ngettext("%(num)d exception", "%(num)d exceptions", exceptions | length) }}{% endif %}</span>{% else %}<span class="none">{{ _("Non défini pour la série") }}</span>{% endif %}</dd></div>
+          <div><dt>{{ _("Catégories") }}</dt><dd>{% for label in card.categories %}<span class="chip chip-sm">{{ label }}</span>{% else %}<span class="none">{{ _("Aucune") }}</span>{% endfor %}</dd></div>
+          <div><dt>{{ _("Parution") }}</dt><dd>{{ card.status_label }}</dd></div>
+          <div><dt>{{ _("Tomes") }}</dt><dd><b class="num">{{ card.present }}</b> {{ _("possédés") }} · <b class="num">{{ card.present + card.missing }}</b> {{ _("attendus") }}</dd></div>
+          <div><dt>{{ _("Exemplaires physiques") }}</dt><dd><b class="num">{{ card.copies }}</b></dd></div>
+          <div><dt>{{ _("Complétude bibliographique") }}</dt><dd><b class="num">{{ card.info.average }} %</b> {{ _("en moyenne") }}</dd></div>
+        </dl>
+        <div class="series-sum-block">
+          <h2 class="eyebrow">{{ _("Présentation de la série") }}</h2>
+          {% if card.summary %}<p class="prose m0">{{ card.summary }}</p>{% else %}<p class="muted m0">{{ _("Pas encore de présentation.") }}</p>{% endif %}
+        </div>
+        {% if can("catalogue.edit") %}
+        <div class="row gap-s series-cta">
+          {{ link_button(_("Modifier les informations de la série"), "/catalogue/series/" ~ card.id ~ "/informations", "p", "edit") }}
+          {% if card.info.partial or card.info.to_check %}{{ link_button(_("Compléter les fiches de cette série"), "/catalogue/series/" ~ card.id ~ "/completer", "s", "steps") }}{% endif %}
+        </div>
+        {% endif %}
+        {% if survey and can("catalogue.edit") %}
+        <div class="callout m-info mt-s" role="note">{{ icon("info", 18) }}<div>
+          {% if survey.is_uniform %}<b>{{ _("Tous les tomes renseignés ont le public « %(p)s ».", p=survey.proposal_label) }}</b> {{ _("L’adopter pour la série ? Vous verrez l’aperçu avant toute modification.") }} <a href="/catalogue/series/{{ card.id }}/informations?public={{ survey.proposal }}">{{ _("Voir l’aperçu") }}</a>
+          {% else %}<b>{{ _("Les tomes n’ont pas tous le même public :") }}</b> {% for label, count in survey.labelled %}{{ label }} ({{ count }}){% if not loop.last %}, {% endif %}{% endfor %}. {{ _("Rien ne sera changé sans votre choix, tome par tome.") }} <a href="/catalogue/series/{{ card.id }}/informations">{{ _("Choisir le public de la série") }}</a>{% endif %}
+        </div></div>
+        {% endif %}
+      </div>
       <p class="series-scope">{{ card.percent_caption }}</p>
       <h2 class="eyebrow mt-s">{{ _("Présence physique") }}</h2>
       <div class="series-facts">
@@ -45,7 +79,11 @@
       {% if card.info.next_work_id and can("catalogue.edit") %}<div class="mt-xs">{{ link_button(_("Compléter la prochaine fiche"), "/catalogue/notices/" ~ card.info.next_work_id ~ "/assistant", "p", "steps", "sm") }}</div>{% endif %}
     </div>
   </div>
-  <div class="mt-s">{{ series_strip(card.title, card.strip, card.color) }}</div>
+  <div class="tl-nav mt-s">
+    <button type="button" class="icon-btn tl-arrow tl-prev" data-defile="-1" aria-controls="frise-{{ card.id }}" aria-label="{{ _('Faire défiler la frise vers les premiers tomes') }}">{{ icon("chev", 16) }}</button>
+    <div class="tl-scroll" id="frise-{{ card.id }}">{{ series_strip(card.title, card.strip, card.color) }}</div>
+    <button type="button" class="icon-btn tl-arrow" data-defile="1" aria-controls="frise-{{ card.id }}" aria-label="{{ _('Faire défiler la frise vers les derniers tomes') }}">{{ icon("chev", 16) }}</button>
+  </div>
   <div class="mt-s">{{ series_legend() }}</div>
   {% if card.notes %}<p class="muted mt-s">{{ card.notes }}</p>{% endif %}
 </section>
@@ -73,8 +111,48 @@
 </details>
 {% endif %}
 
-<section class="card mb-s tbl-m-cards" aria-labelledby="titre-tomes">
-  <div class="card-h"><h2 id="titre-tomes">{{ _("Détail par tome") }}</h2></div>
+<section class="card mb-s{% if view == 'liste' %} tbl-m-cards{% endif %}" aria-labelledby="titre-tomes">
+  <div class="card-h row between gap-s"><h2 id="titre-tomes">{{ _("Détail par tome") }}</h2><span class="row gap-s">{% if view == "couvertures" %}<button type="button" class="btn btn-g btn-sm" data-visionneuse>{{ icon("zoom", 14) }}<span>{{ _("Parcourir les couvertures") }}</span></button>{% endif %}{{ segmented(views, _("Affichage des tomes")) }}</span></div>
+  {% if view == "couvertures" %}
+  <div class="card-b">
+    <ol class="sc-grid" aria-label="{{ _('Tomes de') }} {{ card.title }}">
+      {% for row in detail.rows %}
+      <li class="sc-card sc-{{ row.state }}"{% if row.anchor %} id="{{ row.anchor }}"{% endif %}{% if row.state == "present" %} data-v-titre="{{ (_('Tome %(n)s', n=row.label) ~ ' : ' ~ row.title) if row.label else row.title }}" data-v-src="{{ row.preview }}" data-v-href="/catalogue/notices/{{ row.work_id }}"{% endif %}>
+        {% if row.state == "present" %}
+        <a class="sc-cv" href="/catalogue/notices/{{ row.work_id }}"{% if row.cover %} data-apercu="{{ row.preview }}" data-apercu-titre="{{ row.title }}"{% endif %} aria-label="{{ _('Tome') }} {{ row.label or '—' }} : {{ row.title }}">
+          {% if row.cover %}<img class="cover-img" src="{{ row.thumbnail }}" alt="" loading="lazy" decoding="async" width="120" height="180" draggable="false">{% else %}{{ cover(row.title, card.title, row.label, "", card.color) }}{% endif %}
+          <span class="sc-n" aria-hidden="true">{{ row.label or "—" }}</span>
+        </a>
+        <div class="sc-cap">
+          <a class="t" href="/catalogue/notices/{{ row.work_id }}">{{ row.title }}</a>
+          <span class="faint small">{{ ngettext("%(num)d exemplaire", "%(num)d exemplaires", row.copies) }}{% if row.editions | length > 1 %} · {{ ngettext("%(num)d édition", "%(num)d éditions", row.editions | length) }}{% endif %}</span>
+          {% if row.duplicate %}{{ badge(_("Doublon de tome"), "io", dot=False) }}{% endif %}
+          {% if row.covers | length > 1 %}
+          <span class="sc-alt" role="group" aria-label="{{ _('Couvertures des autres éditions') }}">{% for sha in row.covers[1:4] %}<img src="/medias/{{ sha }}-m.webp" alt="{{ _('Autre édition') }}" loading="lazy" decoding="async" width="28" height="42" data-apercu="/medias/{{ sha }}-v.webp" data-apercu-titre="{{ row.title }}">{% endfor %}</span>
+          {% endif %}
+        </div>
+        {% elif row.state == "missing" %}
+        <div class="sc-ph sc-miss sc-big" aria-hidden="true"><span class="sc-n">{{ row.label }}</span><small>{{ _("manquant") }}</small></div>
+        <div class="sc-cap">
+          <b>{{ _("Tome manquant confirmé") }}</b>{% if row.note %} <span class="faint small">· {{ row.note }}</span>{% endif %}
+          {% if can("catalogue.edit") %}<form method="post" action="/catalogue/series/{{ card.id }}/tomes-confirmes/retirer"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="numero" value="{{ row.label }}">{{ button(_("Retirer"), "g", size="sm", type="submit") }}</form>{% endif %}
+        </div>
+        {% else %}
+        <div class="sc-ph sc-gap sc-big" aria-hidden="true"><span class="sc-n">{{ row.label }}</span><small>?</small></div>
+        <div class="sc-cap">
+          <span class="muted small">{{ _("Numéro absent, parution non confirmée") }}</span>
+          {% if can("catalogue.edit") %}<form method="post" action="/catalogue/series/{{ card.id }}/tomes-confirmes"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="premier" value="{{ row.label }}">{{ button(_("Confirmer"), "g", size="sm", type="submit") }}</form>{% endif %}
+        </div>
+        {% endif %}
+      </li>
+      {% else %}
+      <li class="muted">{{ _("Aucun tome pour l’instant.") }}</li>
+      {% endfor %}
+    </ol>
+  </div>
+  {% elif view == "frise" %}
+  <div class="card-b tl-lg">{{ series_strip(card.title, card.strip, card.color) }}<div class="mt-s">{{ series_legend() }}</div></div>
+  {% else %}
   <div class="tbl-wrap">
     <table class="tbl">
       <thead><tr><th scope="col">{{ _("Tome") }}</th><th scope="col">{{ _("Titre") }}</th><th scope="col">{{ _("Éditions") }}</th><th scope="col">{{ _("Exemplaires") }}</th><th scope="col"><span class="sr">{{ _("Actions") }}</span></th></tr></thead>
@@ -101,6 +179,7 @@
       </tbody>
     </table>
   </div>
+  {% endif %}
 </section>
 
 {% if can("catalogue.edit") %}
@@ -123,4 +202,21 @@
   {% endif %}
 </details>
 {% endif %}
+
+<dialog class="modal visionneuse" id="visionneuse" aria-labelledby="visionneuse-titre">
+  <div class="modal-h">
+    <h2 id="visionneuse-titre" class="grow">{{ _("Couvertures de") }} {{ card.title }} <span class="faint small" data-v-position></span></h2>
+    <button type="button" class="icon-btn" data-close-dialog aria-label="{{ _('Fermer') }}">{{ icon("x") }}</button>
+  </div>
+  <div class="modal-b v-body">
+    <button type="button" class="btn btn-s v-arrow v-prev" data-v-prec aria-label="{{ _('Tome précédent') }}">{{ icon("chev", 18) }}</button>
+    <figure class="v-fig">
+      <img data-v-image alt="" width="300" height="450" hidden>
+      <span class="v-ph" data-v-vide hidden></span>
+      <figcaption data-v-legende aria-live="polite"></figcaption>
+    </figure>
+    <button type="button" class="btn btn-s v-arrow" data-v-suiv aria-label="{{ _('Tome suivant') }}">{{ icon("chev", 18) }}</button>
+  </div>
+  <div class="form-actions v-acts"><a class="btn btn-p" data-v-ouvrir href="#">{{ _("Ouvrir la fiche du tome") }}</a><span class="faint small">{{ _("Flèches du clavier : tome précédent et suivant.") }}</span></div>
+</dialog>
 {% endblock %}

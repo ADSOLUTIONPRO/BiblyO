@@ -3,7 +3,7 @@
 {% from "components/feedback.html" import empty_state, badge %}
 {% from "components/forms.html" import field %}
 {% from "components/buttons.html" import link_button, button %}
-{% from "components/catalogue.html" import series_strip, series_legend, search_input %}
+{% from "components/catalogue.html" import series_strip, series_legend, search_input, series_covers %}
 {% from "components/icons.html" import icon %}
 {% block title %}{{ _("Séries & collections") }} — biblyO{% endblock %}
 {% block content %}
@@ -39,18 +39,26 @@
     </div>
     <div class="min0">
       <div class="row gap-s mb-xs">
-        <h2 class="series-title"><a href="/catalogue/series/{{ card.id }}">{{ card.title }}</a></h2>
+        <h2 class="series-title"><a href="/catalogue/series/{{ card.id }}{{ liste_suffix }}">{{ card.title }}</a></h2>
         <span class="muted small b">{{ card.title_count }} {{ _("titre") if card.title_count == 1 else _("titres") }} · {{ card.copies }} {{ _("exemplaire") if card.copies == 1 else _("exemplaires") }}</span>
         {% if card.missing %}{{ badge(card.missing ~ " " ~ (_("manquant confirmé") if card.missing == 1 else _("manquants confirmés")), "due") }}{% endif %}
         {% if card.unverified %}{{ badge(card.unverified_label, "neutral") }}{% endif %}
         {% if card.is_complete %}{{ badge(card.complete_label, "ok") }}{% endif %}
         {% if card.has_duplicates %}{{ badge(_("Doublons ou éditions"), "io", dot=False) }}{% endif %}
       </div>
+      {% if card.summary_short or card.audience_label or card.categories %}
+      <div class="series-common">
+        {% if card.audience_label %}{{ badge(_("Public : %(p)s", p=card.audience_label), "info", dot=False) }}{% endif %}
+        {% for label in card.categories[:3] %}<span class="chip chip-sm">{{ label }}</span>{% endfor %}{% if card.categories | length > 3 %}<span class="faint small">+{{ card.categories | length - 3 }}</span>{% endif %}
+        {% if card.summary_short %}<p class="series-sum">{{ card.summary_short }}</p>{% endif %}
+      </div>
+      {% endif %}
       <p class="series-scope">{{ card.percent_caption }} · {{ card.info.caption }}{% if card.info.partial or card.info.to_check %} ({{ _("{n} à compléter").format(n=card.info.partial + card.info.to_check) }}){% endif %}</p>
       {% if card.health and card.health.total %}<p class="series-scope">{{ icon("copies", 13) }} {{ card.health.describe() }}</p>{% endif %}
+      {% if card.tiles %}{{ series_covers(card.title, card.tiles_preview, card.color, card.tiles_more, "/catalogue/series/" ~ card.id ~ "?vue=couvertures#titre-tomes") }}{% endif %}
       {{ series_strip(card.title, card.strip, card.color) }}
     </div>
-    <div class="series-acts">{{ link_button(_("Ouvrir"), "/catalogue/series/" ~ card.id, "s", size="sm") }}</div>
+    <div class="series-acts">{{ link_button(_("Ouvrir"), "/catalogue/series/" ~ card.id ~ liste_suffix, "s", size="sm") }}</div>
   </article>
   {% endfor %}
 </div>

@@ -14,7 +14,7 @@ from starlette.datastructures import FormData, UploadFile
 from biblyo.core.errors import BusinessError, FormErrors
 from biblyo.core.i18n import _
 from biblyo.core.security.sessions import AuthContext
-from biblyo.modules.catalogue import forms
+from biblyo.modules.catalogue import forms, routes_fiche
 from biblyo.modules.catalogue import repository as repo
 from biblyo.modules.catalogue.models import Edition, Work
 from biblyo.modules.catalogue.routes import (
@@ -342,6 +342,10 @@ def _assistant_page(
             "ident_values": ident_values or {},
             "copies": [item for item in notice.copies if not item.is_gone],
             "dialog": bool(request.headers.get("HX-Request")),
+            # Changer de tome dans l'assistant, distinct des étapes (L11-N3)
+            "tomes": routes_fiche.build_nav(
+                session, work_id, routes_fiche.Context.read(request.query_params), auth.user_id, target="assistant"
+            ),
             **metadata_context(session, notice),
             **_choices(
                 session, keep_type=notice.document_type.id, keep_section=notice.section.id if notice.section else None

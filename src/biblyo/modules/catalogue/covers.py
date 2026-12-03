@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from biblyo.core.db import Database
 from biblyo.core.errors import FormErrors
 from biblyo.core.i18n import _
-from biblyo.core.media import StoredImage, store_image
+from biblyo.core.media import StoredImage, store_image, variant_names
 from biblyo.modules.catalogue.models import CoverChange, MediaFile
 
 STAGING_DIR = ".apercus"
@@ -173,7 +173,7 @@ def release(media_dir: Path, digests: set[str], in_use: Callable[[str], bool]) -
     for digest in digests:
         if not SHA256.match(digest) or digest in noted or in_use(digest):
             continue
-        for name in (f"{digest}.webp", f"{digest}-v.webp"):
+        for name in variant_names(digest):
             path = media_dir / name
             if path.exists():
                 path.unlink(missing_ok=True)

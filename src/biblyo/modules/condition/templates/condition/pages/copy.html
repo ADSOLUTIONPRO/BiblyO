@@ -2,16 +2,98 @@
 {% from "components/layout.html" import page_header %}
 {% from "components/buttons.html" import button, link_button %}
 {% from "components/feedback.html" import alert, badge %}
-{% from "condition/fragments/book.html" import book as draw, finding_text, photos %}
+{% from "components/icons.html" import icon %}
+{% from "condition/fragments/book.html" import finding_text, photos %}
+{% from "condition/fragments/book3d.html" import book3d %}
 {% block title %}{{ _("Carnet d’état") }} — {{ state.title }} — biblyO{% endblock %}
 {% block content %}
-{% call page_header(_("Carnet d’état"), state.title ~ " · " ~ state.barcode, "she", "eye") %}
-  {{ link_button(_("Fiche de l’exemplaire"), "/exemplaires/" ~ state.copy_id, "g", "undo") }}
+{% from "catalogue/fragments/exemplaires.html" import carnet_badge with context %}
+{% call page_header(_("Carnet d’état"), _("Déclarer l’état du livre"), "she", "eye") %}
+  {% if retour %}{{ link_button(_("Retour à la liste"), retour, "g", "undo") }}{% endif %}
+  {{ link_button(_("Retour au livre"), "/exemplaires/" ~ state.copy_id ~ ("?retour=" ~ (retour | urlencode) if retour else ""), "g", "undo" if not retour else "open") }}
 {% endcall %}
+{% if run_nav %}
+<nav class="tome-nav is-run run-copies" aria-label="{{ _('Parcours des carnets à compléter') }}" data-tomes>
+  <div class="tn-side tn-side-prev">{% if run_nav.previous %}<a class="tn-link tn-prev" href="{{ run_nav.previous }}" data-tome-nav="prev"><span class="tn-txt"><span class="tn-k">{{ _("Carnet précédent") }}</span></span></a>{% else %}<span class="tn-link tn-prev is-off" aria-disabled="true"><span class="tn-txt"><span class="tn-k">{{ _("Début du parcours") }}</span></span></span>{% endif %}</div>
+  <div class="tn-mid"><a class="tn-home" href="{{ run_nav.source }}">{{ run_nav.label }}</a><span class="tn-pos"><b>{{ _("Carnet %(i)s sur %(n)s", i=run_nav.index, n=run_nav.total) }}</b></span><progress class="tn-bar" max="{{ run_nav.total or 1 }}" value="{{ run_nav.index }}" aria-label="{{ _('Position dans le parcours') }}">{{ run_nav.index }} / {{ run_nav.total }}</progress></div>
+  <div class="tn-side tn-side-next">{% if run_nav.next %}<a class="tn-link tn-next" href="{{ run_nav.next }}" data-tome-nav="next"><span class="tn-txt"><span class="tn-k">{{ _("Compléter le suivant") }}</span></span></a>{% else %}<a class="tn-link tn-next" href="{{ run_nav.source }}"><span class="tn-txt"><span class="tn-k">{{ _("Terminer le parcours") }}</span></span></a>{% endif %}</div>
+</nav>
+{% endif %}
+{# Lot L11-O : la carte du livre, la comparaison prêt / retour, puis le livre en 3D et la déclaration (maquette validée). #}
+<section class="card mb-s b3-card" aria-labelledby="carnet-livre-titre">
+  <div class="card-b b3-card-b">
+    <div class="b3-card-cover">{% if card.thumbnail %}<img class="cover-img" src="{{ card.thumbnail }}" alt="" width="80" height="120" loading="lazy" decoding="async">{% else %}<span class="cover cv-{{ card.color }}" aria-hidden="true"><span class="nu">{{ card.volume }}</span></span>{% endif %}</div>
+    <div class="min0 b3-card-txt">
+      <h2 class="m0" id="carnet-livre-titre">{{ card.title }}</h2>
+      {% if card.authors %}<p class="m0">{{ card.authors }}</p>{% endif %}
+      {% if card.publisher or card.year %}<p class="m0 small muted">{{ [card.publisher, card.year] | select | join(" · ") }}</p>{% endif %}
+      <p class="m0 small muted">{% if card.isbn %}{{ _("ISBN") }} <span class="mono">{{ card.isbn }}</span> · {% endif %}{{ _("Code") }} <span class="mono">{{ card.barcode }}</span></p>
+      <p class="m0 row gap-xs wrap"><b>{{ _("État actuel") }} :</b> {% if state.reference %}{{ badge(state.reference.overall_label, state.reference.overall_badge) }}{% else %}{{ badge(_("Jamais constaté"), "info") }}{% endif %}{% if state.reference and present %}<span class="small muted">{{ ngettext("%(num)d anomalie connue", "%(num)d anomalies connues", present | length) }}</span>{% endif %}</p>
+    </div>
+    {% if can_record %}
+    <div class="b3-card-act">
+      {% if state.reference %}
+      <form method="post" action="/exemplaires/{{ state.copy_id }}/etat/inchange" data-b3-confirm="{{ _('Vous avez examiné ce livre et rien n’a changé depuis le dernier constat ? Un contrôle validé sera enregistré à votre nom.') }}"><input type="hidden" name="_csrf" value="{{ csrf_token }}">{% if retour %}<input type="hidden" name="retour" value="{{ retour }}">{% endif %}{{ button(_("État vérifié, inchangé"), "s", "check", type="submit") }}</form>
+      {% endif %}
+      <a class="btn btn-p" href="#declarer" data-b3-goto>{{ icon("plus", 16) }}<span>{{ _("Ajouter une anomalie") }}</span></a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card mb-s" aria-labelledby="carnet-comparaison">
+  <div class="card-b stack">
+    <div class="row between gap-s wrap"><h2 class="m0" id="carnet-comparaison">{{ _("Comparaison des états") }}</h2><a class="small" href="#carnet-histoire">{{ _("Historique complet") }}</a></div>
+    {% if loans %}
+    <div class="b3-cmp">
+      <div class="b3-cmp-box"><span class="small muted">{{ _("État au prêt") }}</span>{% if loans.departure %}<b>{{ badge(loans.departure.overall_label, loans.departure.overall_badge) }}</b>{% else %}<b>{{ _("Départ sans constat") }}</b>{% endif %}</div>
+      <span class="b3-cmp-arrow" aria-hidden="true">→</span>
+      <div class="b3-cmp-box{% if loans.news %} is-news{% endif %}"><span class="small muted">{{ _("État au retour") }}</span><b>{{ loans.back_label }}</b></div>
+    </div>
+    <p class="small muted m0">{{ _("Dernière mise à jour : prêt n° {n}").format(n=loans.loan_id) }}{% if loans.reader %} · {{ loans.reader }}{% endif %}{% if loans.updated_at %} · {{ loans.updated_at | datetime_short }}{% endif %}</p>
+    {% else %}
+    <p class="m0 muted">{{ _("Aucun prêt dont l’état a été constaté : la comparaison apparaîtra au premier départ ou retour contrôlé.") }}</p>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card mb-s" aria-labelledby="{{ 'carnet-dz-titre' if can_record else 'carnet-3d-titre' }}">
+  <div class="card-b">
+    {% if can_record %}
+    <h2 class="sr" id="carnet-dz-titre">{{ _("Le livre et ses anomalies") }}</h2>
+    {% include "condition/fragments/declare.html" %}
+    {% else %}
+    <h2 class="m0 mb-xs" id="carnet-3d-titre">{{ _("Le livre et ses anomalies") }}</h2>
+    {{ book3d(decl) }}
+    {% endif %}
+  </div>
+</section>
+
+<section class="card mb-s carnet-fill" aria-labelledby="carnet-remplissage">
+  <div class="card-b stack">
+    <div class="row between gap-s">
+      <h2 class="m0" id="carnet-remplissage">{{ _("Complétude du carnet") }} <span class="num">{{ carnet.percent }} %</span></h2>
+      {{ carnet_badge(carnet) }}
+    </div>
+    <p class="small muted m0">{{ _("Ce qui est renseigné dans le carnet de cet exemplaire, pas son état physique : un livre abîmé bien constaté est à 100 %%, un livre neuf jamais contrôlé à 0 %%.") }}{% if carnet.stale_text %} {{ carnet.stale_text }}.{% endif %}</p>
+    <ol class="carnet-steps">
+      {% for step in carnet.steps %}
+      <li class="cs-{{ step.state }}"><span class="cs-i" aria-hidden="true">{% if step.state == "done" %}✓{% elif step.state == "na" %}–{% elif step.state == "partial" %}½{% else %}○{% endif %}</span><span><b>{{ step.label }}</b> <span class="faint small">· {{ {"done": _("fait"), "partial": _("en partie"), "missing": _("à faire"), "na": _("sans objet")}[step.state] }}</span><br><span class="small muted">{{ step.hint }}</span></span></li>
+      {% endfor %}
+    </ol>
+    {% if can_record and (not carnet.is_complete or carnet.is_stale) %}
+    <form method="post" action="/exemplaires/{{ state.copy_id }}/etat/constat" class="row gap-xs">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <input type="hidden" name="type" value="{{ 'initial' if carnet.status in ('never', 'draft') else 'inspection' }}">
+      {{ button(_("Compléter le carnet"), "p", "eye", type="submit") }}
+    </form>
+    {% endif %}
+  </div>
+</section>
 {% if state.inspection %}{{ alert(_("Le dernier constat demande une inspection (anomalie sanitaire, réserve au retour ou doute signalé)."), "late") }}{% endif %}
 <div class="grid g2">
   <section class="card" aria-labelledby="carnet-etat"><div class="card-b stack">
-    <h2 class="m0" id="carnet-etat">{{ _("État actuel") }}</h2>
+    <h2 class="m0" id="carnet-etat">{{ _("Constats et réparations") }}</h2>
     {% if state.reference %}
     <p class="m0 row gap-s">{{ badge(state.reference.overall_label, state.reference.overall_badge) }}<span class="small muted">{{ _("constaté le {d}").format(d=state.reference.observed_at | datetime_short) }}</span></p>
     {% if state.last and state.last.id != state.reference.id %}<p class="small m0">{{ _("Dernier constat ({k}, le {d}) : l’état n’y a pas été regardé.").format(k=state.last.kind_label, d=state.last.observed_at | datetime_short) }}</p>{% endif %}
@@ -36,7 +118,6 @@
   </div></section>
   <section class="card" aria-labelledby="carnet-livre"><div class="card-b stack">
     <h2 class="m0" id="carnet-livre">{{ _("Anomalies présentes") }}</h2>
-    {{ draw(book, _("Vues du livre")) }}
     {% if present %}
     <ul class="plain-list cond-list">{% for item in present %}<li class="cond-item" data-zone="{{ item.zone }}"><span class="cond-num" aria-hidden="true">{{ item.number }}</span><div class="min0">{{ finding_text(item) }}{{ photos(item.photos, _("Photo de l’anomalie n° {n}").format(n=item.number)) }}</div></li>{% endfor %}</ul>
     {% else %}<p class="muted m0">{{ _("Aucune anomalie connue.") }}</p>{% endif %}

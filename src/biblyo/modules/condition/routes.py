@@ -19,6 +19,7 @@ from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from typing import Annotated, Any
+from urllib.parse import parse_qs, quote, urlsplit
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
@@ -27,10 +28,11 @@ from starlette.datastructures import FormData, UploadFile
 from starlette.exceptions import HTTPException
 
 from biblyo.core import flash
+from biblyo.core.back import safe_return
 from biblyo.core.clock import now_iso
 from biblyo.core.errors import BusinessError, FormErrors, PermissionDenied
 from biblyo.core.i18n import _
-from biblyo.core.media import MAX_UPLOAD_BYTES, resolve_media_path
+from biblyo.core.media import MAX_UPLOAD_BYTES, check_image, resolve_media_path
 from biblyo.core.permissions import require
 from biblyo.core.security.sessions import AuthContext
 from biblyo.modules.catalogue.rules import COPY_STATUSES
@@ -40,7 +42,7 @@ from biblyo.modules.circulation.models import Loan
 from biblyo.modules.circulation.service import LoanRefused
 from biblyo.modules.holdings import service as holdings
 
-from . import care, catalog, illustration, service, views
+from . import care, carnet, catalog, illustration, scene, service, views
 from .models import ConditionPhoto, ConditionReport
 
 router = APIRouter()
@@ -50,7 +52,6 @@ CanRecord = Annotated[AuthContext, require(catalog.RECORD)]
 CanCorrect = Annotated[AuthContext, require(catalog.CORRECT)]
 CanManage = Annotated[AuthContext, require(catalog.MANAGE)]
 EDITOR = "condition/fragments/editor.html"
-PANEL = "condition/fragments/panel.html"
 RETURN_PANEL = "condition/fragments/return_panel.html"
 VOCABULARY: dict[str, Any] = {
     "catalog_changes": catalog.CHANGES,
@@ -126,31 +127,304 @@ def _book(marks: list[illustration.Mark], *, interactive: bool, prefix: str, foc
     }  # fmt: skip
 
 
-@router.get("/exemplaires/{copy_id}/etat", include_in_schema=False)
-def copy_page(request: Request, copy_id: int, auth: CanView) -> HTMLResponse:
+# --- Déclaration en quatre étapes sur le livre en 3D (lot L11-O) ------------------------------------------------------
+def _back(request: Request, form: FormData | None = None) -> str:
+    """La liste d'où l'on vient (« Tous les exemplaires », une sélection…), gardée du carnet au constat et à sa
+    validation : dans le formulaire, l'adresse, ou la page d'où htmx envoie la demande."""
+    value = form.get("retour") if form is not None else None
+    if not isinstance(value, str) or not value:
+        value = request.query_params.get("retour", "")
+    if not value:
+        current = urlsplit(request.headers.get("HX-Current-URL", ""))
+        value = (parse_qs(current.query).get("retour") or [""])[0]
+    return safe_return(value)
+
+
+def _with_back(path: str, back: str) -> str:
+    if not back:
+        return path
+    base, _sep, anchor = path.partition("#")
+    joined = f"{base}{'&' if '?' in base else '?'}retour={quote(back, safe='')}"
+    return f"{joined}#{anchor}" if anchor else joined
+
+
+def _many(form: FormData, name: str, limit: int, count: int) -> list[str]:
+    found = [value.strip()[:limit] for value in form.getlist(name) if isinstance(value, str) and value.strip()]
+    return list(dict.fromkeys(found))[:count]
+
+
+def _raw(form: FormData, name: str, limit: int) -> str:
+    """Une saisie gardée entière (jusqu'à `limit`) : une liste de pages coupée en silence changerait de sens."""
+    value = form.get(name)
+    return value.strip()[:limit] if isinstance(value, str) else ""
+
+
+def _posted(form: FormData | None) -> dict[str, Any]:
+    """La déclaration telle que saisie : pour l'enregistrer, et pour la rendre intacte si elle est refusée. Chaque
+    anomalie cochée a ses propres champs (`gravite_<code>`, `suite_<code>`, `pages_<code>`, `commentaire_<code>`,
+    `zones_<code>`) ; à défaut, les valeurs communes de l'envoi (`gravite`, `suite`, `commentaire`) s'appliquent."""
+    if form is None:
+        return {"zones": [], "anomalies": [], "items": {}, "positions": {}, "action": ""}
+    zones = _many(form, "zones", 40, 80)
+    defects = _many(form, "anomalies", 60, 60)
+    shared = {
+        "gravite": _text(form, "gravite", 20) or "minor",
+        "suite": _text(form, "suite", 20),
+        "commentaire": _text(form, "commentaire", service.MAX_COMMENT),
+    }
+    items: dict[str, dict[str, Any]] = {}
+    for code in defects:
+        listed = f"zones_{code}_liste" in form  # la carte de l'anomalie montrait ses parties : elles font foi
+        items[code] = {
+            "zones": _many(form, f"zones_{code}", 40, 80) if listed else None,
+            "pages": _raw(form, f"pages_{code}", 2000),
+            "gravite": _text(form, f"gravite_{code}", 20) or shared["gravite"],
+            "suite": _text(form, f"suite_{code}", 20) if f"suite_{code}" in form else shared["suite"],
+            "commentaire": (
+                _text(form, f"commentaire_{code}", service.MAX_COMMENT)
+                if f"commentaire_{code}" in form
+                else shared["commentaire"]
+            ),
+        }
+    positions = {zone: _text(form, f"position_{zone}", 20) for zone in zones}
+    return {
+        "zones": zones,
+        "anomalies": defects,
+        "items": items,
+        "positions": {zone: value for zone, value in positions.items() if value},
+        "action": _text(form, "action", 20),
+    }
+
+
+def _declaration(posted: dict[str, Any]) -> service.DeclarationInput:
+    items = tuple(
+        service.DeclarationItem(
+            code,
+            tuple(values["zones"]) if values["zones"] is not None else None,
+            values["pages"],
+            values["gravite"],
+            values["suite"],
+            values["commentaire"],
+        )
+        for code, values in posted["items"].items()
+    )
+    return service.DeclarationInput(tuple(posted["zones"]), items, dict(posted["positions"]))
+
+
+def _photos(form: FormData, posted: dict[str, Any]) -> tuple[dict[int, bytes], dict[str, str]]:
+    """Les photos des anomalies (`photo_<code>`), contrôlées avant toute écriture : une photo refusée refuse l'envoi
+    entier, rien n'est enregistré à moitié."""
+    found: dict[int, bytes] = {}
+    errors: dict[str, str] = {}
+    for index, code in enumerate(posted["items"]):
+        upload = form.get(f"photo_{code}")
+        if not isinstance(upload, UploadFile) or not upload.filename:
+            continue
+        data = upload.file.read(MAX_UPLOAD_BYTES + 1)
+        try:
+            check_image(data)
+        except BusinessError as error:
+            errors[f"photo_{code}"] = error.message
+            continue
+        found[index] = data
+    if len(found) > service.MAX_PHOTOS:
+        errors["photos"] = _("Douze photos au plus par constat.")
+    return found, errors
+
+
+def _legend() -> list[tuple[Any, str]]:
+    return [
+        (illustration.legend_svg(code), str(label))
+        for code, label in (
+            ("existing", _("déjà connue")),
+            ("new", _("nouvelle")),
+            ("worsened", _("aggravée")),
+            ("improved", _("atténuée")),
+        )
+    ]
+
+
+def _readonly_book(card: scene.BookCard, findings: tuple[views.FindingView, ...], prefix: str) -> dict[str, Any]:
+    """Le livre en 3D en lecture (repères des anomalies, vues 2D, liste) : retour au comptoir, consultation."""
+    marks = [item.mark() for item in findings if not item.closed]
+    return {
+        "scene": scene.scene_of(card, findings, interactive=False, prefix=prefix),
+        "book": _book(marks, interactive=False, prefix=f"{prefix}-2d"),
+        "legend": _legend(),
+    }
+
+
+def _declaration_context(
+    session: Any,
+    card: scene.BookCard,
+    findings: tuple[views.FindingView, ...],
+    *,
+    editable: bool,
+    prefix: str,
+    action: str,
+    posted: dict[str, Any] | None,
+    errors: dict[str, str] | None,
+    can_propose: bool,
+    target: str = "",
+) -> dict[str, Any]:
+    """Le livre en 3D, ses vues 2D, la liste des parties et le formulaire en quatre étapes, prêts pour le gabarit.
+    `target` : l'éditeur que htmx remplace après l'envoi (page d'un constat, fenêtres) ; vide : formulaire classique."""
+    frequent, others = scene.defect_choices(service.defect_types(session))
+    by_code = {item.code: item for item in frequent} | {item.code: item for _f, items in others for item in items}
+    marks = [item.mark() for item in findings if not item.closed]
+    posted = posted or _posted(None)
+    labels = {zone.code: str(zone.label) for zone in catalog.ZONES}
+    chosen = [code for code in posted["zones"] if code in labels]
+    cards = []
+    for code in posted["anomalies"]:  # une carte par anomalie cochée, dans l'ordre où elles l'ont été
+        item = by_code.get(code)
+        if item is None:
+            continue
+        values = posted["items"].get(code) or {"zones": None, "pages": "", "gravite": "minor", "suite": "",
+                                                "commentaire": ""}  # fmt: skip
+        kept = values["zones"]
+        zones = [
+            (zone, labels[zone], kept is None or zone in kept)
+            for zone in chosen
+            if item.family in catalog.ZONES_BY_CODE[zone].families
+        ]
+        cards.append({"item": item, "key": code.replace(".", "-"), "saisie": values, "zones": zones})
+    return {
+        "target": target,
+        "cards": cards,
+        "action": action,
+        "scene": scene.scene_of(card, findings, interactive=editable, prefix=prefix),
+        "book": _book(marks, interactive=editable, prefix=f"{prefix}-2d"),
+        "groups": scene.zone_groups(),
+        "sets": [(code, str(catalog.ZONES_BY_CODE[code].label)) for code in catalog.GROUP_ORDER],
+        "zone_labels": {zone.code: str(zone.label) for zone in catalog.ZONES},
+        "frequent": frequent,
+        "others": others,
+        "severities": catalog.SEVERITIES,
+        "follow_ups": catalog.FOLLOW_UPS,
+        "families": {code: str(label) for code, label in catalog.FAMILIES.items()},
+        "posted": posted,
+        "others_open": any(item.code in posted["anomalies"] for _family, items in others for item in items),
+        # « constat » (brouillon validé entre-temps…) est dit en tête de l'éditeur : pas deux fois
+        "errors": {key: value for key, value in (errors or {}).items() if key != "constat"},
+        "editable": editable,
+        "can_propose": can_propose,
+        "legend": _legend(),
+    }
+
+
+def _copy_context(
+    request: Request,
+    auth: AuthContext,
+    copy_id: int,
+    *,
+    posted: dict[str, Any] | None = None,
+    errors: dict[str, str] | None = None,
+) -> dict[str, Any]:
     with request.app.state.database.session() as session:
         state = views.copy_condition(session, copy_id, readers=auth.can(catalog.READER), user_id=auth.user_id)
-        if state is None:
+        card = scene.book_card(session, copy_id)
+        if state is None or card is None:
             raise HTTPException(status_code=404)
         lent = session.scalar(select(Loan.id).where(Loan.copy_id == copy_id).limit(1)) is not None
         health = care.healths(session, [copy_id])[copy_id]
         decisions = care.decisions_of(session, copy_id)
-    present = tuple(item.as_known() for item in state.active)
-    marks = [item.mark() for item in present]
-    context = {
+        filling = carnet.carnets(session, [copy_id])[copy_id]
+        run_nav = _run_nav(session, request.query_params.get("parcours", ""), copy_id, auth.user_id)
+        loans = scene.loan_states(session, copy_id, readers=auth.can(catalog.READER))
+        present = tuple(item.as_known() for item in state.active)
+        can_record = auth.can(catalog.RECORD)
+        declaration = _declaration_context(
+            session,
+            card,
+            present,
+            editable=can_record,
+            prefix="carnet",
+            action=f"/exemplaires/{copy_id}/etat/declarer",
+            posted=posted,
+            errors=errors,
+            can_propose=False,
+        )
+    return {
         "state": state,
+        "card": card,
+        "loans": loans,
+        "decl": declaration,
+        "retour": safe_return(request.query_params.get("retour")),
+        "carnet": filling,
         "health": health,
         "decisions": decisions,
         "care_actions": list(care.ACTIONS.items()),
-        "book": _book(marks, interactive=False, prefix="carnet"),
         "present": present,
         "has_loans": lent,
-        "can_record": auth.can(catalog.RECORD),
+        "can_record": can_record,
         "can_correct": auth.can(catalog.CORRECT),
         "can_repair": auth.can("holdings.edit") and state.status in ("available", "in_processing"),
         "status_label": COPY_STATUSES.get(state.status, state.status),
+        "run_nav": run_nav,
     }
-    return _render(request, "condition/pages/copy.html", context)
+
+
+@router.get("/exemplaires/{copy_id}/etat", include_in_schema=False)
+def copy_page(request: Request, copy_id: int, auth: CanView) -> HTMLResponse:
+    return _render(request, "condition/pages/copy.html", _copy_context(request, auth, copy_id))
+
+
+@router.post("/exemplaires/{copy_id}/etat/declarer", include_in_schema=False)
+def declare_from_copy(request: Request, copy_id: int, auth: CanRecord, form: Form) -> Response:
+    """« Enregistrer » depuis le carnet : les anomalies (chacune avec sa gravité, sa suite, ses pages, sa note, sa
+    photo) rejoignent le brouillon de cette personne (ou un nouveau), qui s'ouvre pour être vérifié puis validé. Rien
+    n'est validé d'office ; un envoi refusé n'écrit rien et revient intact."""
+    posted = _posted(form)
+    if posted["action"] == "preciser":  # sans JavaScript : les cartes des anomalies cochées, sans rien écrire
+        return _render(request, "condition/pages/copy.html", _copy_context(request, auth, copy_id, posted=posted))
+    photos, refused = _photos(form, posted)
+    if refused:
+        context = _copy_context(request, auth, copy_id, posted=posted, errors=refused)
+        return _render(request, "condition/pages/copy.html", context, 400)
+    with request.app.state.database.session() as session:
+        kind = "inspection" if service.last_assessed(session, copy_id) is not None else "initial"
+    database = request.app.state.database
+    try:
+        report_id, plan = service.declare_on_copy(database, copy_id, _declaration(posted), actor_of(auth), kind=kind)
+    except FormErrors as error:
+        context = _copy_context(request, auth, copy_id, posted=posted, errors=error.fields)
+        return _render(request, "condition/pages/copy.html", context, 400)
+    except BusinessError as error:
+        return _render(request, "condition/pages/message.html", {"message": error.message, "copy_id": copy_id}, 409)
+    missed = service.declaration_photos(database, _media(request), report_id, plan, photos, actor_of(auth))
+    target = _with_back(f"/etat/constats/{report_id}#anomalies-{report_id}", _back(request, form))
+    return _go(request, target, "condition_declared_photos" if missed else "condition_declared")
+
+
+@router.post("/exemplaires/{copy_id}/etat/inchange", include_in_schema=False)
+def unchanged(request: Request, copy_id: int, auth: CanRecord, form: Form) -> Response:
+    """« État vérifié, inchangé » : la personne a examiné le livre ; un contrôle validé reprend les anomalies
+    connues."""
+    try:
+        service.record_unchanged(request.app.state.database, copy_id, actor_of(auth))
+    except BusinessError as error:
+        return _render(request, "condition/pages/message.html", {"message": error.message, "copy_id": copy_id}, 409)
+    return _go(request, _with_back(f"/exemplaires/{copy_id}/etat", _back(request, form)), "condition_unchanged")
+
+
+def _run_nav(session: Any, public_id: str, copy_id: int, user_id: int | None) -> dict[str, Any] | None:
+    """Les carnets d'une sélection, l'un après l'autre (complément L11-K4) : « Compléter le suivant »."""
+    from biblyo.modules.catalogue import runs
+
+    run = runs.load(session, public_id, user_id) if public_id else None
+    if run is None or run.entity != "copy":
+        return None
+    nav = runs.navigation(run, copy_id)
+    href = "/exemplaires/{}/etat?parcours=" + public_id
+    return {
+        "label": run.label,
+        "index": nav.index,
+        "total": nav.total,
+        "previous": href.format(nav.previous) if nav.previous else "",
+        "next": href.format(nav.next) if nav.next else "",
+        "source": run.source or "/catalogue/exemplaires",
+    }
 
 
 @router.post("/exemplaires/{copy_id}/etat/entretien", include_in_schema=False)
@@ -217,7 +491,12 @@ def _editor_context(
     position: str = "",
     errors: dict[str, str] | None = None,
     context_mode: str = "",
+    posted: dict[str, Any] | None = None,
+    notice: str = "",
 ) -> dict[str, Any]:
+    """Le seul éditeur de constat (lot L11-O, harmonisé) : page entière, fenêtre du comptoir et des retours. `zone` et
+    `position` (ajout d'une anomalie à l'unité, sans écran) ne servent plus qu'à garder l'ancien contrat."""
+    del zone, position
     with request.app.state.database.session() as session:
         report = session.get(ConditionReport, report_id)
         if report is None:
@@ -226,31 +505,30 @@ def _editor_context(
         assert current is not None
         reference, reference_kind = _reference(session, report)
         state = views.copy_condition(session, report.copy_id, with_timeline=False)
-        types = service.defect_types(session)
         mode = service.check_mode(session, catalog.SETTING_RETURN)
         active_holds = service.holds(session, report_id=report_id)
-    editable = current.draft and (report.author_id in (None, auth.user_id) or auth.can(catalog.CORRECT))
-    zone_info = catalog.ZONES_BY_CODE.get(zone)
-    families = zone_info.families if zone_info else ()
-    grouped: dict[str, list[Any]] = {}
-    for item in types:
-        if not families or item.family in families:
-            grouped.setdefault(item.family, []).append(item)
-    marks = [item.mark() for item in current.active]
+        editable = current.draft and (report.author_id in (None, auth.user_id) or auth.can(catalog.CORRECT))
+        card = scene.book_card(session, report.copy_id)
+        if card is None:
+            raise HTTPException(status_code=404)
+        declaration = _declaration_context(
+            session,
+            card,
+            current.findings,
+            editable=editable,
+            prefix=f"c{report_id}",
+            action=f"/etat/constats/{report_id}/declarations",
+            posted=posted,
+            errors=errors if posted is not None else None,  # seulement les erreurs de la déclaration elle-même
+            can_propose=auth.can(catalog.PROPOSE),
+            target=f"#cond-editeur-{report_id}",
+        )
     return {
         "report": current,
         "state": state,
         "reference": reference,
         "comparison": views.compare(reference, reference_kind, current),
         "editable": editable,
-        "book": _book(
-            marks, interactive=editable, prefix=f"c{report_id}", focus=illustration.view_of_zone(zone) if zone else ""
-        ),
-        "zone": zone_info,
-        "position": position if zone_info and position in zone_info.positions else "",
-        "defects": [(code, str(catalog.FAMILIES[code]), grouped[code]) for code in catalog.FAMILIES if code in grouped],
-        "zones": catalog.ZONES,
-        "views_labels": catalog.VIEWS,
         "errors": errors or {},
         "mode": context_mode or ("pret" if report.kind == "departure" else "retour" if report.kind == "return" else ""),
         "return_required": mode == "required",
@@ -258,6 +536,10 @@ def _editor_context(
         "can_repair": auth.can("holdings.edit"),
         "can_propose": auth.can(catalog.PROPOSE),
         "holds": active_holds,
+        "decl": declaration,
+        "card": card,
+        "notice": notice,
+        "retour": _back(request),
         **VOCABULARY,
     }
 
@@ -285,14 +567,6 @@ def _edit(
     return _editor(request, auth, report_id, **extra)
 
 
-@router.post("/etat/constats/{report_id}/zone", include_in_schema=False)
-def zone_panel(request: Request, report_id: int, auth: CanRecord, form: Form) -> HTMLResponse:
-    context = _editor_context(
-        request, auth, report_id, zone=_text(form, "zone", 40), position=_text(form, "position", 20)
-    )
-    return _render(request, PANEL, context)
-
-
 @router.post("/etat/constats/{report_id}/anomalies", include_in_schema=False)
 def add_finding(request: Request, report_id: int, auth: CanRecord, form: Form) -> HTMLResponse:
     data = service.FindingInput(
@@ -311,6 +585,62 @@ def add_finding(request: Request, report_id: int, auth: CanRecord, form: Form) -
         lambda: service.add_finding(database, report_id, data, actor_of(auth)),
         zone=data.zone,
         position=data.position,
+    )
+
+
+@router.post("/etat/constats/{report_id}/declarations", include_in_schema=False)
+def declare(request: Request, report_id: int, auth: CanRecord, form: Form) -> Response:
+    """La déclaration dans un brouillon (page entière, fenêtre du comptoir ou des retours) : chaque anomalie, avec sa
+    gravité, sa suite, ses pages, sa note et sa photo, sur chaque partie choisie qu'elle concerne. Refusée en entier,
+    elle revient intacte avec ses erreurs ; rien n'est validé d'office. Avec htmx, l'éditeur revient à sa place."""
+    posted = _posted(form)
+    database = request.app.state.database
+    if posted["action"] == "preciser":
+        return _editor(request, auth, report_id, posted=posted)
+    data = _declaration(posted)
+    if posted["action"] == "remarque":
+        if not auth.can(catalog.PROPOSE):
+            raise PermissionDenied
+        family = _text(form, "remarque_famille", 20)
+        zones = [catalog.ZONES_BY_CODE[code] for code in data.zones if code in catalog.ZONES_BY_CODE]
+        if not any(family in zone.families for zone in zones):
+            # Vérifié avant de proposer : une remarque qui ne se poserait nulle part n'entre pas dans le référentiel
+            refusal = _("Choisissez d’abord une partie du livre que cette famille concerne.")
+            if family not in catalog.FAMILIES:
+                refusal = _("Choisissez la famille dans la liste.")
+            return _editor(request, auth, report_id, 400, errors={"remarque": refusal}, posted=posted)
+        try:
+            code = service.propose_defect(database, family, _text(form, "remarque_libelle", 80), actor_of(auth))
+        except FormErrors as error:
+            fields = {"remarque": next(iter(error.fields.values()), "")}
+            return _editor(request, auth, report_id, 400, errors=fields, posted=posted)
+        remark = service.DeclarationItem(code, None, "", _text(form, "remarque_gravite", 20) or "minor")
+        data = service.DeclarationInput(data.zones, (remark,), data.positions)
+        photos: dict[int, bytes] = {}
+    else:
+        photos, refused = _photos(form, posted)
+        if refused:
+            return _editor(request, auth, report_id, 400, errors=refused, posted=posted)
+    try:
+        plan = service.declare(database, report_id, data, actor_of(auth))
+    except FormErrors as error:
+        return _editor(request, auth, report_id, 400, errors=error.fields, posted=posted)
+    except BusinessError as error:
+        return _editor(request, auth, report_id, 409, errors={"constat": error.message}, posted=posted)
+    missed = service.declaration_photos(database, _media(request), report_id, plan, photos, actor_of(auth))
+    if _hx(request):
+        count = len(plan.findings)
+        notice = _added_notice(count) + (" " + " ".join(dict.fromkeys(missed)) if missed else "")
+        return _editor(request, auth, report_id, notice=notice)
+    target = _with_back(f"/etat/constats/{report_id}#anomalies-{report_id}", _back(request, form))
+    return _go(request, target, "condition_declared_photos" if missed else "condition_declared")
+
+
+def _added_notice(count: int) -> str:
+    if count == 1:
+        return str(_("1 anomalie ajoutée au constat en cours. Vérifiez-la ci-dessous avant de valider."))
+    return str(_("{n} anomalies ajoutées au constat en cours. Vérifiez-les ci-dessous avant de valider.")).format(
+        n=count
     )
 
 
@@ -431,7 +761,7 @@ def photo_file(request: Request, photo_id: int, auth: CanView) -> Response:
 
 
 @router.post("/etat/constats/{report_id}/valider", include_in_schema=False)
-def validate(request: Request, report_id: int, auth: CanRecord) -> Response:
+def validate(request: Request, report_id: int, auth: CanRecord, form: Form) -> Response:
     with request.app.state.database.session() as session:
         report = session.get(ConditionReport, report_id)
         if report is None:
@@ -449,7 +779,7 @@ def validate(request: Request, report_id: int, auth: CanRecord) -> Response:
         service.validate(request.app.state.database, report_id, actor_of(auth))
     except BusinessError as error:
         return _editor(request, auth, report_id, 409, errors={"constat": error.message})
-    return _go(request, f"/exemplaires/{copy_id}/etat", "condition_validated")
+    return _go(request, _with_back(f"/exemplaires/{copy_id}/etat", _back(request, form)), "condition_validated")
 
 
 @router.post("/etat/constats/{report_id}/abandonner", include_in_schema=False)
@@ -536,8 +866,8 @@ def _return_context(
         recorded = service.return_of(session, loan.id) if loan is not None else None
         result = views.report_view(session, recorded.id, readers=auth.can(catalog.READER)) if recorded else None
         required = service.check_mode(session, catalog.SETTING_RETURN) == "required"
+        card = scene.book_card(session, copy_id)
     known = tuple(item.as_known() for item in reference.active) if reference else ()
-    marks = [item.mark() for item in known]
     return {
         "copy_id": copy_id,
         "state": state,
@@ -548,7 +878,7 @@ def _return_context(
         "comparison": views.compare(reference, kind, None),
         "undocumented": loan is not None and departure is None,
         "known": known,
-        "book": _book(marks, interactive=False, prefix=f"r{copy_id}"),
+        "book3d": _readonly_book(card, known, f"r{copy_id}") if card is not None else None,
         "recorded": result,
         "required": required,
         "message": message,

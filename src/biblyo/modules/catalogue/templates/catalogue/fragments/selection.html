@@ -1,0 +1,54 @@
+{% from "components/icons.html" import icon %}
+{#- Sélection multiple (complément L11-K1). Une case par carte et par ligne ; une barre d'actions fixée en bas du
+    contenu, qui ne masque jamais la navigation. « Les éléments cochés » et « tous les résultats du filtre » sont deux
+    modes distincts, dits comme tels. Sans script : les cases de la page et chaque bouton fonctionnent. -#}
+
+{% macro select_box(item_id, title, form_id="selection-lot") %}
+<label class="selck"><input type="checkbox" name="ids" value="{{ item_id }}" form="{{ form_id }}" data-sel><span class="sr">{{ _("Sélectionner « %(t)s »", t=title) }}</span></label>
+{%- endmacro %}
+
+{% macro _common(total, shown, criteria_qs, source, noun_one, noun_many) %}
+  <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+  <input type="hidden" name="source" value="{{ source }}">
+  <input type="hidden" name="criteres" value="{{ criteria_qs }}">
+  <p class="selbar-count" aria-live="polite" data-sel-count>{{ _("Sélection multiple : cochez des éléments, ou choisissez tous les résultats du filtre.") }}</p>
+  <div class="selbar-scope" role="group" aria-label="{{ _('Portée de la sélection') }}">
+    <button type="button" class="btn btn-g btn-sm" data-sel-page data-js hidden data-on="{{ _('Cocher les %(n)s de cette page', n=shown) }}" data-off="{{ _('Décocher cette page') }}" aria-pressed="false">{{ _("Cocher les %(n)s de cette page", n=shown) }}</button>
+    <button type="submit" class="btn btn-g btn-sm" name="tous" value="1" data-sel-all aria-pressed="false">{{ ngettext("Le résultat du filtre", "Les %(num)d résultats du filtre (toutes les pages)", total) }}</button>
+    <button type="button" class="btn btn-g btn-sm" data-sel-clear data-js hidden>{{ _("Annuler la sélection") }}</button>
+  </div>
+{%- endmacro %}
+
+{% macro works_bar(total, shown, criteria_qs, source) %}
+<form id="selection-lot" class="selbar" method="post" action="/catalogue/lot" data-selbar data-page="works" data-total="{{ total }}" data-criteria="{{ criteria_qs }}" aria-label="{{ _('Sélection multiple de notices') }}"
+  data-msg-none="{{ _('Sélection multiple : cochez des notices, ou choisissez tous les résultats du filtre.') }}"
+  data-msg-one="{{ _('✓ 1 notice sélectionnée') }}"
+  data-msg-some="{{ _('✓ %%(n)s notices sélectionnées') }}"
+  data-msg-some-pages="{{ _('✓ %%(n)s notices sélectionnées, dont %%(m)s sur cette page') }}"
+  data-msg-all="{{ _('✓ Les %%(t)s notices du filtre sont sélectionnées (toutes les pages)') }}">
+  {{ _common(total, shown, criteria_qs, source, _("notice"), _("notices")) }}
+  <div class="selbar-acts" role="group" aria-label="{{ _('Actions sur la sélection') }}">
+    <button type="submit" class="btn btn-p btn-sm" data-sel-needs>{{ icon("edit", 14) }}<span>{{ _("Modifier en lot") }}</span></button>
+    <button type="submit" class="btn btn-s btn-sm" name="focus" value="categories" data-sel-needs>{{ _("Catégories") }}</button>
+    <button type="submit" class="btn btn-s btn-sm" name="focus" value="public" data-sel-needs>{{ _("Public") }}</button>
+    <button type="submit" class="btn btn-s btn-sm" name="action" value="completer" data-sel-needs>{{ icon("steps", 14) }}<span>{{ _("Compléter les fiches") }}</span></button>
+  </div>
+</form>
+{%- endmacro %}
+
+{% macro copies_bar(total, shown, criteria_qs, source, rights) %}
+<form id="selection-lot" class="selbar" method="post" action="/catalogue/exemplaires/lot" data-selbar data-page="copies" data-total="{{ total }}" data-criteria="{{ criteria_qs }}" aria-label="{{ _('Sélection multiple d’exemplaires') }}"
+  data-msg-none="{{ _('Sélection multiple : cochez des exemplaires, ou choisissez tous les résultats du filtre.') }}"
+  data-msg-one="{{ _('✓ 1 exemplaire sélectionné') }}"
+  data-msg-some="{{ _('✓ %%(n)s exemplaires sélectionnés') }}"
+  data-msg-some-pages="{{ _('✓ %%(n)s exemplaires sélectionnés, dont %%(m)s sur cette page') }}"
+  data-msg-all="{{ _('✓ Les %%(t)s exemplaires du filtre sont sélectionnés (toutes les pages)') }}">
+  {{ _common(total, shown, criteria_qs, source, _("exemplaire"), _("exemplaires")) }}
+  <div class="selbar-acts" role="group" aria-label="{{ _('Actions sur la sélection') }}">
+    {% if rights.get("condition.record") %}<button type="submit" class="btn btn-p btn-sm" name="action" value="entretien" data-sel-needs>{{ icon("clean", 14) }}<span>{{ _("Décision d’entretien") }}</span></button>{% endif %}
+    {% if rights.get("holdings.edit") %}<button type="submit" class="btn btn-s btn-sm" name="action" value="statut" data-sel-needs>{{ _("Statut") }}</button>
+    <button type="submit" class="btn btn-s btn-sm" name="action" value="deplacer" data-sel-needs>{{ icon("shelf", 14) }}<span>{{ _("Préparer un déplacement") }}</span></button>{% endif %}
+    {% if rights.get("condition.record") %}<button type="submit" class="btn btn-s btn-sm" name="action" value="carnets" data-sel-needs>{{ icon("steps", 14) }}<span>{{ _("Compléter les carnets") }}</span></button>{% endif %}
+  </div>
+</form>
+{%- endmacro %}

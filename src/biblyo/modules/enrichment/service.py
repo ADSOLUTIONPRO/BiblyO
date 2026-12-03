@@ -520,8 +520,9 @@ def apply(
             )
 
         summary = target.notice.summary or ""
-        keywords = list(target.notice.keywords)
-        genres = list(target.notice.genres)
+        # Les étiquettes propres seulement : celles héritées de la série restent héritées (complément L11)
+        keywords = list(target.notice.own_keywords)
+        genres = list(target.notice.own_genres)
         content_changed = False
         if "summary" in wanted:
             summary = by_field["summary"].proposed
@@ -530,12 +531,12 @@ def apply(
         if "keywords" in wanted:
             added = [k.strip() for k in by_field["keywords"].proposed.split(", ") if k.strip()]
             keywords = keywords + [k for k in added if k not in keywords]
-            changes["keywords"] = (list(target.notice.keywords), keywords, by_field["keywords"])
+            changes["keywords"] = (list(target.notice.own_keywords), keywords, by_field["keywords"])
             content_changed = True
         if "genres" in wanted:
             added = [g.strip() for g in by_field["genres"].proposed.split(", ") if g.strip()]
             genres = genres + [g for g in added if g not in genres]
-            changes["genres"] = (list(target.notice.genres), genres, by_field["genres"])
+            changes["genres"] = (list(target.notice.own_genres), genres, by_field["genres"])
             content_changed = True
         if content_changed:
             catalogue.apply_content(
@@ -544,7 +545,7 @@ def apply(
                 catalogue.ContentInput(
                     summary=summary,
                     notes=target.notice.notes or "",
-                    categories=", ".join(target.notice.categories),
+                    categories=", ".join(target.notice.own_categories),
                     genres=", ".join(genres),
                     keywords=", ".join(keywords),
                 ),
@@ -862,10 +863,10 @@ def revert(
                 catalogue.ContentInput(
                     summary=restorable["summary"][0] if "summary" in restorable else (target.notice.summary or ""),
                     notes=target.notice.notes or "",
-                    categories=", ".join(target.notice.categories),
-                    genres=", ".join(restorable["genres"][0] if "genres" in restorable else target.notice.genres),
+                    categories=", ".join(target.notice.own_categories),
+                    genres=", ".join(restorable["genres"][0] if "genres" in restorable else target.notice.own_genres),
                     keywords=", ".join(
-                        restorable["keywords"][0] if "keywords" in restorable else target.notice.keywords
+                        restorable["keywords"][0] if "keywords" in restorable else target.notice.own_keywords
                     ),
                 ),
                 user_id,

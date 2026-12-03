@@ -182,6 +182,36 @@ DEFECTS: tuple[Defect, ...] = (
     Defect("sanitary.heavy_dirt", "sanitary", _("Salissure importante"), sanitary=True),
 )
 
+#: Révision 0018 (lot L11-O) : quatre types de plus, amorcés dans leur famille par la révision ; ensuite, la table fait
+#: foi, comme pour les autres. Aucun libellé existant ne change.
+DEFECTS_0018: tuple[Defect, ...] = (
+    Defect("spine.missing", "spine", _("Dos absent")),
+    Defect("pages.torn_out", "pages", _("Page arrachée")),
+    Defect("binding.torn_off", "binding", _("Reliure arrachée")),
+    Defect("cover.damaged", "cover", _("Couverture abîmée")),
+)
+#: Les anomalies proposées d'abord dans la déclaration (les plus fréquentes au Club) ; les autres, par famille.
+FREQUENT: tuple[str, ...] = (
+    "pages.tear",
+    "spine.missing",
+    "pages.detached",
+    "pages.missing",
+    "pages.torn_out",
+    "binding.torn_off",
+    "corner.dog_ear",
+    "cover.damaged",
+)
+#: Les familles dont une anomalie porte des numéros de page (« 12, 13, 47 », « 12-15 »), propres à chaque anomalie.
+PAGE_FAMILIES = frozenset({"pages"})
+#: Suite à donner, choisie à la déclaration (révision 0018). « Réparable » et « À nettoyer » deviennent, à la
+#: validation du constat, une décision d'entretien de l'exemplaire, datée et signée ; « À surveiller » reste une note
+#: de l'anomalie. Jamais déduite : une personne la choisit.
+FOLLOW_UPS: dict[str, str] = {
+    "monitor": _("À surveiller"),
+    "repair_possible": _("Réparable"),
+    "to_clean": _("À nettoyer"),
+}
+
 # --- Zones et positions -----------------------------------------------------------------------------------------------
 GRID: dict[str, str] = {
     "top_left": _("en haut à gauche"),
@@ -285,9 +315,39 @@ ZONES: tuple[Zone, ...] = (
     _zone("jacket_flap_front", _("Jaquette : rabat avant"), "annex", ("cover", "annex"), VERTICAL),
     _zone("jacket_flap_back", _("Jaquette : rabat arrière"), "annex", ("cover", "annex"), VERTICAL),
     _zone("annex_items", _("Éléments joints (poster, carte, livret, disque)"), "annex", ("annex",), WHOLE),
-    _zone("whole_book", _("Livre entier"), "annex", ("sanitary", "annex"), WHOLE),
+    _zone("whole_book", _("Livre complet"), "annex", ("sanitary", "annex", "edges"), WHOLE),
+    # Lot L11-O : des ensembles complets, choisis d'un geste. Une anomalie sur un ensemble (« Dos absent » sur le dos
+    # complet) est une seule anomalie, qui recouvre toutes ses parties.
+    _zone("cover_all", _("Couverture complète (1re et 4e)"), "front", ("cover", "corner", "sanitary"), WHOLE),
+    _zone("spine_all", _("Dos complet"), "spine", ("spine", "binding", "sanitary"), WHOLE),
+    _zone("binding_all", _("Reliure complète"), "binding", ("binding", "spine"), WHOLE),
+    _zone("edges_all", _("Toutes les tranches"), "edges", ("edges", "sanitary"), WHOLE),
+    _zone("pages_all", _("Ensemble des pages"), "open", ("pages", "binding", "sanitary"), WHOLE),
 )
 ZONES_BY_CODE: dict[str, Zone] = {zone.code: zone for zone in ZONES}
+#: Les ensembles et les parties qu'ils recouvrent : choisir « Dos complet » montre le dos et ses coiffes sur le livre.
+GROUPS: dict[str, tuple[str, ...]] = {
+    "cover_all": (
+        "front_cover", "back_cover", "front_corner_top", "front_corner_bottom", "back_corner_top",
+        "back_corner_bottom", "front_border_top", "front_border_fore", "front_border_bottom",
+    ),
+    "spine_all": ("spine", "spine_head", "spine_tail"),
+    "binding_all": ("front_hinge", "back_hinge", "text_block", "gutter"),
+    "edges_all": ("top_edge", "fore_edge", "bottom_edge"),
+    "pages_all": ("page_left", "page_right", "text_block", "gutter", "top_edge", "fore_edge", "bottom_edge"),
+}  # fmt: skip
+GROUPS["whole_book"] = tuple(zone.code for zone in ZONES if zone.code not in GROUPS and zone.code != "whole_book")
+#: L'ordre des ensembles proposés au-dessus du livre, comme dans la maquette validée.
+GROUP_ORDER: tuple[str, ...] = ("whole_book", "cover_all", "spine_all", "binding_all", "edges_all", "pages_all")
+#: Où dessiner, sur les vues 2D, le repère d'une anomalie posée sur un ensemble.
+GROUP_ANCHORS: dict[str, str] = {
+    "whole_book": "whole_book",
+    "cover_all": "front_cover",
+    "spine_all": "spine",
+    "binding_all": "text_block",
+    "edges_all": "fore_edge",
+    "pages_all": "page_right",
+}
 
 # --- Droits -----------------------------------------------------------------------------------------------------------
 VIEW = "condition.view"  # voir l'état, les constats et les photos (jamais le lecteur)

@@ -1,0 +1,132 @@
+{% extends layout %}
+{% from "components/layout.html" import page_header, kpi_tile %}
+{% from "components/buttons.html" import link_button %}
+{% from "components/feedback.html" import empty_state, alert %}
+{% from "components/icons.html" import icon %}
+{% from "catalogue/fragments/exemplaires.html" import copy_card, copies_table, facet_panel, active_chips with context %}
+{% from "catalogue/fragments/selection.html" import copies_bar with context %}
+{% set can_record = private and can("condition.record") %}
+{% set can_edit = can("catalogue.edit") %}
+{% block title %}{{ _("Tous les exemplaires") }} — biblyO{% endblock %}
+{% block content %}
+<div id="zone-exemplaires">
+{% set subtitle = ngettext("%(num)d exemplaire au fonds", "%(num)d exemplaires au fonds", result.stats.fonds) %}
+{% call page_header(_("Tous les exemplaires"), subtitle, "cat", "copies") %}
+  {{ link_button(_("Notices"), "/catalogue", "g", "book") }}
+  {{ link_button(_("Étagères"), "/emplacements", "g", "shelf", extra="hide-m") }}
+  {% if can("holdings.edit") %}{{ link_button(_("Codes-barres et étiquettes"), "/etiquettes", "g", "tag", extra="hide-m") }}{% endif %}
+{% endcall %}
+{% if message %}{{ alert(message, "late") }}{% endif %}
+
+<div class="card cat-bar">
+  <form id="f-exemplaires" class="col gap-m" method="get" action="/catalogue/exemplaires" role="search"
+        hx-get="/catalogue/exemplaires" hx-trigger="change from:#zone-exemplaires, input delay:300ms from:#ex-q, submit"
+        hx-target="#zone-exemplaires" hx-select="#zone-exemplaires" hx-swap="outerHTML" hx-sync="this:replace">
+    {% if query.view != "grid" %}<input type="hidden" name="view" value="{{ query.view }}">{% endif %}
+    {% if query.tri != "titre" %}<input type="hidden" name="tri" value="{{ query.tri }}">{% endif %}
+    {% if query.ordre != "asc" %}<input type="hidden" name="ordre" value="{{ query.ordre }}">{% endif %}
+    {% if query.oeuvre %}<input type="hidden" name="oeuvre" value="{{ query.oeuvre }}">{% endif %}
+    {% for column in query.masquer %}<input type="hidden" name="masquer" value="{{ column }}">{% endfor %}
+    <div class="row gap-s">
+      <div class="in-icon grow cat-q-wrap">
+        {{ icon("search", 17) }}
+        <input id="ex-q" class="in cat-q" type="search" name="q" value="{{ query.q }}" placeholder="{{ _('Titre, auteur, série, ISBN, code-barres, inventaire, cote…') }}" aria-label="{{ _('Rechercher un exemplaire') }}">
+      </div>
+      <div class="seg" role="group" aria-label="{{ _('Affichage') }}">
+        <a href="{{ query.url(view='grid') }}" aria-label="{{ _('Grille') }}"{% if query.view == "grid" %} aria-current="true"{% endif %}>{{ icon("grid", 15) }}<span class="hide-m">{{ _("Grille") }}</span></a>
+        <a href="{{ query.url(view='list') }}" aria-label="{{ _('Liste') }}"{% if query.view == "list" %} aria-current="true"{% endif %}>{{ icon("list", 15) }}<span class="hide-m">{{ _("Liste") }}</span></a>
+      </div>
+    </div>
+    <div class="row gap-xs" role="group" aria-label="{{ _('Filtres rapides') }}">
+      <span class="faint small">{{ _("Filtres rapides") }}</span>
+      {% for item in quick %}<a class="chip"{% if item.active %} aria-current="true"{% endif %} href="{{ item.href }}">{{ item.label }}</a>{% endfor %}
+    </div>
+    {{ facet_panel(groups, query.selection, options, open=query.selection | length > 0) }}
+    <noscript><button class="btn btn-s btn-sm" type="submit">{{ _("Filtrer") }}</button></noscript>
+  </form>
+  {% if query.oeuvre %}
+  <div class="row gap-xs"><a class="chip" aria-current="true" href="{{ query.without_work() }}">{{ _("Exemplaires de « %(title)s »", title=work_title) }} {{ icon("x", 13) }}<span class="sr">{{ _("Retirer ce filtre") }}</span></a></div>
+  {% endif %}
+  {% if query.q %}<div class="row gap-xs"><a class="chip" aria-current="true" href="{{ query.without_text() }}">{{ _("Recherche : %(q)s", q=query.q) }} {{ icon("x", 13) }}<span class="sr">{{ _("Retirer ce filtre") }}</span></a></div>{% endif %}
+  {{ active_chips(chips, query.reset()) }}
+  {% if saved %}
+  <div class="row gap-xs">
+    <span class="faint small">{{ _("Filtres enregistrés") }}</span>
+    {% for item in saved %}
+    <span class="saved"><a class="chip" href="{{ item.href }}">{{ icon("star", 13) }}{{ item.name }}</a><form method="post" action="/catalogue/exemplaires/recherches/{{ item.id }}/supprimer"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="chip" type="submit" aria-label="{{ _('Supprimer les filtres') }} {{ item.name }}">✕</button></form></span>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+{% set stats = result.stats %}
+<section class="ex-stats mb-s" aria-labelledby="ex-stats-t">
+  <h2 class="eyebrow" id="ex-stats-t">{% if stats.whole %}{{ _("Tout le fonds") }}{% else %}{{ _("Sélection filtrée") }} <span class="faint">· {{ _("sur %(n)s exemplaires au fonds", n=stats.fonds) }}</span>{% endif %}</h2>
+  <div class="kpis">
+    {{ kpi_tile(_("Exemplaires"), stats.total | number, _("correspondent aux filtres") if not stats.whole else _("au fonds, ni perdus ni retirés"), "cat", "copies") }}
+    {% if stats.carnet %}
+    {{ kpi_tile(_("Jamais commencés"), stats.carnet.never | number, _("carnets sans aucun constat"), "she", "unknown") }}
+    {{ kpi_tile(_("Brouillons"), stats.carnet.drafts | number, _("constats en cours, non validés"), "she", "edit") }}
+    {{ kpi_tile(_("Carnets validés"), stats.carnet.checked | number, _("au moins un constat validé"), "she", "check") }}
+    {{ kpi_tile(_("À actualiser"), stats.carnet.stale | number, _("contrôles anciens ou entretien postérieur"), "she", "clock") }}
+    {{ kpi_tile(_("Entretien nécessaire"), stats.needs_care | number, _("à examiner, nettoyer ou réparer"), "she", "wrench") }}
+    {{ kpi_tile(_("Couverture des contrôles"), stats.carnet.coverage ~ " %", _("exemplaires ayant un constat validé"), "she", "good") }}
+    {{ kpi_tile(_("Remplissage moyen des carnets"), stats.carnet.average ~ " %", _("ce qui est renseigné, pas l’état du livre"), "she", "stats") }}
+    {% endif %}
+  </div>
+  {% if stats.carnet %}<p class="faint small m0">{{ _("La couverture compte les exemplaires dont un constat validé fait foi ; le remplissage mesure ce qui est renseigné dans chaque carnet. Un remplissage n’est jamais une note de l’état physique.") }}</p>{% endif %}
+</section>
+
+<div class="row between gap-s mb-s">
+  <span class="muted small" aria-live="polite">{{ ngettext("%(num)d exemplaire", "%(num)d exemplaires", result.total) }}{% if result.pages > 1 %} · {{ _("page %(p)s sur %(n)s", p=result.page, n=result.pages) }}{% endif %}</span>
+  <span class="row gap-xs">
+    {% if query.has_filters %}
+    <details class="save-search">
+      <summary class="btn btn-g btn-sm">{{ icon("star", 14) }}<span>{{ _("Enregistrer ces filtres") }}</span></summary>
+      <form method="post" action="/catalogue/exemplaires/recherches" class="row gap-xs">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <input type="hidden" name="criteres" value="{{ query.query_string() }}">
+        <input class="in in-sm" name="nom" maxlength="60" required aria-label="{{ _('Nom de ces filtres') }}" placeholder="{{ _('Nom de ces filtres') }}">
+        <button class="btn btn-s btn-sm" type="submit">{{ _("Enregistrer") }}</button>
+      </form>
+    </details>
+    {% endif %}
+    {% if query.view == "list" %}
+    <details class="cols-pick">
+      <summary class="btn btn-g btn-sm">{{ icon("list", 14) }}<span>{{ _("Colonnes") }}</span></summary>
+      <ul class="plain" aria-label="{{ _('Colonnes facultatives') }}">
+        {% for key, label in columns %}<li><a href="{{ query.column_url(key) }}" aria-pressed="{{ 'true' if query.shows(key) else 'false' }}">{{ icon("check" if query.shows(key) else "x", 13) }} {{ label }}</a></li>{% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+    <label class="sr" for="ex-tri">{{ _("Trier par") }}</label>
+    <select class="in in-sm" id="ex-tri" name="tri" form="f-exemplaires">
+      {% for value, label in sorts %}<option value="{{ value }}"{% if value == query.tri %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <a class="btn btn-g btn-sm" href="{{ query.url(ordre='desc' if query.ordre == 'asc' else 'asc', page=1) }}" aria-label="{{ _('Ordre décroissant') if query.ordre == 'asc' else _('Ordre croissant') }}">{{ icon("io", 14) }}<span class="hide-m">{{ _("Croissant") if query.ordre == "asc" else _("Décroissant") }}</span></a>
+  </span>
+</div>
+
+{% if result.rows %}
+  {% if query.view == "list" %}
+  {{ copies_table(result.rows, query, back, private, can_record, can_edit, selectable) }}
+  {% else %}
+  <div class="cxgrid">{% for row in result.rows %}{{ copy_card(row, back, private, can_record, can_edit, selectable) }}{% endfor %}</div>
+  {% endif %}
+  {% if result.pages > 1 %}
+  <nav class="pager" aria-label="{{ _('Pagination') }}">
+    {% if result.page > 1 %}<a href="{{ query.url(page=result.page - 1) }}" rel="prev" aria-label="{{ _('Page précédente') }}">‹</a>{% endif %}
+    {% for number in result.window %}
+      {% if number is none %}<span class="gap">…</span>
+      {% elif number == result.page %}<span aria-current="page">{{ number }}</span>
+      {% else %}<a href="{{ query.url(page=number) }}">{{ number }}</a>{% endif %}
+    {% endfor %}
+    {% if result.page < result.pages %}<a href="{{ query.url(page=result.page + 1) }}" rel="next" aria-label="{{ _('Page suivante') }}">›</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% if selectable %}{{ copies_bar(result.total, result.rows | length, query.query_string(page=1), here, rights) }}{% endif %}
+{% else %}
+<section class="card" aria-label="{{ _('Résultats') }}">{{ empty_state("copies", _("Aucun exemplaire"), _("Aucun exemplaire ne correspond à ces filtres.") if query.has_filters else _("Aucun exemplaire au fonds pour l’instant.")) }}</section>
+{% endif %}
+</div>
+{% endblock %}

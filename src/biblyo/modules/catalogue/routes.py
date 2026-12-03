@@ -6,13 +6,14 @@ Les routes décident de la réponse, le service des règles. Chaque route exige 
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Annotated, Any
 from urllib.parse import parse_qsl
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from sqlalchemy import func, select
-from starlette.datastructures import FormData, UploadFile
+from starlette.datastructures import FormData, QueryParams, UploadFile
 
 from biblyo.core import flash, remote
 from biblyo.core.clock import now_iso
@@ -23,7 +24,18 @@ from biblyo.core.media import MAX_UPLOAD_BYTES, STORED_MIME, resolve_media_path
 from biblyo.core.permissions import require
 from biblyo.core.security.sessions import AuthContext, get_auth
 from biblyo.core.text import normalize
-from biblyo.modules.catalogue import covers, documents, forms, listing, search, series_view, service, taxonomy
+from biblyo.modules.catalogue import (
+    covers,
+    documents,
+    facets,
+    forms,
+    listing,
+    repo_options,
+    search,
+    series_view,
+    service,
+    taxonomy,
+)
 from biblyo.modules.catalogue import repository as repo
 from biblyo.modules.catalogue.models import Agent, Collection, Copy, Edition, Publisher, Series, Tag
 from biblyo.modules.catalogue.rules import (
@@ -45,6 +57,8 @@ CanArchive = Annotated[AuthContext, require("catalogue.archive")]
 CanHold = Annotated[AuthContext, require("holdings.edit")]
 
 TABS = ("apercu", "notice", "editions", "exemplaires", "prets", "enrichissement")
+#: Vues du détail d'une série (L11-A) : couvertures, liste détaillée, frise.
+SERIES_VIEWS: dict[str, str] = {"couvertures": _("Couvertures"), "liste": _("Liste détaillée"), "frise": _("Frise")}
 SECTIONS = ("identification", "serie", "publication", "contenu")
 ORIGINS = {"manual": _("Saisie manuelle"), "import": _("Import"), "bnf": _("BnF"), "sudoc": _("Sudoc")}
 MAX_SUGGESTIONS = 12
@@ -96,13 +110,41 @@ def _sort_options(criteria: listing.Criteria) -> list[tuple[str, str]]:
 
 # --- Liste du catalogue -----------------------------------------------------------------------------------------------
 def _catalogue_page(request: Request, auth: AuthContext, *, message: str = "", status: int = 200) -> HTMLResponse:
-    criteria = listing.Criteria.from_params(request.query_params)
+    private = auth.can("condition.view")
+    selection = facets.parse(request.query_params, page="works", private=private)
+    criteria = replace(listing.Criteria.from_params(request.query_params), extra=tuple(selection.pairs()))
     with request.app.state.database.session() as session:
-        result = listing.run(session, criteria)
+        result = listing.run(session, criteria, selection=selection, private=private)
         options = listing.filter_options(session, criteria)
+        facet_options = facets.dynamic_options(session)
         saved = repo.saved_searches(session, auth.user_id)
         catalogue_total = repo.active_work_count(session)
+
+    def with_selection(chosen: facets.Selection) -> str:
+        return criteria.url(extra=tuple(chosen.pairs()), page=1)
+
+    shown = facets.visible_facets("works", private=private)
     context = {
+        "selection": selection,
+        "facet_groups": [
+            (code, str(label), [facet for facet in shown if facet.group == code])
+            for code, label in facets.GROUPS.items()
+            if any(facet.group == code for facet in shown)
+        ],
+        "facet_options": facet_options,
+        "facet_chips": facets.chips(selection, facet_options, with_selection),
+        "quick": [
+            {
+                "label": str(label),
+                "active": all(selection.has(key, value) for key, value in values),
+                "href": with_selection(
+                    _toggle(selection, values, all(selection.has(key, value) for key, value in values))
+                ),
+            }
+            for _code, label, values, needs_private in facets.QUICK
+            if private or not needs_private
+        ],
+        "private": private,
         "criteria": criteria,
         "result": result,
         "options": options,
@@ -128,14 +170,24 @@ def catalogue_page(request: Request, auth: CanView) -> HTMLResponse:
     return _catalogue_page(request, auth)
 
 
-def _criteria_from_form(form: FormData) -> listing.Criteria:
-    """Les critères à enregistrer arrivent de la page affichée, sous forme d'adresse : ils repassent par la lecture."""
-    return listing.Criteria.from_params(dict(parse_qsl(forms.first(form, "criteres"))))
+def _toggle(selection: facets.Selection, values: Any, active: bool) -> facets.Selection:
+    """Un filtre rapide pose ses valeurs, ou les retire s'il est déjà actif."""
+    for key, value in values:
+        selection = selection.without(key, value) if active else selection.with_value(key, value)
+    return selection
+
+
+def _criteria_from_form(form: FormData, auth: AuthContext) -> listing.Criteria:
+    """Les critères à enregistrer arrivent de la page affichée, sous forme d'adresse : ils repassent par la lecture,
+    familles avancées comprises (avec les droits du compte)."""
+    params = QueryParams(parse_qsl(forms.first(form, "criteres")))
+    selection = facets.parse(params, page="works", private=auth.can("condition.view"))
+    return replace(listing.Criteria.from_params(params), extra=tuple(selection.pairs()))
 
 
 @router.post("/catalogue/recherches", include_in_schema=False)
 def save_search(request: Request, auth: CanView, form: Form) -> Response:
-    criteria = _criteria_from_form(form)
+    criteria = _criteria_from_form(form, auth)
     try:
         service.save_search(request.app.state.database, auth.user_id, forms.first(form, "nom"), criteria.as_dict())
     except BusinessError as exc:
@@ -175,12 +227,18 @@ def _series_page(
     current = int(page) if page.isdigit() and len(page) < 9 else 1
     with request.app.state.database.session() as session:
         result = series_view.list_series(session, query, filter_code, current)
+    from urllib.parse import quote, urlencode
+
+    list_query = urlencode([(key, value) for key, value in (("q", query), ("filtre", filter_code)) if value]
+                           + ([("page", str(result.page))] if result.page > 1 else []))  # fmt: skip
     context = {
         "result": result,
         "window": listing.page_window(result.page, result.pages),
         "filters": series_view.FILTERS,
         "filter_code": filter_code,
         "query": query,
+        # De série en série, filtre et recherche gardés (L11-N2) : la liste voyage avec le lien
+        "liste_suffix": f"?liste={quote(list_query, safe='')}" if list_query else "?liste=",
         "errors": errors or {},
         "values": {"titre": forms.first(form, "titre")} if form is not None else {},
     }
@@ -215,8 +273,40 @@ def _series_detail_page(
         found = series_view.detail(session, series_id)
     if found is None:
         raise HTTPException(status_code=404)
+    view = request.query_params.get("vue", "")
+    view = view if view in SERIES_VIEWS else "couvertures"
+    base = f"/catalogue/series/{series_id}"
+    from urllib.parse import parse_qsl, quote
+
+    from biblyo.modules.catalogue import heritage
+
+    raw_list = request.query_params.get("liste")
+    list_params = dict(parse_qsl((raw_list or "")[:500]))
+    list_filter = list_params.get("filtre", "")
+    list_filter = list_filter if list_filter in series_view.FILTERS else ""
+    with request.app.state.database.session() as session:
+        neighbours = (
+            series_view.neighbours(session, series_id, list_params.get("q", "")[:200], list_filter)
+            if raw_list is not None
+            else None
+        )
+        survey = heritage.survey(session, [series_id]) if not found.card.audience else []
+        exceptions = heritage.exceptions_of(session, series_id)
+    kept = "&".join(
+        f"{key}={quote(value, safe='')}" for key, value in list_params.items() if key in ("q", "filtre", "page")
+    )
     context = {
+        "neighbours": neighbours,
+        "list_href": "/catalogue/series" + (f"?{kept}" if kept else ""),
+        "liste_suffix": f"?liste={quote(kept, safe='')}" if raw_list is not None else "",
+        "survey": survey[0] if survey else None,
+        "exceptions": exceptions,
         "detail": found,
+        "view": view,
+        "views": [
+            {"label": label, "href": f"{base}?vue={code}#titre-tomes", "current": code == view}
+            for code, label in SERIES_VIEWS.items()
+        ],
         "errors": errors or {},
         "form_titre": forms.first(form, "titre") if form is not None else found.card.title,
         "form_notes": forms.first(form, "notes") if form is not None else (found.card.notes or ""),
@@ -458,6 +548,13 @@ def _notice_page(
             **_choices(
                 session, keep_type=notice.document_type.id, keep_section=notice.section.id if notice.section else None
             ),
+            # Complément L11-N1 : de tome en tome, dans la série choisie (la principale par défaut) ou le parcours
+            "tomes": routes_fiche.build_nav(
+                session, work_id, routes_fiche.Context.read(request.query_params), routes_fiche.get_user(request),
+                target="notice",
+            ),
+            "fiche_href": routes_fiche.Context.read(request.query_params).fiche_url(work_id),
+            "direct_options": repo_options.tags(session, "category") if tab == "notice" else [],
         }
         if editing and not open_form:
             if form is not None:
@@ -1137,5 +1234,6 @@ def taxonomy_action(request: Request, code: str, auth: CanEdit, form: Form) -> R
     return _go_with_flash(request, f"/admin/catalogue/{kind.code}", "taxonomy_updated")
 
 
-# Lot L10 : les routes des dates, des identifiants, de l'assistant et de l'aperçu des exemplaires.
-from biblyo.modules.catalogue import routes_metadata  # noqa: E402
+# Lots L10 et L11 : dates, identifiants, assistant et aperçu des exemplaires ; « Tous les exemplaires » ; fiche
+# compacte et navigation de tome en tome ; modifications groupées et informations communes des séries.
+from biblyo.modules.catalogue import routes_copies, routes_fiche, routes_lot, routes_metadata  # noqa: E402, F401

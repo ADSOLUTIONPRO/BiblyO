@@ -55,10 +55,21 @@ DRAFT_FIELDS: dict[str, tuple[str, ...]] = {
         "pages",
         "lieu",
         "imprimeur",
+        # Formulaire compact (L11-N) : ses champs d'édition sont gardés avec la publication, sans changer cette étape
+        "isbn",
+        "titre_edition",
+        "notes_edition",
     ),
     "identifiers": (),
     "description": ("resume", "categories", "genres", "mots_cles"),
-    "complements": ("notes", "description_physique"),
+    "complements": (
+        "notes",
+        "description_physique",
+        "edition_contributeur_nom",
+        "edition_contributeur_role",
+        "edition_contributeur_choix",
+        "edition_contributeur_dates",
+    ),
 }
 
 
@@ -115,9 +126,10 @@ def content_of(notice: NoticeView) -> ContentInput:
     return ContentInput(
         summary=notice.summary or "",
         notes=notice.notes or "",
-        categories=", ".join(notice.categories),
-        genres=", ".join(notice.genres),
-        keywords=", ".join(notice.keywords),
+        # Les étiquettes propres seulement : les héritées de la série ne deviennent jamais propres (complément L11)
+        categories=", ".join(notice.own_categories),
+        genres=", ".join(notice.own_genres),
+        keywords=", ".join(notice.own_keywords),
     )
 
 

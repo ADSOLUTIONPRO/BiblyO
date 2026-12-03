@@ -200,6 +200,7 @@ class Series(Base):
         UniqueConstraint("call_prefix", name="uq_series_call_prefix"),
         CheckConstraint("next_call_sequence >= 1", name="next_call_sequence_positive"),
         CheckConstraint("status IN ('ongoing','complete','stopped','unknown')", name="status_values"),
+        CheckConstraint("audience IN ('children','teen','adult','all')", name="audience_values"),
         Index("ix_series_title_sort", "title_sort"),
         TABLE_OPTIONS,
     )
@@ -216,6 +217,22 @@ class Series(Base):
     notes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[str] = mapped_column(Text, nullable=False)
     updated_at: Mapped[str] = mapped_column(Text, nullable=False)
+    # --- Révision 0017 (complément L11) : informations communes, héritées par les tomes (`catalogue.heritage`)
+    audience: Mapped[str | None] = mapped_column(Text)
+    summary: Mapped[str | None] = mapped_column(Text)  # présentation de la série, jamais recopiée dans les tomes
+
+
+class SeriesTag(Base):
+    """Catégorie d'une série (révision 0017) : une étiquette existante (`tags`), héritée par les tomes dont la série
+    est la série principale (`work_tags.inherited`). Aucune liste de catégories à part."""
+
+    __tablename__ = "series_tags"
+    __table_args__ = (Index("ix_series_tags_tag_id", "tag_id"), TABLE_OPTIONS)
+
+    series_id: Mapped[int] = mapped_column(Integer, ForeignKey("series.id", ondelete="CASCADE"), primary_key=True)
+    tag_id: Mapped[int] = mapped_column(Integer, ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False)
+    created_by: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
 
 
 class SeriesExpectedVolume(Base):
@@ -248,6 +265,7 @@ class Work(Base):
         CheckConstraint("audience IN ('children','teen','adult','all')", name="audience_values"),
         CheckConstraint("status IN ('active','archived')", name="status_values"),
         CheckConstraint("completeness BETWEEN 0 AND 100", name="completeness_range"),
+        CheckConstraint("audience_inherited IN (0, 1)", name="audience_inherited_bool"),
         Index("ix_works_status_title_sort", "status", "title_sort"),
         Index("ix_works_status_created_at", "status", "created_at"),
         Index("ix_works_document_type_id", "document_type_id"),
@@ -284,6 +302,9 @@ class Work(Base):
     completeness_missing: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
     completeness_review: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
     completeness_rules: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    # --- Révision 0017 (complément L11) : vrai quand `audience` est celui de la série principale, tenu à jour par
+    # `catalogue.heritage` ; faux pour un public propre à la notice (exception, ou notice sans série).
+    audience_inherited: Mapped[bool] = mapped_column(IntBool, nullable=False, default=False, server_default=text("0"))
 
 
 class WorkContributor(Base):
@@ -321,11 +342,19 @@ class WorkSeries(Base):
 
 
 class WorkTag(Base):
+    """Étiquette effective d'une notice. `inherited` (révision 0017) : présente seulement parce que la série
+    principale la porte ; une étiquette propre à la notice (`inherited` faux) le reste même si la série la porte."""
+
     __tablename__ = "work_tags"
-    __table_args__ = (Index("ix_work_tags_tag_id", "tag_id"), TABLE_OPTIONS)
+    __table_args__ = (
+        CheckConstraint("inherited IN (0, 1)", name="inherited_bool"),
+        Index("ix_work_tags_tag_id", "tag_id"),
+        TABLE_OPTIONS,
+    )
 
     work_id: Mapped[int] = mapped_column(Integer, ForeignKey("works.id", ondelete="CASCADE"), primary_key=True)
     tag_id: Mapped[int] = mapped_column(Integer, ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True)
+    inherited: Mapped[bool] = mapped_column(IntBool, nullable=False, default=False, server_default=text("0"))
 
 
 class Edition(Base):
@@ -659,6 +688,29 @@ class Copy(Base):
 
 #: Code d'un exemplaire dans une requête : le code-barres, sinon l'inventaire (révision 0012 ; `rules.code_of`).
 COPY_CODE = type_coerce(func.coalesce(Copy.barcode, Copy.inventory_number), Text).label("copy_code")
+
+
+class CatalogueRun(Base):
+    """Liste de travail d'un compte (révision 0017, L11-K5 et L11-N6) : les notices ou les exemplaires d'une sélection
+    ou d'un filtre, dans l'ordre où on les complète l'un après l'autre. Seulement un ordre : aucune donnée du
+    catalogue n'y est recopiée, et les droits se vérifient à chaque ouverture."""
+
+    __tablename__ = "catalogue_runs"
+    __table_args__ = (
+        UniqueConstraint("public_id", name="uq_catalogue_runs_public_id"),
+        CheckConstraint("entity IN ('work','copy')", name="entity_values"),
+        Index("ix_catalogue_runs_user_id", "user_id"),
+        TABLE_OPTIONS,
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    public_id: Mapped[str] = mapped_column(Text, nullable=False)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    entity: Mapped[str] = mapped_column(Text, nullable=False)
+    label: Mapped[str] = mapped_column(Text, nullable=False)
+    items: Mapped[str] = mapped_column(Text, nullable=False)  # identifiants en JSON, dans l'ordre du parcours
+    source: Mapped[str | None] = mapped_column(Text)  # adresse de la liste d'où il part, pour y revenir
+    created_at: Mapped[str] = mapped_column(Text, nullable=False)
 
 
 class SavedSearch(Base):

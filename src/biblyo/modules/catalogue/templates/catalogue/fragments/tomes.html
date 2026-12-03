@@ -1,0 +1,86 @@
+{% from "components/icons.html" import icon %}
+{#- Navigation de tome en tome (complément L11-N1, N3, N6). Les flèches précédent/suivant, une miniature et le titre
+    en aperçu ; au centre, la série (ou le parcours) et la progression. Un numéro porté par plusieurs notices : un choix
+    explicite, jamais un passage silencieux de l'une à l'autre. Les tomes manquants et à vérifier restent dits. -#}
+
+{% macro _link(link, direction, index=0) %}
+<a class="tn-link tn-{{ direction }}" href="{{ link.href }}" data-tome-nav="{{ direction if index == 0 else '' }}"{% if link.preview %} data-apercu="{{ link.preview }}" data-apercu-titre="{{ link.caption }}"{% endif %} title="{{ link.caption }}">
+  {% if direction == "prev" %}<span class="tn-arrow" aria-hidden="true">{{ icon("chev", 18) }}</span>{% endif %}
+  {% if link.thumbnail %}<img class="tn-cv" src="{{ link.thumbnail }}" alt="" width="30" height="45" loading="lazy" decoding="async" draggable="false">{% else %}<span class="tn-cv tn-ph" aria-hidden="true"></span>{% endif %}
+  <span class="tn-txt"><span class="tn-k">{{ _("Tome précédent") if direction == "prev" else _("Tome suivant") }}</span><span class="tn-l">{{ link.label or link.title }}</span><span class="sr">{{ link.title }}</span></span>
+  {% if direction == "next" %}<span class="tn-arrow" aria-hidden="true">{{ icon("chev", 18) }}</span>{% endif %}
+</a>
+{%- endmacro %}
+
+{% macro _side(links, gaps, direction, tomes) %}
+<div class="tn-side tn-side-{{ direction }}">
+  {% if not links %}
+  <span class="tn-link tn-{{ direction }} is-off" aria-disabled="true">
+    {% if direction == "prev" %}<span class="tn-arrow" aria-hidden="true">{{ icon("chev", 18) }}</span>{% endif %}
+    <span class="tn-txt"><span class="tn-k">{{ _("Tome précédent") if direction == "prev" else _("Tome suivant") }}</span><span class="tn-l">{{ (_("Début de la série") if direction == "prev" else _("Fin de la série")) if tomes.kind == "serie" else (_("Début du parcours") if direction == "prev" else _("Fin du parcours")) }}</span></span>
+    {% if direction == "next" %}<span class="tn-arrow" aria-hidden="true">{{ icon("chev", 18) }}</span>{% endif %}
+  </span>
+  {% elif links | length == 1 %}
+  {{ _link(links[0], direction) }}
+  {% else %}
+  <details class="tn-choice">
+    <summary class="tn-link tn-{{ direction }}" data-tome-nav="{{ direction }}">
+      {% if direction == "prev" %}<span class="tn-arrow" aria-hidden="true">{{ icon("chev", 18) }}</span>{% endif %}
+      <span class="tn-txt"><span class="tn-k">{{ _("Tome précédent") if direction == "prev" else _("Tome suivant") }}</span><span class="tn-l">{{ links[0].label }} · {{ ngettext("%(num)d notice", "%(num)d notices", links | length) }}</span></span>
+      {% if direction == "next" %}<span class="tn-arrow" aria-hidden="true">{{ icon("chev", 18) }}</span>{% endif %}
+    </summary>
+    <div class="tn-menu" role="group" aria-label="{{ _('Plusieurs notices pour ce tome : choisissez') }}">
+      <p class="tn-menu-h">{{ _("Plusieurs notices portent ce numéro : laquelle ouvrir ?") }}</p>
+      {% for link in links %}{{ _link(link, direction, loop.index) }}{% endfor %}
+    </div>
+  </details>
+  {% endif %}
+  {% if gaps %}<span class="tn-gaps">{{ gaps | join(" · ") }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{#- La barre elle-même. `label` : ce que les lecteurs d'écran annoncent (« Navigation entre les tomes »). -#}
+{% macro volume_nav(tomes, label="") %}
+{% if tomes %}
+<nav class="tome-nav{% if tomes.mode == 'completer' %} is-run{% endif %}" aria-label="{{ label or (_('Navigation entre les tomes de la série') if tomes.kind == 'serie' else _('Navigation dans le parcours')) }}" data-tomes>
+  {{ _side(tomes.previous, tomes.gaps_before, "prev", tomes) }}
+  <div class="tn-mid">
+    <a class="tn-home" href="{{ tomes.home_href }}" title="{{ tomes.home_label }}">{{ icon("series" if tomes.kind == "serie" else "list", 15) }}<span class="tn-series">{{ tomes.title }}</span></a>
+    <span class="tn-pos" aria-live="polite"><b>{{ tomes.current_label }}</b> · {{ tomes.position_text }}</span>
+    <progress class="tn-bar" max="100" value="{{ tomes.percent }}" aria-label="{{ _('Position dans la série') if tomes.kind == 'serie' else _('Position dans le parcours') }}" aria-valuetext="{{ tomes.position_text }}">{{ tomes.position_text }}</progress>
+    {% if tomes.contexts %}
+    <details class="tn-ctx">
+      <summary>{{ _("Changer de série") }}</summary>
+      <ul>{% for href, title, current in tomes.contexts %}<li><a href="{{ href }}"{% if current %} aria-current="true"{% endif %}>{{ title }}</a></li>{% endfor %}</ul>
+    </details>
+    {% endif %}
+  </div>
+  {{ _side(tomes.next, tomes.gaps_after, "next", tomes) }}
+  {% if tomes.siblings %}
+  <p class="tn-sib">{{ _("Même numéro :") }} {% for link in tomes.siblings %}<a href="{{ link.href }}">{{ link.title }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+  {% endif %}
+</nav>
+{% endif %}
+{%- endmacro %}
+
+{#- Mode « Compléter » : la progression du travail et les tomes, chacun avec sa complétude. -#}
+{% macro run_progress(tomes, notice) %}
+{% if tomes and tomes.mode == "completer" %}
+<section class="card run-card" aria-labelledby="titre-parcours">
+  <div class="run-head">
+    <h2 id="titre-parcours" class="run-t">{{ _("Compléter la série") if tomes.kind == "serie" else _("Compléter le parcours") }} · <span class="muted">{{ tomes.title }}</span></h2>
+    <p class="run-now"><b>{{ tomes.current_label }}</b> / {{ tomes.total }} — {{ _("Fiche complète à %(p)d %%", p=notice.completeness) }}</p>
+    <p class="run-done muted small">{{ ngettext("%(num)d fiche complète", "%(num)d fiches complètes", tomes.done) }} {{ _("sur") }} {{ tomes.total }}</p>
+  </div>
+  <progress class="tn-bar run-bar" max="{{ tomes.total or 1 }}" value="{{ tomes.done }}" aria-label="{{ _('Fiches complètes') }}">{{ tomes.done }} / {{ tomes.total }}</progress>
+  {% if tomes.chips %}
+  <ol class="run-chips" aria-label="{{ _('Tomes de la série et leur complétude') }}">
+    {% for chip in tomes.chips %}
+    <li>{% if chip.href %}<a class="run-chip rc-{{ chip.state }}{% if chip.current %} is-now{% endif %}" href="{{ chip.href }}" title="{{ chip.title }}"{% if chip.current %} aria-current="page"{% endif %}><span aria-hidden="true">{{ chip.label }}</span><span class="sr">{{ chip.title }} — {{ _("complète") if chip.state == "complete" else _("à compléter") }}</span></a>{% else %}<span class="run-chip rc-{{ chip.state }}" title="{{ chip.title }}"><span aria-hidden="true">{{ chip.label }}</span><span class="sr">{{ chip.title }}</span></span>{% endif %}</li>
+    {% endfor %}
+  </ol>
+  <p class="faint small m0">{{ _("Vert : fiche complète. Orange : à compléter. Pointillés : tome manquant ou numéro à vérifier, sans notice.") }}</p>
+  {% endif %}
+</section>
+{% endif %}
+{%- endmacro %}

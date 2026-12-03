@@ -44,6 +44,7 @@ class SpineFacts:
     version: int = 1
     due_on: str | None = None  # en prêt : l'échéance seulement, jamais l'emprunteur
     overdue: bool = False  # échéance passée : le dos sorti porte en plus une bande de retard
+    cover: str | None = None  # empreinte de la couverture de **son** édition (L11-B), déjà rangée ; aucune autre
 
 
 @dataclass(frozen=True)
@@ -69,6 +70,15 @@ class Spine:
     version: int = 1
     due_on: str | None = None
     overdue: bool = False
+    cover: str = ""  # couverture de l'édition de l'exemplaire (L11-B) : miniature gardée, aperçu agrandi
+
+    @property
+    def cover_thumbnail(self) -> str:
+        return f"/medias/{self.cover}-m.webp" if self.cover else ""
+
+    @property
+    def cover_preview(self) -> str:
+        return f"/medias/{self.cover}-v.webp" if self.cover else ""
 
     @property
     def status_text(self) -> str:
@@ -159,6 +169,7 @@ def spines(facts: Sequence[SpineFacts], *, hit: int | None = None, group_series:
                 version=item.version,
                 due_on=item.due_on,
                 overdue=item.overdue,
+                cover=item.cover or "",
             )
         )
     return built

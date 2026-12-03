@@ -17,9 +17,10 @@ Principes :
 from __future__ import annotations
 
 import calendar
+import re
 import secrets
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 
@@ -32,7 +33,7 @@ from biblyo.core.db import Database
 from biblyo.core.errors import BusinessError, FormErrors
 from biblyo.core.i18n import _
 from biblyo.core.ids import new_public_id
-from biblyo.core.media import StoredImage, store_image
+from biblyo.core.media import StoredImage, store_image, variant_names
 from biblyo.core.settings_store import get_setting, set_setting
 from biblyo.modules.catalogue.models import Copy
 
@@ -233,6 +234,7 @@ def _carry(session: Session, source_id: int, target: ConditionReport, moment: st
                 comment=item.comment,
                 lineage=item.lineage,
                 created_at=moment,
+                follow_up=item.follow_up,  # la suite choisie suit l'anomalie (même lignée), sans rien redécider
             )
         )
 
@@ -423,6 +425,284 @@ def remove_finding(database: Database, report_id: int, lineage: str, actor: Acto
         session.delete(item)
 
 
+# --- Déclaration en quatre étapes (lot L11-O) ------------------------------------------------------------------------
+MAX_PAGE_LIST = 450  # 40 numéros ou plages de quatre chiffres au plus
+MAX_PAGE_TOKENS = 40
+MAX_PLANNED = 30
+_RANGE = re.compile(r"^(\d{1,4})(?:-(\d{1,4}))?$")
+
+
+def parse_pages(text: str) -> str:
+    """Des numéros ou des plages de pages : « 12, 13, 47 », « 12-15 ; 47 », « p. 12 13 ». Rend la liste propre
+    (« 12, 13, 47 », « 12–15, 47 »), vide si rien n'est saisi ; refuse le reste, sans rien deviner."""
+    raw = (text or "").strip()
+    if not raw:
+        return ""
+    if len(raw) > 600:
+        raise FormErrors({"pages": _("Cette liste de pages est trop longue.")})
+    raw = re.sub(r"(?i)\b(pages?|pp?)\.?", " ", raw)
+    raw = re.sub(r"\s*[-–—]\s*", "-", raw.replace("à", "-"))
+    tokens = [token for token in re.split(r"[\s,;/]+|\bet\b", raw) if token]
+    if not tokens:
+        return ""
+    if len(tokens) > MAX_PAGE_TOKENS:
+        raise FormErrors({"pages": _("Trop de pages à la fois : 40 numéros ou plages au plus.")})
+    found: list[str] = []
+    for token in tokens:
+        match = _RANGE.match(token)
+        if match is None:
+            raise FormErrors({"pages": _("Indiquez des numéros de page : « 12, 13, 47 » ou une plage « 12-15 ».")})
+        first, last = int(match.group(1)), int(match.group(2) or match.group(1))
+        if first < 1 or last < first:
+            raise FormErrors({"pages": _("Une plage de pages va du plus petit au plus grand numéro : « 12-15 ».")})
+        text_token = str(first) if first == last else f"{first}–{last}"
+        if text_token not in found:
+            found.append(text_token)
+    result = ", ".join(found)
+    if len(result) > MAX_PAGE_LIST:
+        raise FormErrors({"pages": _("Cette liste de pages est trop longue.")})
+    return result
+
+
+def page_count(pages: str | None) -> int:
+    """Le nombre de pages d'une liste propre (« 12–15, 47 » : 5)."""
+    total = 0
+    for token in (pages or "").split(", "):
+        first, _sep, last = token.partition("–")
+        if first.isdigit():
+            total += (int(last) if last.isdigit() else int(first)) - int(first) + 1
+    return total
+
+
+@dataclass(frozen=True)
+class DeclarationItem:
+    """Une anomalie de la déclaration, avec ce qui lui est propre (révision du lot L11-O) : son type, les parties
+    qu'elle concerne parmi celles choisies (toutes, par défaut), ses pages, sa gravité, sa suite, sa note."""
+
+    defect: str
+    zones: tuple[str, ...] | None = None
+    pages: str = ""
+    severity: str = "minor"
+    follow_up: str = ""
+    comment: str = ""
+
+
+@dataclass(frozen=True)
+class DeclarationInput:
+    """Le formulaire en quatre étapes : 1. les parties choisies, 2. les anomalies, 3. pour chacune sa gravité, sa
+    suite, ses pages et sa note, 4. la vérification. Plusieurs anomalies différentes, un seul envoi."""
+
+    zones: tuple[str, ...]
+    items: tuple[DeclarationItem, ...]
+    positions: Mapping[str, str] = field(default_factory=dict)  # partie → position précise choisie sur une vue 2D
+
+    @classmethod
+    def shared(
+        cls,
+        zones: Sequence[str],
+        defects: Sequence[str],
+        pages: Mapping[str, str] | None = None,
+        *,
+        severity: str = "minor",
+        follow_up: str = "",
+        comment: str = "",
+        positions: Mapping[str, str] | None = None,
+    ) -> DeclarationInput:
+        """Plusieurs anomalies qui partagent gravité, suite et note (les pages restent propres à chacune)."""
+        pages = pages or {}
+        items = tuple(
+            DeclarationItem(code, None, pages.get(code, ""), severity, follow_up, comment) for code in defects
+        )
+        return cls(tuple(zones), items, dict(positions or {}))
+
+
+@dataclass(frozen=True)
+class Planned:
+    zone: str
+    zone_label: str
+    defect_code: str
+    defect_label: str
+    page: str
+    position: str = ""
+    severity: str = "minor"
+    follow_up: str = ""
+    comment: str = ""
+    item: int = 0  # rang de l'anomalie dans la déclaration
+
+
+@dataclass(frozen=True)
+class Plan:
+    findings: tuple[Planned, ...]
+    idle_zones: tuple[str, ...]  # parties choisies qu'aucune anomalie ne concerne : rien n'y est déclaré
+    lineages: tuple[str, ...] = ()  # après l'enregistrement : la lignée de chaque anomalie créée, dans l'ordre
+
+    def lineage_of(self, item: int) -> tuple[str, str]:
+        """La première anomalie créée pour une ligne de la déclaration : (lignée, partie), ou rien."""
+        for planned, lineage in zip(self.findings, self.lineages, strict=False):
+            if planned.item == item:
+                return lineage, planned.zone
+        return "", ""
+
+
+def plan_declaration(session: Session, data: DeclarationInput) -> Plan:
+    """Chaque anomalie sur chaque partie choisie qu'elle concerne (ou sur celles qu'on lui a gardées), jamais ailleurs.
+    Une anomalie qui ne concerne aucune de ses parties est refusée (elle serait perdue) ; une partie qu'aucune anomalie
+    ne concerne est dite, jamais remplie d'office. Tout est vérifié avant d'écrire : un refus porte sur l'envoi entier,
+    chaque erreur à la ligne qu'elle concerne."""
+    errors: dict[str, str] = {}
+    chosen = list(dict.fromkeys(data.zones))
+    zones = {code: catalog.ZONES_BY_CODE.get(code) for code in chosen}
+    if not chosen or any(zone is None for zone in zones.values()):
+        errors["zones"] = _("Choisissez au moins une partie du livre, sur le livre ou dans la liste.")
+    codes = list(dict.fromkeys(item.defect for item in data.items))
+    wanted = select(DefectType).where(DefectType.code.in_(codes), DefectType.status != "retired")
+    defects = {item.code: item for item in session.scalars(wanted)}
+    if not codes:
+        errors["anomalies"] = _("Cochez au moins une anomalie.")
+    elif len(defects) != len(codes):
+        errors["anomalies"] = _("Choisissez les anomalies dans la liste.")
+    planned: list[Planned] = []
+    used: set[str] = set()
+    for index, item in enumerate(data.items):
+        defect = defects.get(item.defect)
+        if defect is None:
+            continue
+        key = defect.code
+        if item.severity not in catalog.SEVERITIES:
+            errors[f"gravite_{key}"] = _("Indiquez la gravité de « {a} ».").format(a=defect.label)
+        if item.follow_up and item.follow_up not in catalog.FOLLOW_UPS:
+            errors[f"suite_{key}"] = _("Choisissez la suite à donner dans la liste.")
+        if len(item.comment) > MAX_COMMENT:
+            errors[f"commentaire_{key}"] = _("La note est trop longue.")
+        pages = ""
+        if defect.family in catalog.PAGE_FAMILIES:
+            try:
+                pages = parse_pages(item.pages)
+            except FormErrors as error:
+                errors[f"pages_{key}"] = next(iter(error.fields.values()))
+        compatible = [
+            code for code in chosen if (zone := zones.get(code)) is not None and defect.family in zone.families
+        ]
+        if not compatible:
+            errors[f"anomalie_{key}"] = _("« {a} » ne concerne aucune des parties choisies.").format(a=defect.label)
+            continue
+        scope = chosen if item.zones is None else list(dict.fromkeys(item.zones))
+        if item.zones is not None and any(code not in zones for code in scope):
+            errors[f"zones_{key}"] = _("Choisissez les parties de « {a} » parmi celles sélectionnées.").format(
+                a=defect.label
+            )
+            continue
+        targets = [zones[code] for code in scope if code in compatible]
+        if not targets:
+            errors[f"zones_{key}"] = _("Gardez au moins une partie pour « {a} ».").format(a=defect.label)
+            continue
+        for zone in targets:
+            used.add(zone.code)
+            position = data.positions.get(zone.code, "")
+            position = position if position in zone.positions and position != "whole" else ""
+            planned.append(
+                Planned(
+                    zone.code,
+                    str(zone.label),
+                    defect.code,
+                    defect.label,
+                    pages,
+                    position,
+                    item.severity,
+                    item.follow_up,
+                    item.comment,
+                    index,
+                )
+            )
+    if len(planned) > MAX_PLANNED:
+        errors["zones"] = _("Trop d’anomalies d’un coup : {n} au plus. Déclarez en deux fois.").format(n=MAX_PLANNED)
+    if errors:
+        raise FormErrors(errors)
+    idle = tuple(str(zone.label) for code, zone in zones.items() if zone is not None and code not in used)
+    return Plan(tuple(planned), idle)
+
+
+def declare(database: Database, report_id: int, data: DeclarationInput, actor: Actor) -> Plan:
+    """Enregistre la déclaration dans le brouillon, en une transaction : une anomalie par partie concernée, toutes
+    « nouvelles », chacune avec sa gravité, sa suite, ses pages et sa note. Rien n'est validé : le constat reste un
+    brouillon. Le plan rendu porte la lignée de chaque anomalie créée (pour y rattacher ses photos)."""
+    _require(actor, catalog.RECORD)
+    with database.session(write=True) as session:
+        report = _draft(session, report_id, actor)
+        plan = plan_declaration(session, data)
+        types = {
+            item.code: item
+            for item in session.scalars(
+                select(DefectType).where(DefectType.code.in_({item.defect_code for item in plan.findings}))
+            )
+        }
+        moment = now_iso()
+        lineages: list[str] = []
+        for item in plan.findings:
+            defect = types[item.defect_code]
+            lineage = secrets.token_hex(8)
+            lineages.append(lineage)
+            session.add(
+                ConditionFinding(
+                    report_id=report.id,
+                    defect_type_id=defect.id,
+                    defect_code=defect.code,
+                    defect_label=defect.label,
+                    defect_version=defect.version,
+                    zone=item.zone,
+                    position=item.position or None,
+                    page=item.page or None,
+                    severity=item.severity,
+                    change="new",
+                    comment=_clean(item.comment, MAX_COMMENT),
+                    lineage=lineage,
+                    created_at=moment,
+                    follow_up=item.follow_up or None,
+                )
+            )
+        if report.overall == "not_assessed":
+            report.overall = "good"
+        return replace(plan, lineages=tuple(lineages))
+
+
+def declaration_photos(
+    database: Database, media_root: Path, report_id: int, plan: Plan, photos: Mapping[int, bytes], actor: Actor
+) -> list[str]:
+    """Les photos d'une déclaration, chacune rattachée à la première anomalie créée pour sa ligne (même lignée), après
+    l'enregistrement des anomalies. Rend les refus (douze photos au plus par constat…) : les anomalies restent."""
+    refused: list[str] = []
+    for index, data in photos.items():
+        lineage, zone = plan.lineage_of(index)
+        if not lineage:
+            continue
+        try:
+            add_photo(database, media_root, report_id, data, actor, lineage=lineage, zone=zone)
+        except BusinessError as error:
+            refused.append(error.message)
+    return refused
+
+
+def declare_on_copy(
+    database: Database, copy_id: int, data: DeclarationInput, actor: Actor, *, kind: str = "inspection"
+) -> tuple[int, Plan]:
+    """Depuis le carnet d'un exemplaire : la déclaration rejoint le brouillon de cette personne (contrôle, ou premier
+    constat d'un livre jamais constaté), sinon un nouveau, qui reprend le dernier constat validé. Rien n'est validé
+    d'office : le brouillon s'ouvre pour être vérifié."""
+    _require(actor, catalog.RECORD)
+    with database.session() as session:
+        plan_declaration(session, data)  # refus avant d'ouvrir un brouillon pour rien
+    report_id = open_draft(database, copy_id, kind, actor)
+    return report_id, declare(database, report_id, data, actor)
+
+
+def record_unchanged(database: Database, copy_id: int, actor: Actor) -> int:
+    """« État vérifié, inchangé » : un contrôle validé qui reprend les anomalies connues, inchangées. Jamais sans
+    constat antérieur : sinon, rien ne dit ce qui serait « inchangé »."""
+    _require(actor, catalog.RECORD)
+    with database.session(write=True) as session:
+        return _unchanged(session, copy_id, "inspection", actor, now_iso(), loan_id=None, outcome=None).id
+
+
 def set_summary(
     database: Database, report_id: int, actor: Actor, *, overall: str, comment: str = "", needs_inspection: bool = False
 ) -> None:
@@ -481,6 +761,22 @@ def _validate(
     report.validated_at = moment
     report.validated_by = actor.user_id
     session.flush()
+    # La suite choisie à la déclaration (L11-O) : « Réparable », « À nettoyer » d'une anomalie **déclarée dans ce
+    # constat** deviennent une décision d'entretien de l'exemplaire, liée au constat, au nom de la personne qui valide.
+    # Une par sorte. Jamais pour une suite reprise d'un constat précédent (aggravée ou non), ni pour une révision : la
+    # décision existe déjà, rien ne la redécide.
+    chosen = (
+        {item.follow_up for item in findings_of(session, report.id) if item.change == "new"}
+        if report.revises_id is None
+        else set()
+    )
+    wanted = [action for action in ("to_clean", "repair_possible") if action in chosen]  # la réparation fait foi
+    if wanted:
+        from . import care
+
+        note = _("Choisi à la déclaration de l’anomalie")
+        for action in wanted:
+            care.add_decision(session, report.copy_id, action, note, actor, report.id)
     counts: dict[str, int] = {}
     for item in findings_of(session, report.id):
         counts[item.change] = counts.get(item.change, 0) + 1
@@ -514,7 +810,7 @@ def validate(database: Database, report_id: int, actor: Actor) -> None:
 
 
 def _unchanged(
-    session: Session, copy_id: int, kind: str, actor: Actor, moment: str, *, loan_id: int, outcome: str | None
+    session: Session, copy_id: int, kind: str, actor: Actor, moment: str, *, loan_id: int | None, outcome: str | None
 ) -> ConditionReport:
     if last_assessed(session, copy_id) is None:
         raise BusinessError(
@@ -803,7 +1099,7 @@ def _forget_file(session: Session, media_root: Path, digest: str) -> None:
     )
     if still:
         return
-    for name in (f"{digest}.webp", f"{digest}-v.webp"):
+    for name in variant_names(digest):
         (photo_dir(media_root) / name).unlink(missing_ok=True)
 
 

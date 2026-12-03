@@ -4,7 +4,7 @@
 {% block title %}{{ report.kind_label }} — biblyO{% endblock %}
 {% block content %}
 {% call page_header(_("Carnet d’état"), _("Un constat daté : ce qui a été vu, où, et quand. Validé, il ne se modifie plus."), "she", "eye") %}
-  {{ link_button(_("Carnet de l’exemplaire"), "/exemplaires/" ~ report.copy_id ~ "/etat", "g", "undo") }}
+  {{ link_button(_("Carnet de l’exemplaire"), "/exemplaires/" ~ report.copy_id ~ "/etat" ~ ("?retour=" ~ (retour | urlencode) if retour else ""), "g", "undo") }}
 {% endcall %}
 {% include "condition/fragments/editor.html" %}
 {% endblock %}

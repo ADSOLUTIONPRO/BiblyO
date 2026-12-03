@@ -24,8 +24,9 @@
 
 {# Carte de la grille. card : voir repository.CardView. La disponibilité est toujours visible, jamais au survol
    seulement ; « Prêter » est un lien à part, atteignable au clavier, qui ne recouvre ni le titre ni la couverture. #}
-{% macro book_card(card, can_lend=False, show_state=False) %}
-<div class="bcard-w">
+{% macro book_card(card, can_lend=False, show_state=False, selectable=False) %}
+<div class="bcard-w"{% if selectable %} data-sel-item{% endif %}>
+{% if selectable %}<label class="selck"><input type="checkbox" name="ids" value="{{ card.id }}" form="selection-lot" data-sel><span class="sr">{{ _("Sélectionner « %(t)s »", t=card.title) }}</span></label>{% endif %}
 <a class="bcard" href="/catalogue/notices/{{ card.id }}">
   <div class="cv">{{ cover(card.title, card.series_title, card.volume_text, card.authors_text, card.color, card.thumbnail, kicker=card.type_label) }}</div>
   {% if card.is_archived %}<span class="flag">{{ badge(_("Archivée"), "due") }}</span>{% endif %}
@@ -39,6 +40,23 @@
 </a>
 {% if card.active_copies or card.health is not none %}{{ copy_pictos(card, show_state) }}{% endif %}
 {% if can_lend and card.availability and card.availability.available and not card.is_archived %}<a class="bcard-act" href="/comptoir/livre/{{ card.id }}/preter" aria-label="{{ _('Prêter') }} « {{ card.title }} »">{{ icon("out", 14) }}<span>{{ _("Prêter") }}</span></a>{% endif %}
+{{ card_measures(card, show_state) }}
+</div>
+{%- endmacro %}
+
+{# Lot L11-F : les mesures d'une notice, en une ligne compacte. La complétude de la fiche ; les carnets de ses
+   exemplaires en « contrôlés / total » (jamais un 100 % de l'œuvre pour un seul exemplaire contrôlé) ; ce qui demande
+   une action, seulement s'il y en a ; l'accès aux exemplaires de la notice. #}
+{% macro card_measures(card, show_state=False) %}
+<div class="bcard-x">
+  <span class="ms"{% if card.completeness_missing %} title="{{ ngettext('%(num)d information manque', '%(num)d informations manquent', card.completeness_missing) }}"{% endif %}>{{ _("Fiche") }} <b>{{ card.completeness }} %</b></span>
+  {% if show_state and card.carnet_text %}<span class="ms" title="{{ _('Exemplaires dont un constat validé fait foi, sur les exemplaires du fonds') }}">{{ _("Carnets") }} <b>{{ card.carnet_text }}</b></span>{% endif %}
+  {% if show_state %}
+    {% if card.unchecked %}<span class="bx m-neutral">{{ ngettext("%(num)d non contrôlé", "%(num)d non contrôlés", card.unchecked) }}</span>{% endif %}
+    {% if card.to_clean %}<span class="bx m-info">{{ ngettext("%(num)d à nettoyer", "%(num)d à nettoyer", card.to_clean) }}</span>{% endif %}
+    {% if card.to_repair %}<span class="bx m-due">{{ ngettext("%(num)d à réparer", "%(num)d à réparer", card.to_repair) }}</span>{% endif %}
+  {% endif %}
+  {% if card.active_copies %}<a class="bcard-ex" href="/catalogue/exemplaires?oeuvre={{ card.id }}" aria-label="{{ _('Gérer les exemplaires de') }} « {{ card.title }} »">{{ icon("copies", 13) }}<span>{{ _("Exemplaires") }}</span></a>{% endif %}
 </div>
 {%- endmacro %}
 
@@ -55,6 +73,33 @@
   {% endif %}
   {% endfor %}
 </div>
+{%- endmacro %}
+
+{# Bande de couvertures d'une série (L11-A) : les tomes dans l'ordre, chacun avec sa couverture réelle (miniature
+   gardée, chargée à la demande) ou le visuel de remplacement ; manquants confirmés et numéros à vérifier distingués par
+   leur forme et leur libellé, jamais par la couleur seule. L'aperçu agrandi s'ouvre au survol, au focus ou à l'appui
+   long ; un clic ouvre la fiche. #}
+{% macro series_covers(title, tiles, color=0, more=0, more_href="") %}
+<ol class="sc-strip" aria-label="{{ _('Couvertures des tomes de') }} {{ title }}">
+  {% for tile in tiles %}
+  <li class="sc-t sc-{{ tile.state }}">
+    {% if tile.state == "present" %}
+    <a class="sc-a" href="{{ tile.href }}" aria-label="{{ tile.title }}"{% if tile.cover %} data-apercu="{{ tile.preview }}" data-apercu-titre="{{ tile.caption }}"{% endif %}>
+      {% if tile.cover %}<img class="sc-img" src="{{ tile.thumbnail }}" alt="" loading="lazy" decoding="async" width="56" height="84" draggable="false">{% else %}<span class="sc-img cover cv-{{ color }}" aria-hidden="true"><span class="nu">{{ tile.label }}</span></span>{% endif %}
+      <span class="sc-n" aria-hidden="true">{{ tile.label or "—" }}</span>
+      {% if tile.copies > 1 %}<span class="sc-x" aria-hidden="true">×{{ tile.copies }}</span>{% endif %}
+      {% if tile.works > 1 %}<span class="sc-x sc-dup" aria-hidden="true">{{ tile.works }} {{ _("notices") }}</span>{% elif tile.covers > 1 %}<span class="sc-e" aria-hidden="true" title="{{ _('Plusieurs éditions avec couverture') }}">{{ tile.covers }} {{ _("éd.") }}</span>{% endif %}
+      {% if tile.out %}<span class="sc-o" aria-hidden="true">{{ icon("out", 11) }}</span>{% endif %}
+    </a>
+    {% elif tile.state == "missing" %}
+    <span class="sc-ph sc-miss" role="img" aria-label="{{ tile.title }}"><span class="sc-n">{{ tile.label }}</span><small>{{ _("manquant") }}</small></span>
+    {% else %}
+    <span class="sc-ph sc-gap" role="img" aria-label="{{ tile.title }}"><span class="sc-n">{{ tile.label }}</span><small>?</small></span>
+    {% endif %}
+  </li>
+  {% endfor %}
+  {% if more %}<li class="sc-t sc-more"><a class="sc-ph" href="{{ more_href }}">+{{ more }}<small>{{ _("tomes") }}</small></a></li>{% endif %}
+</ol>
 {%- endmacro %}
 
 {% macro series_legend() %}

@@ -1259,6 +1259,20 @@ def change_status(
     """
     with database.session(write=True) as session, _business_rules():
         copy = _get_copy(session, copy_id)
+        return apply_status(session, copy, action, reason=reason, expected_version=expected_version, user_id=user_id)
+
+
+def apply_status(
+    session: Session,
+    copy: Copy,
+    action: str,
+    *,
+    reason: str = "",
+    expected_version: int | None = None,
+    user_id: int | None,
+) -> int:
+    """`change_status` dans la transaction de l'appelant (lots L11-K4) : mêmes règles, même journal. Renvoie l'œuvre."""
+    with _business_rules():
         _refuse_on_loan(session, [copy], ON_LOAN_RETURN_FIRST)
         _check_copy_version(copy, expected_version)
         target = rules.status_after_action(copy.status, action)

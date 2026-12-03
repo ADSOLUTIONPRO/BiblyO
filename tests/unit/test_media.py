@@ -12,11 +12,14 @@ from PIL import Image, PngImagePlugin
 
 from biblyo.core.media import (
     MAX_UPLOAD_BYTES,
+    MINI_SIDE,
     STORED_SIDE,
     THUMBNAIL_SIDE,
     InvalidImage,
+    digest_of_name,
     resolve_media_path,
     store_image,
+    variant_names,
 )
 
 
@@ -183,3 +186,35 @@ def test_existing_digest_name_is_resolved(tmp_path):
     assert resolve_media_path(tmp_path, f"{stored.sha256}.webp") == tmp_path / f"{stored.sha256}.webp"
     assert resolve_media_path(tmp_path, f"{stored.sha256}-v.webp") == tmp_path / f"{stored.sha256}-v.webp"
     assert resolve_media_path(tmp_path, "b" * 64 + ".webp") is None
+
+
+# --- Miniatures des listes (L11) : dérivées de la vignette à la première demande, puis gardées ----------------------
+def test_miniature_is_derived_once_from_the_thumbnail(tmp_path):
+    stored = store_image(image_bytes("PNG", size=(1200, 1800)), tmp_path)
+    mini = tmp_path / f"{stored.sha256}-m.webp"
+    assert not mini.exists()  # rien n'est fabriqué à l'enregistrement : seulement quand une liste la demande
+    assert resolve_media_path(tmp_path, mini.name) == mini
+    with Image.open(mini) as result:
+        assert result.format == "WEBP" and max(result.size) == MINI_SIDE
+    first = mini.stat().st_mtime_ns
+    assert resolve_media_path(tmp_path, mini.name) == mini
+    assert mini.stat().st_mtime_ns == first  # gardée : jamais recalculée
+
+
+def test_miniature_of_an_unknown_image_is_never_made(tmp_path):
+    assert resolve_media_path(tmp_path, "c" * 64 + "-m.webp") is None
+    assert not list(tmp_path.iterdir())
+
+
+def test_miniature_of_a_broken_file_is_refused(tmp_path):
+    (tmp_path / ("d" * 64 + "-v.webp")).write_bytes(b"pas une image")
+    assert resolve_media_path(tmp_path, "d" * 64 + "-m.webp") is None
+    assert not (tmp_path / ("d" * 64 + "-m.webp")).exists()
+
+
+def test_variant_names_and_digest_of_name():
+    digest = "e" * 64
+    assert variant_names(digest) == (f"{digest}.webp", f"{digest}-v.webp", f"{digest}-m.webp")
+    assert {digest_of_name(name) for name in variant_names(digest)} == {digest}
+    assert digest_of_name("autre.webp") is None
+    assert digest_of_name(digest + "-x.webp") is None
