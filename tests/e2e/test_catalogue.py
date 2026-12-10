@@ -79,18 +79,27 @@ def test_no_horizontal_overflow(admin_page: Page, server: Server, notices: dict[
 
 @pytest.mark.parametrize("width", [390, 1024, 1440])
 def test_notice_actions_follow_the_information(admin_page: Page, server: Server, notices, width: int) -> None:
-    """Fiche : les actions suivent les informations, sans grand vide ; sur téléphone, une seule colonne."""
+    """Fiche : les actions suivent les informations, sans grand vide ; sur téléphone, un en-tête compact (L12-J :
+    petite couverture à côté du titre, actions dessous sur toute la largeur)."""
     admin_page.set_viewport_size({"width": width, "height": 900})
     admin_page.goto(f"{server.base_url}/catalogue/notices/{notices['serie']}")
-    facts = admin_page.locator(".notice-hero .notice-facts").bounding_box()
+    facts = admin_page.locator(".notice-hero .hero-avail").bounding_box()  # L12-D : disponibilité, puis actions
     actions = admin_page.locator(".notice-hero .hero-acts").bounding_box()
     cover = admin_page.locator(".notice-hero .notice-zoom").bounding_box()
-    gap = actions["y"] - (facts["y"] + facts["height"])
+    above = facts["y"] + facts["height"]
+    if width == 390:
+        above = max(above, cover["y"] + cover["height"])
+    gap = actions["y"] - above
     assert 0 <= gap <= 24, f"{gap} px entre les informations et les actions"
     if width == 390:
-        assert cover["width"] <= 160
-        assert abs((cover["x"] + cover["width"] / 2) - width / 2) < 20  # couverture centrée
-        assert actions["y"] > cover["y"] + cover["height"]
+        # Le texte du titre (pas sa boîte, qui passe sous la couverture flottante) commence à droite de la couverture.
+        title_x = admin_page.evaluate(
+            "() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('titre-page'));"
+            " return r.getBoundingClientRect().x; }"
+        )
+        assert cover["width"] <= 100
+        assert title_x >= cover["x"] + cover["width"]
+        assert actions["y"] >= cover["y"] + cover["height"]
     else:
         assert actions["x"] > cover["x"] + cover["width"]  # à droite de la couverture
         assert actions["y"] < cover["y"] + cover["height"]  # à sa hauteur, pas en dessous
@@ -176,9 +185,10 @@ def test_cover_zoom_is_accessible(
 def test_notice_cards_do_not_stretch(admin_page: Page, server: Server, notices) -> None:
     admin_page.goto(f"{server.base_url}/catalogue/notices/{notices['coeur']}")
     heights = admin_page.evaluate(
-        "[...document.querySelectorAll('.notice-split > *')].map(e => Math.round(e.getBoundingClientRect().height))"
+        "[...document.querySelectorAll('.bd-grid > *')].map(e => Math.round(e.getBoundingClientRect().height))"
     )
-    assert len(heights) == 2 and heights[0] != heights[1]
+    # Lot L12-I : résumé, classification (et série) partagent une rangée sans s'étirer à la hauteur du plus haut.
+    assert len(heights) >= 2 and heights[0] != heights[1]
 
 
 def test_live_search_updates_results_address_and_keeps_focus(admin_page: Page, server: Server, notices) -> None:

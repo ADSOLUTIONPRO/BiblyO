@@ -104,6 +104,48 @@ def test_tokens_file_may_hold_colours(tmp_path):
     assert design.check_hard_colors(tmp_path) == []
 
 
+def _styles(tmp_path, components, base="html{font-size:100%}\nbody{font:500 var(--fs-md)/1.5 x}"):
+    """Un dossier de styles minimal : les jetons du dépôt, une base et des composants donnés."""
+    (tmp_path / "tokens.css").write_text(design.TOKENS.read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / "base.css").write_text(base, encoding="utf-8")
+    (tmp_path / "components.css").write_text(components, encoding="utf-8")
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    "rule", [".a{font:700 13px var(--font-ui)}", ".a{font-size:15px}", ".a{color:x;font-size:9.5px}"]
+)
+def test_pixel_font_size_is_refused(tmp_path, rule):
+    problems = design.check_typography(_styles(tmp_path, rule))
+    assert any("taille de police en px (.a)" in problem for problem in problems)
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        ".a{font:700 var(--fs-sm) var(--font-ui)}",
+        ".spn .tx{font-size:9px}",
+        ".brand .wm{font:700 22px/1 x}",
+        ".a{font-size:.92em}",
+    ],
+)
+def test_rem_tokens_and_drawn_objects_are_accepted(tmp_path, rule):
+    assert design.check_typography(_styles(tmp_path, rule)) == []
+
+
+def test_root_and_body_sizes_are_required(tmp_path):
+    problems = design.check_typography(_styles(tmp_path, "", base="html{font-size:62.5%}\nbody{font:500 14px x}"))
+    assert any("font-size:100 %" in problem for problem in problems)
+    assert any("var(--fs-md)" in problem for problem in problems)
+
+
+def test_type_scale_is_required(tmp_path):
+    styles = _styles(tmp_path, "")
+    tokens = styles / "tokens.css"
+    tokens.write_text(tokens.read_text(encoding="utf-8").replace("--fs-h1:2rem;", "--fs-h1:28px;"), encoding="utf-8")
+    assert any("--fs-h1 doit valoir 2rem" in problem for problem in design.check_typography(styles))
+
+
 def test_vendored_files_match_their_digests():
     assert vendor.check() == []
 

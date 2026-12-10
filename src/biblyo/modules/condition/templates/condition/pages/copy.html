@@ -9,7 +9,7 @@
 {% block content %}
 {% from "catalogue/fragments/exemplaires.html" import carnet_badge with context %}
 {% call page_header(_("Carnet d’état"), _("Déclarer l’état du livre"), "she", "eye") %}
-  {% if retour %}{{ link_button(_("Retour à la liste"), retour, "g", "undo") }}{% endif %}
+  {% if retour %}{{ link_button(_("Retour à la fiche du livre") if retour.startswith("/catalogue/notices/") else _("Retour à la liste"), retour, "g", "undo") }}{% endif %}
   {{ link_button(_("Retour au livre"), "/exemplaires/" ~ state.copy_id ~ ("?retour=" ~ (retour | urlencode) if retour else ""), "g", "undo" if not retour else "open") }}
 {% endcall %}
 {% if run_nav %}

@@ -1,5 +1,120 @@
 # Notes de version
 
+## 1.6.0
+
+**La fiche du livre devient un tableau de bord illustré.** Un en-tête compact (vraie couverture, type et public,
+série et tome, personnes, disponibilité, Prêter / Modifier / Ajouter un exemplaire, menu « ⋯ », onglets en pied
+d'en-tête), puis, dans un seul ordre pour la lecture, le clavier et tous les écrans : les **exemplaires** et leurs
+actions, les **informations clés modifiables là où on les lit** (année ou date, ISBN, ISSN, public, éditeur), la
+complétude avec « Chercher les informations manquantes », la **classification en badges illustrés**, le résumé du
+tome avec une ambiance de son univers, la série avec la couverture du premier tome, les derniers mouvements et
+l'historique complet, la navigation entre tomes en haut et en bas. **Portraits, logos et illustrations de série**
+avec leur provenance ; **typographie à 16 px** ; une nouvelle identité illustrée, peinte et dessinée. Une information
+inconnue cache sa carte au lieu d'afficher « Non renseigné ». Comprend tout 1.5.0.
+
+Révision du schéma : **0019** (portraits, logos et illustrations), appliquée par `biblyo db upgrade` après une
+sauvegarde vérifiée prise automatiquement, depuis 0018 (1.5.0) ou, en une fois avec 0017 et 0018, depuis 0016
+(1.4.0). Elle **crée** une table (`entity_images`) et n'écrit dans aucune ligne existante : exemplaires,
+codes-barres, numéros d'inventaire, séquences, prêts, lecteurs, notices, séries, constats et photos restent
+identiques ; aucune image n'est créée par la révision ; la complétude n'en dépend pas. Les sauvegardes contiennent
+les images rattachées.
+
+Retour arrière : 1.5.0 ne sait pas lire une base en révision 0019 ; face à elle, elle reste en maintenance sans rien
+écrire. Revenir à 1.5.0 demande l'image 1.5.0 **et** la restauration de la sauvegarde prise juste avant la mise à
+jour (`biblyo backup restore`) ; ce qui a été saisi depuis n'y est pas. La descente 0019 → 0018 (commande d'essai,
+jamais en production) est exacte tant qu'aucune image n'est rattachée, et **refusée** dès qu'il y en a une : elle ne
+supprime jamais une image en silence. Depuis 1.4.0, même principe : image 1.4.0 et sauvegarde d'avant la mise à jour.
+
+### Illustrations peintes (lot L12-J)
+
+- **BiblyO Illustration Pack 1.0**, validé par le Club : 45 illustrations peintes en WebP (badges de classification,
+  univers littéraires, ambiances, deux personnages fictifs), créées dans ChatGPT pour biblyO. Le coin lecture dans la
+  barre latérale, un paysage de livres dans l'en-tête, l'univers du livre dans le résumé, des ambiances dans les
+  écrans vides. Badge peint quand son texte est le libellé ou son équivalent validé (« BD » pour « Bande dessinée »,
+  « Art » pour « Arts », « Conte » pour « Contes », le vrai libellé restant écrit) ; les dessins SVG restent pour les
+  petites icônes et les autres libellés. Les illustrations originales de biblyO (peintes et SVG) sont sous
+  **EUPL-1.2**, dans la mesure où les droits nécessaires existent ; marques, logos, couvertures, portraits et médias
+  tiers en sont exclus. Provenance et conditions : `ASSETS-LICENSE.md`, désormais livré avec `NOTICE` dans l'image.
+- **La fiche se lit dans un seul ordre** : exemplaires et leurs actions d'abord, puis informations clés et complétude
+  (« Chercher les informations manquantes » à côté), classification et résumé élargis, série et mouvements. Sur
+  téléphone, un en-tête compact met les exemplaires dans le premier écran. Deux exemplaires ou plus : cartes côte à
+  côte sur toute la largeur, teintées de leur disponibilité. Aucune migration.
+
+### Exemplaires et carnet d'état
+
+- Chaque exemplaire est une carte : son code et **son code-barres, qui encode exactement l'identifiant `EX-`**,
+  l'inventaire, la cote, l'emplacement et ses voisins de rangement, la disponibilité, l'état physique, le carnet et le
+  dernier contrôle. **Prêter / Retour, Modifier et Contrôler l'état** restent visibles ; le menu « ⋯ » garde
+  l'étiquette, le déplacement, la fiche et l'historique.
+- Un exemplaire : une carte complète ; deux ou trois : des cartes compactes côte à côte (voisins, édition, statut et
+  note sous « Plus d'informations ») ; au-delà : un tableau paginé qui passe en lignes-cartes quand la place manque.
+- **Enregistrer et ajouter un exemplaire** sur le formulaire d'une nouvelle édition : retour au tableau de bord,
+  ajout rapide ouvert sur cette édition ; rien n'est créé sans confirmation.
+- **Ajout rapide sans changer de page** (édition, nombre, emplacement), **modification rapide** en une fenêtre
+  (seuls les champs montrés changent ; une modification faite entre-temps est refusée).
+- « Contrôler l'état » ouvre le vrai carnet ; « Retour à la fiche du livre » ramène au tableau de bord à jour.
+
+### Identité graphique
+
+- 94 pictogrammes et 102 illustrations dessinées pour biblyO (SVG, palette claire et sombre) : types de document,
+  24 classes, ambiances, 10 univers, gestion physique, 38 badges de classification, 10 ambiances de résumé, un coin
+  lecture et cinq personnages. Ils servent aux petites tailles et partout où le pack peint n'a pas d'équivalent ;
+  la galerie `docs/design/illustrations/galerie.html` les montre tous. Les illustrations peintes du pack (ci-dessus)
+  prennent leur place dans la barre latérale, l'en-tête, le résumé, les badges et les écrans vides.
+- Aucun personnage d'œuvre commercialisée ; logo, favicon, sarcelle, barre sombre et polices inchangés. Les
+  illustrations décorent : jamais une donnée, jamais l'histoire du livre, jamais le portrait d'une personne réelle.
+- Cartes du catalogue avec le pictogramme du type et la classe en couleur ; avatars à initiales.
+- Un catalogue filtré par catégorie ou par genre montre le badge de ce classement, avec « Retirer ce filtre ». Les
+  badges et les mots-clés de la fiche mènent bien au catalogue filtré (ils menaient jusque-là au catalogue entier).
+
+### Portraits, logos et illustrations de série
+
+- Une image par personne, éditeur ou série, envoyée par le Club avec sa nature (photographie, dessin, logo), son
+  origine, son crédit, sa licence et une confirmation explicite ; réemployée sur tous les livres associés ; légende de
+  provenance affichée. Jamais un portrait inventé : sans image, les initiales.
+- Recherche **facultative**, désactivée par défaut, dans Wikidata et Wikimedia Commons : seules les images du domaine
+  public ou sous CC0, CC BY, CC BY-SA s'importent, après validation. Chaque résultat dit son statut : importable,
+  licence non reconnue, droits insuffisants, image indisponible ; une erreur de téléchargement n'est jamais présentée
+  comme un refus de droits. Pour un logo, la licence de l'image est distinguée du droit des marques.
+- Téléchargement limité à `upload.wikimedia.org` et `thumb.wikimedia.org` (nom exact, HTTPS, port 443, deux
+  redirections au plus, vers les seuls noms Wikimedia déclarés), type réel, dimensions et taille vérifiés, image réencodée.
+- Nouvelle fiche d'un éditeur (ses livres, son logo).
+
+### Raccourcis
+
+- **Chercher les informations manquantes** depuis le bloc Complétude : la même recherche que « Enrichir » (sources,
+  comparaison, validation, provenance), sans passer par « ⋯ ».
+- **Voir l'historique complet** d'un livre et de ses exemplaires ; le nom du lecteur n'y paraît qu'avec les droits qui
+  le montrent déjà ailleurs.
+
+### Lisibilité
+
+- Typographie en rem sur une base de 16 px : texte, boutons (compacts compris), libellés, légendes, champs et menus à
+  1rem ; plus rien d'ordinaire sous 14 px, vérifié sur les tailles **calculées** par le navigateur. Aucun défilement
+  horizontal à 320, 390, 820, 1024 et 1440 px.
+
+### Corrections
+
+- Les illustrations (WebP) et les polices (WOFF2) sont servies avec leur vrai type dans l'image Docker, qui ne
+  connaissait pas ces extensions : elles partaient en `application/octet-stream`.
+- Un menu déroulant aux options longues ne fait plus déborder la page sur téléphone sous WebKit.
+
+### Limites connues
+
+Acceptées pour cette version :
+
+- **Illustrations peintes** : images générées avec ChatGPT ; la licence EUPL-1.2 ne vaut que dans la mesure où des
+  droits existent sur elles, et aucune exclusivité n'est revendiquée (`ASSETS-LICENSE.md`).
+- Les badges peints portent un texte français : une autre langue d'interface garderait les dessins SVG. Sans badge
+  peint équivalent (Jeunesse, Animaux, Sport, Philosophie, Informatique, Technologie, Livre, Revue, Comics) et pour
+  les univers « Enquête en ville » et « Scène et arts », les dessins SVG restent.
+- Les décors se masquent quand la place manque : coin lecture sous 1 100 px de hauteur, paysage de l'en-tête sous
+  1 360 px de largeur.
+- Au-delà de trois exemplaires, le tableau des exemplaires reste dense sur ordinateur (emplacement sur plusieurs
+  lignes) ; il passe en lignes-cartes sur tablette et téléphone.
+- La recherche de portraits et de logos dans Wikidata et Wikimedia Commons est désactivée par défaut ; toute image
+  importée l'est après validation, avec sa licence.
+
 ## 1.5.0
 
 **Catalogue avancé, exemplaires et étagères illustrées.** Une page « Tous les exemplaires » (un livre physique par

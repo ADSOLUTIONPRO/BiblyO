@@ -51,7 +51,7 @@ RUN useradd --system --uid 10001 --home /nonexistent --shell /usr/sbin/nologin b
  && chown biblyo:biblyo /data /backups
 WORKDIR /app
 COPY --from=ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490 /uv /usr/local/bin/uv
-COPY pyproject.toml uv.lock README.md LICENSE THIRD_PARTY_NOTICES.md ./
+COPY pyproject.toml uv.lock README.md LICENSE NOTICE THIRD_PARTY_NOTICES.md ASSETS-LICENSE.md ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY src ./src
 COPY --from=css /build/src/biblyo/static/dist ./src/biblyo/static/dist

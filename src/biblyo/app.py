@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import mimetypes
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -50,6 +51,16 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         await run_in_threadpool(runner.stop)
 
 
+#: Types des fichiers statiques que Python ne connaît pas sans table du système : l'image Debian n'en a pas, et les
+#: illustrations peintes et les polices y partaient en `application/octet-stream` (avec `nosniff`).
+STATIC_TYPES: dict[str, str] = {".webp": "image/webp", ".woff2": "font/woff2"}
+
+
+def register_static_types() -> None:
+    for extension, mime in STATIC_TYPES.items():
+        mimetypes.add_type(mime, extension)
+
+
 def create_app(settings: Settings | None = None, modules: list[Module] | None = None) -> FastAPI:
     settings = settings or Settings()
     ordered = order_modules(modules if modules is not None else all_modules())
@@ -82,6 +93,7 @@ def create_app(settings: Settings | None = None, modules: list[Module] | None = 
     app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)  # le dernier ajouté enveloppe les autres : aucune réponse n'y échappe
 
+    register_static_types()
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     app.include_router(health.router)
     for module in ordered:

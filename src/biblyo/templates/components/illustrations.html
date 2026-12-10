@@ -1,0 +1,41 @@
+{#- Lot L12-C : pictogrammes et illustrations originales de biblyO (docs/design/illustrations.md).
+    Décoratifs par défaut : le libellé voisin porte le sens. Aucun style en ligne. -#}
+
+{# Pictogramme d'une couleur (feuille pictos.svg), de la couleur du texte ou de la teinte (.hue-*) qui l'entoure. #}
+{% macro picto(name, size=20, label="") %}
+<svg class="pic" width="{{ size }}" height="{{ size }}" viewBox="0 0 32 32"{% if label %} role="img" aria-label="{{ label }}"{% else %} aria-hidden="true" focusable="false"{% endif %}><use href="{{ static_url('illustrations/pictos.svg') }}#{{ name }}"></use></svg>
+{%- endmacro %}
+
+{# Pictogramme dans sa pastille douce ; `hue` : une des teintes des classes (coral, teal…). #}
+{% macro picto_chip(name, size=20, hue="", label="", large=False) %}
+<span class="pic-chip{% if large %} lg{% endif %}{% if hue %} hue-{{ hue }}{% endif %}">{{ picto(name, size, label) }}</span>
+{%- endmacro %}
+
+{# Pastille d'une catégorie ou d'un genre : son libellé réel, le pictogramme de sa classe illustrée s'il en a une. #}
+{% macro class_tag(label, href="", inherited=False) %}
+{% set hue = illus.classification_hue(label) %}
+<{{ "a" if href else "span" }} class="cl-tag hue-{{ hue }}"{% if href %} href="{{ href }}"{% endif %}>{{ picto(illus.classification_picto(label), 18) }}<span>{{ label }}</span>{% if inherited %}<span class="sr"> {{ _("(hérité de la série)") }}</span>{% endif %}</{{ "a" if href else "span" }}>
+{%- endmacro %}
+
+{# Illustration en couleurs (feuille scenes.svg), en palette claire et sombre : le thème affiche la bonne. #}
+{% macro scene(name, width, height, label="", extra="") %}
+<span class="ill{% if extra %} {{ extra }}{% endif %}"{% if label %} role="img" aria-label="{{ label }}"{% else %} aria-hidden="true"{% endif %}>
+  <svg class="ill-c" viewBox="0 0 {{ width }} {{ height }}" focusable="false"><use href="{{ static_url('illustrations/scenes.svg') }}#{{ name }}"></use></svg>
+  <svg class="ill-s" viewBox="0 0 {{ width }} {{ height }}" focusable="false"><use href="{{ static_url('illustrations/scenes.svg') }}#{{ name }}--sombre"></use></svg>
+</span>
+{%- endmacro %}
+
+{# Lot L12-F : une personne. Son portrait s'il a été rattaché (choisi par le Club, avec sa provenance), sinon ses
+   initiales sur une teinte fixe : jamais un visage inventé. Décoratif : le nom est écrit à côté. #}
+{% macro avatar(name, seed=0, image=none, large=False) %}
+{% if image %}<img class="bk-ava is-img{% if large %} is-lg{% endif %}" src="{{ image.thumbnail if large else image.miniature }}" alt="" loading="lazy" decoding="async">
+{% else %}{% set parts = name.split() %}<span class="bk-ava{% if large %} is-lg{% endif %} hue-{{ illus.AVATAR_HUES[seed % illus.AVATAR_HUES | length] }}" aria-hidden="true">{{ ((parts[0][:1] if parts else "?") ~ (parts[-1][:1] if parts | length > 1 else "")) | upper }}</span>{% endif %}
+{%- endmacro %}
+
+
+{# Lot L12-J : une illustration peinte du pack (WebP local, dimensions natives). Décorative par défaut ; `label` en
+   fait une image porteuse de sens. Les fonds incorporés (`is-plate`) se présentent en vignette dans les deux thèmes,
+   sans recoloration. `eager` pour une image visible dès l'arrivée. #}
+{% macro painted(image, extra="", label="", eager=False) %}
+<img class="pk{% if not image.transparent %} is-plate{% endif %}{% if extra %} {{ extra }}{% endif %}" src="{{ static_url(image.path) }}" width="{{ image.width }}" height="{{ image.height }}" alt="{{ label }}"{% if not eager %} loading="lazy"{% endif %} decoding="async">
+{%- endmacro %}

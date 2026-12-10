@@ -1,0 +1,115 @@
+{
+ "query": {
+  "pages": {
+   "1": {
+    "pageid": 1,
+    "ns": 6,
+    "title": "File:Lou Marée, portrait dessiné (essai).png",
+    "imagehelp": "",
+    "imageinfo": [
+     {
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/essai-1.png/800px-essai-1.png",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/essai-1.png",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Lou_Marée,_portrait_dessiné_(essai).png",
+      "mime": "image/png",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC BY 4.0"
+       },
+       "License": {
+        "value": "cc-by-4.0"
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:Essai\">Atelier d’essai</a>"
+       },
+       "UsageTerms": {
+        "value": "Creative Commons Attribution 4.0"
+       },
+       "AttributionRequired": {
+        "value": "true"
+       }
+      }
+     }
+    ]
+   },
+   "2": {
+    "pageid": 2,
+    "ns": 6,
+    "title": "File:Lou Marée, photographie sans licence (essai).jpg",
+    "imagehelp": "",
+    "imageinfo": [
+     {
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/essai-2.png/800px-essai-2.png",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/essai-2.png",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Lou_Marée,_photographie_sans_licence_(essai).jpg",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": ""
+       },
+       "License": {
+        "value": ""
+       },
+       "Artist": {
+        "value": "Inconnu"
+       }
+      }
+     }
+    ]
+   },
+   "3": {
+    "pageid": 3,
+    "ns": 6,
+    "title": "File:Voilier (essai).jpg",
+    "imagehelp": "",
+    "imageinfo": [
+     {
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/essai-3.png/800px-essai-3.png",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/essai-3.png",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Voilier_(essai).jpg",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC0"
+       },
+       "License": {
+        "value": "cc0"
+       },
+       "Artist": {
+        "value": "Essai"
+       }
+      }
+     }
+    ]
+   },
+   "4": {
+    "pageid": 4,
+    "ns": 6,
+    "title": "File:Éditions du Port, logo (essai).png",
+    "imagehelp": "",
+    "imageinfo": [
+     {
+      "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/essai-4.png/960px-essai-4.png?utm_source=commons.wikimedia.org",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/essai-4.png",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Éditions_du_Port,_logo_(essai).png",
+      "mime": "image/png",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "Public domain"
+       },
+       "License": {
+        "value": "pd"
+       },
+       "Artist": {
+        "value": "Éditions du Port"
+       },
+       "Restrictions": {
+        "value": "trademarked"
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse
 from jinja2 import ChoiceLoader, Environment, FileSystemLoader, StrictUndefined, select_autoescape
 
 from biblyo import __copyright__, __version__
-from biblyo.core import i18n
+from biblyo.core import i18n, illustration_pack, illustrations
 
 PACKAGE_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = PACKAGE_DIR / "static"
@@ -43,6 +43,10 @@ class Templates:
             number=i18n.number,
         )
         self.env.globals.update(static_url=static_url, app_version=__version__, app_copyright=__copyright__)
+        # Vocabulaire illustré (lot L12-C) : quel dessin pour quelle valeur réelle.
+        self.env.globals["illus"] = illustrations
+        # Illustrations peintes du pack 1.0 (lot L12-J), avec les dessins SVG en repli.
+        self.env.globals["pack"] = illustration_pack
         self.context_processors: list[ContextProcessor] = []
         self.response_hooks: list[ResponseHook] = []
 

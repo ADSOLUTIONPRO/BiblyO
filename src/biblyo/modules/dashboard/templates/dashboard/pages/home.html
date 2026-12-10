@@ -64,7 +64,7 @@
   {% else %}
   <section class="card" aria-labelledby="titre-accueil">
     <h2 id="titre-accueil" class="sr">{{ _("Votre bibliothèque") }}</h2>
-    {{ empty_state("book", _("Votre bibliothèque est prête"), _("Le catalogue est encore vide. Les lecteurs et les prêts arriveront avec les prochains lots.")) }}
+    {{ empty_state("book", _("Votre bibliothèque est prête"), _("Le catalogue est encore vide. Les lecteurs et les prêts arriveront avec les prochains lots."), painting=pack.ambiance("bibliotheque")) }}
   </section>
   {% endif %}
 </div>

@@ -877,6 +877,14 @@ def book_loans_tab(session: Any, auth: AuthContext | None, work_id: int) -> repo
     return repo.book_loans(session, work_id, service.today(), visibility_of(auth), auth.can(rules.HISTORY))
 
 
+def book_history(session: Any, auth: AuthContext | None, work_id: int) -> repo.BookLoans | None:
+    """L'historique complet des prêts d'un livre (lot L12-I) : mêmes droits que l'onglet « Prêts », sans la limite."""
+    if auth is None or not (auth.can(rules.LEND) or auth.can(rules.RENEW) or auth.can(rules.HISTORY)):
+        return None
+    detailed = auth.can(rules.HISTORY)
+    return repo.book_loans(session, work_id, service.today(), visibility_of(auth), detailed, recent=500)
+
+
 def dashboard_context(session: Any, auth: AuthContext) -> dict[str, Any]:
     if not (auth.can(rules.LEND) or auth.can(rules.RENEW) or auth.can(rules.HISTORY)):
         return {}

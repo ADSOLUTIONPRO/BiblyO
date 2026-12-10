@@ -11,6 +11,8 @@ test de la barrière n'appelle un service réel.
 | `bnf/` | Catalogue général de la BnF, service SRU `https://catalogue.bnf.fr/api/SRU` | Licence Ouverte de l'État (Etalab 2.0), réutilisation libre avec mention de la source et de la date | « Bibliothèque nationale de France », zones `801$b` et `801$c` de chaque notice, date de relevé ci-dessus |
 | `sudoc/` | Sudoc (Abes) : SRU `https://www.sudoc.abes.fr/cbs/sru/`, `isbn2ppn`, notice par PPN | Licence Ouverte de l'État, réutilisation libre avec mention de la source et de la date de récupération | « Abes », zones `801$b` et `801$c` de chaque notice, date de relevé ci-dessus |
 
+| `wikimedia/` | **Réponses inventées** au format de Wikidata et de Wikimedia Commons (lot L12-F) | Créées pour les essais : aucune réponse réelle, aucune personne ni marque réelle ; `image-essai.png` est un dessin de formes simples créé pour le projet | « Réponse enregistrée pour les essais » |
+
 Aucune image de couverture n'est conservée ici : leurs conditions de réutilisation ne sont pas encore établies
 (décision D13 du plan).
 

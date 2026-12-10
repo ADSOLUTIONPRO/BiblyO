@@ -485,6 +485,7 @@ def fiche_drop_draft(request: Request, work_id: int, auth: CanEdit, form: Form) 
 DIRECT = {
     "titre": "sec-identification",
     "sous_titre": "sec-identification",
+    "public": "sec-identification",  # lot L12-D : seulement hors héritage (une série au public défini a ses commandes)
     "editeur": "sec-publication",
     "annee": "sec-publication",
     "pages": "sec-publication",
@@ -521,19 +522,35 @@ def direct_field(request: Request, work_id: int, auth: CanEdit, form: Form) -> R
         ]
     )
     suffix = f"&edition={edition.id}" if edition.id != notice.primary.id else ""
-    back = f"/catalogue/notices/{work_id}?onglet=notice{suffix}#{DIRECT[name]}"
+    board = forms.first(form, "retour") == "apercu"  # lot L12-D : depuis le tableau de bord, on y revient
+    tab = "apercu" if board else "notice"
+    if board:
+        back = f"/catalogue/notices/{work_id}{'?' + suffix[1:] if suffix else ''}#{_BOARD_ANCHORS.get(name, 'infos')}"
+    else:
+        back = f"/catalogue/notices/{work_id}?onglet=notice{suffix}#{DIRECT[name]}"
     try:
         saved = fiche.save(database, notice, edition, single, auth.user_id)
     except FormErrors as exc:
         from biblyo.modules.catalogue.routes import _notice_page
 
         message = next(iter(exc.fields.values()), _("Cette valeur n’est pas valable."))
-        return _notice_page(request, work_id, tab="notice", edition_id=edition.id, message=message, status=400)
+        return _notice_page(request, work_id, tab=tab, edition_id=edition.id, message=message, status=400)
     except (ConflictError, BusinessError) as exc:
         from biblyo.modules.catalogue.routes import _notice_page
 
-        return _notice_page(request, work_id, tab="notice", edition_id=edition.id, message=exc.message, status=409)
+        return _notice_page(request, work_id, tab=tab, edition_id=edition.id, message=exc.message, status=409)
     return _go_with_flash(request, back, "fiche_saved" if saved.changed else "fiche_unchanged")
+
+
+#: Sur le tableau de bord, l'endroit où revenir après une saisie directe : la carte ou le bloc du champ.
+_BOARD_ANCHORS = {
+    "annee": "info-annee",
+    "editeur": "info-editeur",
+    "public": "info-public",
+    "resume": "bloc-resume",
+    "categories": "bloc-classification",
+    "genres": "bloc-classification",
+}
 
 
 # --- Public hérité de la série : les deux commandes explicites d'un tome (L11-J1) -------------------------------------
@@ -542,11 +559,12 @@ def audience_mode(request: Request, work_id: int, auth: CanEdit, form: Form) -> 
     mode = forms.first(form, "mode")
     back = forms.first(form, "retour")
     context = Context.read(form)
-    target = (
-        context.fiche_url(work_id)
-        if back == "fiche"
-        else f"/catalogue/notices/{work_id}?onglet=notice#sec-identification"
-    )
+    if back == "fiche":
+        target = context.fiche_url(work_id)
+    elif back == "apercu":  # lot L12-D : la carte « Public » du tableau de bord
+        target = f"/catalogue/notices/{work_id}#info-public"
+    else:
+        target = f"/catalogue/notices/{work_id}?onglet=notice#sec-identification"
     try:
         heritage.set_audience_mode(
             request.app.state.database,
@@ -562,7 +580,8 @@ def audience_mode(request: Request, work_id: int, auth: CanEdit, form: Form) -> 
         message = (next(iter(exc.fields.values()), "") if isinstance(exc, FormErrors) else exc.message) or _(
             "Choisissez un public."
         )
-        return _notice_page(request, work_id, tab="notice", message=message, status=400)
+        tab = "apercu" if back == "apercu" else "notice"
+        return _notice_page(request, work_id, tab=tab, message=message, status=400)
     return _go_with_flash(request, target, "audience_exception" if mode == "propre" else "audience_follow")
 
 

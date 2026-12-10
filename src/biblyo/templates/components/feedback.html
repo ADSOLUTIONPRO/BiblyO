@@ -1,4 +1,5 @@
 {% from "components/icons.html" import icon %}
+{% from "components/illustrations.html" import scene, painted %}
 
 {# Un état n'est jamais porté par la couleur seule : le libellé, et une pastille, l'accompagnent. #}
 {% macro badge(label, kind="neutral", dot=True) %}
@@ -20,9 +21,11 @@
 <div class="toast t-{{ kind }}"><span>{{ text }}</span><button type="button" data-close-toast>{{ _("Fermer") }}</button></div>
 {%- endmacro %}
 
-{% macro empty_state(icon_name, title, text="") %}
+{#- Lot L12-I : `figure`, un personnage biblyO (perso-…) à la place du pictogramme, purement décoratif.
+    Lot L12-J : `painting`, une illustration peinte du pack (ambiance ou personnage fictif), décorative elle aussi. -#}
+{% macro empty_state(icon_name, title, text="", figure="", painting=none) %}
 <div class="empty">
-  <div class="ill">{{ icon(icon_name, 28) }}</div>
+  {% if painting %}<div class="empty-fig is-painted">{{ painted(painting) }}</div>{% elif figure %}<div class="empty-fig">{{ scene(figure, 140, 180) }}</div>{% else %}<div class="ill">{{ icon(icon_name, 28) }}</div>{% endif %}
   <b>{{ title }}</b>
   {% if text %}<div class="tx">{{ text }}</div>{% endif %}
   {% if caller is defined %}{{ caller() }}{% endif %}

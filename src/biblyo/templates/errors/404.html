@@ -4,7 +4,7 @@
 {% block title %}{{ _("Page introuvable") }} — biblyO{% endblock %}
 {% block content %}
 <h1 class="sr">{{ _("Page introuvable") }}</h1>
-{% call empty_state("search", _("Page introuvable"), _("Cette page n’existe pas ou plus.")) %}
+{% call empty_state("search", _("Page introuvable"), _("Cette page n’existe pas ou plus."), painting=pack.ambiance("loupe-livre")) %}
   {{ link_button(_("Retour à l’accueil"), "/", "p") }}
 {% endcall %}
 {% endblock %}

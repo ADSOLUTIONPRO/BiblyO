@@ -55,6 +55,7 @@ def test_enrich_a_book_with_the_assistant(page: Page, server: Server) -> None:
     problems = watch(page)
     work = make_notice(server.settings, "Le Petit Prince", isbn="9782070612758", publisher="Galimard")
     page.goto(f"{server.base_url}/catalogue/notices/{work}")
+    page.get_by_role("button", name="Autres actions sur ce livre").click()  # lot L12-D : menu « ⋯ » de l'en-tête
     page.get_by_role("link", name="Enrichir").first.click()
     expect(page.locator("h1")).to_contain_text("Enrichir un livre")
     expect(page.get_by_text("Il manque :")).to_be_visible()

@@ -1,0 +1,29 @@
+{% extends layout %}
+{% from "components/catalogue.html" import crumbs %}
+{% from "components/illustrations.html" import picto_chip %}
+{% block title %}{{ _("Historique") }} — {{ notice.title }} — biblyO{% endblock %}
+{% block content %}
+{#- Lot L12-I : l'historique complet d'un livre et de ses exemplaires, tiré des journaux existants. L'emprunteur n'est
+    nommé qu'avec le droit de voir l'historique des prêts ; constats et entretien qu'avec le droit de voir le carnet. -#}
+{% set trail = [(_("Catalogue"), "/catalogue")] %}
+{% if notice.series %}{% set trail = trail + [(notice.series.title, "/catalogue/series/" ~ notice.series.series_id)] %}{% endif %}
+{{ crumbs(trail + [(notice.title, "/catalogue/notices/" ~ notice.id), (_("Historique"), "")]) }}
+<section class="card" aria-labelledby="titre-page">
+  <div class="card-h"><h1 id="titre-page" tabindex="-1">{{ _("Historique de « %(titre)s »", titre=notice.title) }}</h1>
+    <a class="btn btn-g btn-sm push-end" href="/catalogue/notices/{{ notice.id }}#mouvements-livre">{{ _("Retour à la fiche du livre") }}</a></div>
+  <div class="card-b">
+    <p class="muted m0">
+      {{ ngettext("%(num)d fait enregistré", "%(num)d faits enregistrés", lines | length) }} :
+      {{ _("entrées au fonds, rangements, déplacements et statuts") }}{% if loans_shown %}, {{ _("prêts et retours") }}{% endif %}{% if private %}, {{ _("constats et décisions d’entretien") }}{% endif %}.
+      {% if loans_shown and not readers_shown %}{{ _("Les emprunteurs ne sont nommés qu’avec le droit de voir l’historique des prêts.") }}{% endif %}
+    </p>
+    {% if lines %}
+    <ol class="bd-moves hist-list mt-s">
+      {% for move in lines %}
+      <li>{{ picto_chip(move.picto, 16) }}<span class="min0"><span class="bd-move-t">{{ move.label }}{% if move.who %} — {{ move.who }}{% endif %}</span><span class="bd-move-m">{{ move.at | datetime_short }}{% if move.code %} · {% if move.copy_id %}<a class="mono" href="/exemplaires/{{ move.copy_id }}">{{ move.code }}</a>{% else %}<span class="mono">{{ move.code }}</span>{% endif %}{% endif %}</span></span></li>
+      {% endfor %}
+    </ol>
+    {% else %}<p class="muted m0 mt-s">{{ _("Aucun fait enregistré pour l’instant.") }}</p>{% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -9,6 +9,7 @@ from biblyo.core.i18n import _
 from biblyo.core.modules import Module, NavEntry, Permission
 from biblyo.modules.circulation import models as models
 from biblyo.modules.circulation.routes import (
+    book_history,
     book_loans_tab,
     dashboard_context,
     patron_export,
@@ -48,5 +49,6 @@ MODULE = Module(
         "patron_loans": patron_loans_card,
         "patron_export": patron_export,
         "book_loans": book_loans_tab,
+        "book_history": book_history,
     },
 )

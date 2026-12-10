@@ -23,6 +23,7 @@ EXPECTED_TABLES = {
     "edition_identifier_statuses",  # 0016
     "series_tags",  # 0017 : informations communes des séries
     "catalogue_runs",  # 0017 : parcours « Enregistrer et suivant »
+    "entity_images",  # 0019 : portraits, logos et illustrations de série
     "condition_defect_types",  # 0015 : carnet d'état
     "condition_reports",
     "condition_findings",

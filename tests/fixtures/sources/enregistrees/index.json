@@ -21,5 +21,14 @@
   {"contains": "query=bib.anywhere%20all%20%22du%20scenario%20la%20realisation%20bernard%20duc%22&", "file": "../l7/../bnf/l7-du-scenario-niveau5.xml"},
   {"contains": "query=tou%3Ddu%20scenario%20la%20realisation%20bernard%20duc", "file": "../l7/../sudoc/l7-du-scenario-niveau5.xml"},
   {"contains": "search.json?title=Du+sc%C3%A9nario+%C3%A0+la+r%C3%A9alisation", "file": "../l7/du-scenario-openlibrary-recherche.json", "content_type": "application/json"},
-  {"contains": "recupererImage", "file": "../../page-erreur-500.html", "status": 500, "content_type": "text/html;charset=utf-8"}
+  {"contains": "recupererImage", "file": "../../page-erreur-500.html", "status": 500, "content_type": "text/html;charset=utf-8"},
+  {"contains": "srsearch=haswbstatement%3AP268%3D", "file": "../wikimedia/wikidata-identifiant-bnf.json", "content_type": "application/json"},
+  {"contains": "search=Lou+Mar%C3%A9e", "file": "../wikimedia/wikidata-recherche-lou-maree.json", "content_type": "application/json"},
+  {"contains": "ids=Q990001", "file": "../wikimedia/wikidata-entites-lou-maree.json", "content_type": "application/json"},
+  {"contains": "search=%C3%89ditions+du+Port", "file": "../wikimedia/wikidata-recherche-editions-du-port.json", "content_type": "application/json"},
+  {"contains": "ids=Q990010", "file": "../wikimedia/wikidata-entites-editions-du-port.json", "content_type": "application/json"},
+  {"contains": "www.wikidata.org/w/api.php", "file": "../wikimedia/wikidata-vide.json", "content_type": "application/json"},
+  {"contains": "commons.wikimedia.org/w/api.php", "file": "../wikimedia/commons-fichiers.json", "content_type": "application/json"},
+  {"contains": "upload.wikimedia.org", "file": "../wikimedia/image-essai.png", "content_type": "image/png"},
+  {"contains": "thumb.wikimedia.org", "file": "../wikimedia/image-essai.png", "content_type": "image/png"}
 ]

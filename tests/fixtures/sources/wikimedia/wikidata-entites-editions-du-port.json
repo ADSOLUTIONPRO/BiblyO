@@ -1,0 +1,46 @@
+{
+ "entities": {
+  "Q990010": {
+   "id": "Q990010",
+   "labels": {
+    "fr": {
+     "language": "fr",
+     "value": "Éditions du Port"
+    }
+   },
+   "descriptions": {
+    "fr": {
+     "language": "fr",
+     "value": "maison d'édition fictive"
+    }
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "id": "Q2085381"
+        }
+       }
+      }
+     }
+    ],
+    "P154": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P154",
+       "datavalue": {
+        "value": "Éditions du Port, logo (essai).png"
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

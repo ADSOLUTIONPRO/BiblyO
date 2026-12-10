@@ -1,6 +1,7 @@
 {% from "components/icons.html" import icon %}
 {% from "components/feedback.html" import badge %}
 {% from "catalogue/fragments/metadata.html" import copy_pictos %}
+{% from "components/illustrations.html" import picto %}
 
 {# Couverture : l'image jointe, sinon un visuel de remplacement fidèle à la maquette, qui ne remplace aucune information. #}
 {% macro cover(title, series="", volume="", authors="", color=0, image="", alt="", kicker="") %}
@@ -33,7 +34,9 @@
   <div class="t">{{ card.title }}</div>
   <div class="a">{% if card.series_title %}{{ card.series_title }}{% if card.volume_text %} · {{ _("t.") }} {{ card.volume_text }}{% endif %}{% else %}{{ card.authors_text }}{% endif %}</div>
   <div class="m">
-    {{ badge(card.type_label, "cat", dot=False) }}
+    {#- Lot L12-G : le type en pictogramme, la classe illustrée en couleur ; le libellé réel est toujours écrit. -#}
+    <span class="bk-type">{{ picto(illus.document_type_picto(card.type_code), 16) }}<span>{{ card.type_label }}</span></span>
+    {% if card.class_label and card.class_label | lower != card.type_label | lower %}<span class="cl-tag is-sm hue-{{ illus.classification_hue(card.class_label) }}">{{ picto(illus.classification_picto(card.class_label), 16) }}<span>{{ card.class_label }}</span></span>{% endif %}
     {% if card.edition_count > 1 %}{{ badge(card.edition_count ~ " " ~ _("éditions"), "ser", dot=False) }}{% endif %}
   </div>
   {% if card.availability %}{% set label, kind = card.availability.headline %}<div class="m avail">{{ badge(label, kind) }}{% if card.availability.overdue and card.availability.available %}{{ badge(card.availability.overdue ~ " " ~ _("en retard"), "late") }}{% endif %}</div>{% endif %}

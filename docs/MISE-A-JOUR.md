@@ -17,7 +17,7 @@ biblyO → **Paramètres** → **Créer une sauvegarde maintenant** (ou `biblyo 
 
 1. Container Manager → **Projet** → `biblyo` → **Action** → **Arrêter**.
 2. **Projet** → `biblyo` → onglet **YAML** (ou **Action** → **Modifier**) : remplacez seulement le numéro de version de
-   la ligne `image:`, par exemple `ghcr.io/adsolutionpro/biblyo:1.1.0` → `ghcr.io/adsolutionpro/biblyo:1.2.0`.
+   la ligne `image:`, par exemple `ghcr.io/adsolutionpro/biblyo:1.5.0` → `ghcr.io/adsolutionpro/biblyo:1.6.0`.
    Le `compose.yaml` publié avec la nouvelle version peut aussi être collé tel quel s'il change davantage : ses notes le
    disent. **Enregistrer**.
 3. **Action** → **Construire** : Container Manager télécharge la nouvelle image et recrée le conteneur, avec les mêmes
@@ -51,6 +51,57 @@ intégrité et schéma. Sur un échec, la base n'est pas modifiée.
   données de biblyO, et celles des autres applications du NAS.
 - Supprimer les dossiers `data` ou `sauvegardes`.
 - Utiliser l'étiquette `latest` : chaque installation désigne une version précise.
+
+## De la version 1.4.0 ou 1.5.0 à la version 1.6.0
+
+Une révision de schéma : **0019** (portraits, logos et illustrations de série), appliquée par `biblyo db upgrade` depuis
+1.5.0 (révision **0018**), ou **directement depuis 1.4.0** (révision **0016**) : 0017, 0018 et 0019 s'enchaînent alors
+en une seule commande. Elle **crée une table** (`entity_images`) et n'écrit dans aucune ligne existante : exemplaires,
+codes-barres, numéros d'inventaire, séquences, notices, séries, emplacements, prêts, lecteurs, constats, anomalies,
+photos et décisions d'entretien restent identiques ; aucune image n'est créée par la révision. Depuis 1.4.0 s'ajoutent
+les changements de 1.5.0 (section suivante).
+
+**Le retour en arrière passe par une restauration** : 1.5.0 et 1.4.0 ne savent pas lire une base en révision 0019.
+
+1. **Sauvegarder** (étape 2), **Vérifier** : « révision 0018 » (depuis 1.5.0) ou « révision 0016 » (depuis 1.4.0).
+   **Télécharger l'archive hors du NAS** et noter son empreinte (`shasum -a 256 <archive>`). Noter le nombre de livres,
+   d'exemplaires, de codes-barres et de prêts en cours (`biblyo codes etat` dans le terminal).
+2. **Arrêter** le projet, puis **changer de version** (étape 3) : `ghcr.io/adsolutionpro/biblyo:1.6.0` (avec son
+   empreinte, donnée dans les notes de version). Le conteneur redémarre **non sain** : c'est attendu, biblyO reste en
+   maintenance (aucune page, aucune écriture) tant que la base n'est pas migrée.
+3. **Migrer** (étape 4), dans le terminal du conteneur :
+
+   ```sh
+   biblyo db upgrade            # sauvegarde vérifiée « pre-migration », puis 0019 (ou 0017, 0018, 0019), puis contrôles
+   biblyo db status             # Révision courante : 0019
+   ```
+
+   Télécharger aussi l'archive `pre-migration` hors du NAS : c'est **la** sauvegarde du retour arrière.
+4. **Vérifier**, **avant de rouvrir biblyO à tous** : état **sain** ; mêmes nombres qu'au point 1 ; une fiche de livre
+   (exemplaires, code-barres de chaque exemplaire, informations, classification, résumé), une série, « Tous les
+   exemplaires », le carnet d'état d'un exemplaire déjà constaté, le scanner (un code-barres ouvre sa fiche) ; une
+   nouvelle sauvegarde **Vérifiée** en révision 0019.
+
+### Retour arrière vers 1.5.0 ou 1.4.0
+
+**Juste après la migration, avant toute saisie** : rien n'est perdu.
+
+1. **Arrêter** le projet. YAML : remettre l'image précédente (`ghcr.io/adsolutionpro/biblyo:1.5.0` ou `:1.4.0`, avec
+   son empreinte), **Construire**. Le conteneur refuse la base 0019 : il reste non sain, en maintenance, **sans rien
+   écrire**.
+2. Terminal du conteneur : restaurer l'archive `pre-migration` du point 3 ([`SAUVEGARDE-RESTAURATION.md`](SAUVEGARDE-RESTAURATION.md)) ;
+   la base 0019 n'est pas détruite, elle est mise de côté dans un dossier daté de `data`.
+3. **Redémarrer** ; `biblyo db status` : révision 0018 (ou 0016) ; mêmes nombres qu'au point 1.
+
+**Après des saisies sous 1.6.0** : la restauration les effacerait. Créer d'abord une sauvegarde de la base 0019,
+la **Vérifier** et la télécharger hors du NAS ; relever ce qui a été saisi depuis la mise à jour ; seulement alors,
+suivre les trois étapes ci-dessus.
+
+La révision 0019 sait redescendre exactement, et **refuse** de le faire dès qu'une image (portrait, logo, illustration
+de série) est rattachée : elle ne supprime jamais une image en silence. `biblyo db downgrade` est réservée aux essais ;
+en production, elle refuse et renvoie à la restauration. Les deux voies (1.5.0 → 1.6.0 et 1.4.0 → 1.6.0, avec descente,
+refus et retour par restauration) ont été éprouvées avant la publication : voir
+[`rapports/RECETTE-1.6.0.md`](rapports/RECETTE-1.6.0.md).
 
 ## De la version 1.4.0 à la version 1.5.0
 

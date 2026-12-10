@@ -8,6 +8,7 @@
 {% from "catalogue/fragments/metadata.html" import health_line %}
 {% block title %}{{ detail.card.title }} — biblyO{% endblock %}
 {% set card = detail.card %}
+{% import "catalogue/fragments/images.html" as pictures with context %}
 {% block content %}
 {{ crumbs([(_("Séries & collections"), list_href), (card.title, "")]) }}
 {% if neighbours %}
@@ -19,7 +20,7 @@
 {% endif %}
 {% if message %}{{ alert(message, "late") }}{% endif %}
 <section class="card card-fold mb-s" aria-labelledby="titre-page">
-  <div class="series-band cv-{{ card.color }}"></div>
+  {% if image %}<div class="series-band is-image">{{ pictures.figure(image, _("Illustration de la série %(titre)s", titre=card.title), "illustration") }}</div>{% else %}<div class="series-band cv-{{ card.color }}"></div>{% endif %}
   <div class="series-head">
     <div class="rings">
       <figure class="ring-fig">{{ ring(card.percent, _("Présence physique de la série : {p} %% des tomes attendus présents").format(p=card.percent), 84, card.ring_module, uncertain=card.is_uncertain) }}<figcaption>{{ _("Présence physique") }}</figcaption></figure>
@@ -203,6 +204,16 @@
 </details>
 {% endif %}
 
+{% if can("catalogue.edit") %}
+{#- Lot L12-F : l'illustration de la série, choisie par le Club avec sa provenance ; sans elle, la bande de couleur. -#}
+<section class="card im-head mb-s" id="image" aria-labelledby="titre-illustration">
+  <div class="col min0 im-body">
+    <h2 id="titre-illustration">{{ _("Illustration de la série") }}</h2>
+    <p class="muted small m0">{{ _("Facultative : elle paraît en tête de la série et sur le tableau de bord de chaque tome. Sans elle, biblyO montre la couverture du premier tome.") }}</p>
+    {{ pictures.image_actions("series", "/catalogue/series/" ~ card.id, image, image_errors, image_values) }}
+  </div>
+</section>
+{% endif %}
 <dialog class="modal visionneuse" id="visionneuse" aria-labelledby="visionneuse-titre">
   <div class="modal-h">
     <h2 id="visionneuse-titre" class="grow">{{ _("Couvertures de") }} {{ card.title }} <span class="faint small" data-v-position></span></h2>

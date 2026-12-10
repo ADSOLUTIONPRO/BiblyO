@@ -688,6 +688,7 @@ def _sources_page(
             "configs": hub.configs(),
             "contact": _contact(request),
             "contact_required": registry.CONTACT_REQUIRED,
+            "images_search": _images_search(request),
             "cached": settings_service.cache_counts(request.app.state.database),
             "labels": {
                 "bnf": _("BnF, catalogue général"),
@@ -761,7 +762,24 @@ def sources_save(request: Request, auth: CanConfigure, form: Form) -> Response:
         settings_service.save(database, rows, order, auth.user_id, contact=text("contact"))
     except FormErrors as exc:
         return _sources_page(request, errors=exc.fields, form=form, status=400)
+    if text("images_affiche") == "1":  # lot L12-F : la recherche d'images libres, activée ou non
+        from biblyo.core.settings_store import set_setting
+        from biblyo.modules.catalogue import images
+
+        with database.session(write=True) as session:
+            set_setting(session, images.SEARCH_SETTING, text("images_wikimedia") == "1", auth.user_id)
+        state = request.app.state
+        if getattr(state, "image_transport", None) is not None:
+            state.image_transport = None  # l'adresse de contact a pu changer
     return _go_with_flash(request, SOURCES_SETTINGS_PATH, "sources_saved")
+
+
+def _images_search(request: Request) -> bool:
+    from biblyo.core.settings_store import get_setting
+    from biblyo.modules.catalogue import images
+
+    with request.app.state.database.session() as session:
+        return get_setting(session, images.SEARCH_SETTING, False) is True
 
 
 # --- Recherche libre et création d'une notice (E3, PA-2) -------------------------------------------------------------
@@ -1038,3 +1056,7 @@ def library_validate(request: Request, auth: CanReview, form: Form) -> Response:
     except BusinessError:
         return _go_with_flash(request, back, "library_too_many")
     return _go_with_flash(request, f"{back}&valides={result.applied}&ignores={result.skipped}", "library_validated")
+
+
+# Lot L12-F : portraits, logos et illustrations cherchés dans les sources libres, importés après validation.
+from biblyo.modules.enrichment import routes_images  # noqa: E402, F401

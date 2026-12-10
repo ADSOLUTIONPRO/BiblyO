@@ -5,6 +5,19 @@
   --font-display:"Bricolage Grotesque","Manrope",system-ui,sans-serif;
   --font-ui:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
   --font-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  /* typographie (lot L12-B) : une échelle en rem sur une racine laissée à 100 %, soit 16 px par défaut et la taille
+     choisie dans le navigateur sinon. Sous 14 px, seulement les exceptions de docs/design/typographie.md. */
+  --fs-xs:.875rem;     /* 14 px (lot L12-F) : capitales espacées, compteurs, raccourcis ; plus rien d'ordinaire sous 14 px */
+  --fs-sm:.875rem;     /* 14 px : texte secondaire, aides, métadonnées, pastilles, boutons compacts */
+  --fs-md:1rem;        /* 16 px : texte courant, navigation, boutons, champs, libellés */
+  --fs-h4:1.125rem;    /* 18 px : titres de carte */
+  --fs-h3:1.25rem;     /* 20 px */
+  --fs-h2:1.5rem;      /* 24 px */
+  --fs-h1:2rem;        /* 32 px : titre de page */
+  --fs-display:2.25rem;/* 36 px : chiffres clés */
+  --lh-tight:1.2; --lh-body:1.5;
+  /* cibles : hauteur des commandes (44 px recommandés au toucher, 36 px pour les commandes compactes) */
+  --hit-md:2.75rem; --hit-sm:2.25rem;
   /* marque */
   --brand-ink:#13252A; --brand-coral:#E8603C; --brand-coral-ink:#B8401F; --on-coral:#13252A; --on-brand:#F6F3EE;
   --accent:#0F6E6E; --accent-hover:#0B5757; --on-accent:#FFFFFF; --accent-soft:#DDF0EE; --accent-ink:#0B5252;
@@ -34,6 +47,21 @@
   --info:#2563A8; --info-soft:#E2ECF7; --info-ink:#1D4F86;
   /* avatar */
   --avatar:#7B4FBF; --on-avatar:#FFFFFF;
+  /* teintes des classes illustrées (lot L12-C) : pictogramme --hue-*, fond --hue-*-soft, texte --hue-*-ink.
+     La couleur souligne seulement : le libellé de la catégorie est toujours écrit. */
+  --hue-coral:#C8553A; --hue-coral-soft:#FBE4DC; --hue-coral-ink:#973B25;
+  --hue-butter:#987210; --hue-butter-soft:#FBF0CC; --hue-butter-ink:#6E5208;
+  --hue-teal:#1F857A; --hue-teal-soft:#D9F1EE; --hue-teal-ink:#145F57;
+  --hue-violet:#7E5BC2; --hue-violet-soft:#EEE7FA; --hue-violet-ink:#5B3C98;
+  --hue-indigo:#4C5BC4; --hue-indigo-soft:#E5E8FA; --hue-indigo-ink:#34409A;
+  --hue-slate:#546B78; --hue-slate-soft:#E5EBEE; --hue-slate-ink:#3B4D57;
+  --hue-ochre:#9C651B; --hue-ochre-soft:#F7EAD6; --hue-ochre-ink:#74490F;
+  --hue-green:#3D8A55; --hue-green-soft:#E0F1E5; --hue-green-ink:#2A653D;
+  --hue-peach:#B45D2C; --hue-peach-soft:#FBE6D8; --hue-peach-ink:#8A4419;
+  --hue-sky:#2A7AB0; --hue-sky-soft:#DDEEF8; --hue-sky-ink:#1B5A86;
+  --hue-rose:#B8476E; --hue-rose-soft:#F9E1EA; --hue-rose-ink:#8C2F50;
+  --hue-plum:#8E4C93; --hue-plum-soft:#F3E3F4; --hue-plum-ink:#6B3270;
+  --hue-neutral:#6A6F6B; --hue-neutral-soft:#F0ECE5; --hue-neutral-ink:#4A4F4C;
   /* initiales des lecteurs : six teintes de la maquette, distinctes, toutes lisibles en blanc */
   --ini-0:#7B4FBF; --ini-1:#0F6E6E; --ini-2:#B83280; --ini-3:#2563A8; --ini-4:#93591F; --ini-5:#56701C;
   /* bois des étagères */
@@ -75,6 +103,19 @@
   --late:#F08A7E; --late-soft:#3D1B17; --late-ink:#F7B5AD; --on-late:#2A0F0B;
   --due:#E7B45F; --due-soft:#3A2B12; --due-ink:#F2D199;
   --info:#7FB0E6; --info-soft:#192B40; --info-ink:#B5D2F2;
+  --hue-coral:#F0957B; --hue-coral-soft:#3D2219; --hue-coral-ink:#F8C2B2;
+  --hue-butter:#E2C062; --hue-butter-soft:#3A3015; --hue-butter-ink:#F1DDA0;
+  --hue-teal:#5CC4B8; --hue-teal-soft:#15332F; --hue-teal-ink:#9FE0D7;
+  --hue-violet:#B79DEB; --hue-violet-soft:#2B2340; --hue-violet-ink:#D8C9F6;
+  --hue-indigo:#9AA4F0; --hue-indigo-soft:#232744; --hue-indigo-ink:#C6CBF8;
+  --hue-slate:#9FB3BE; --hue-slate-soft:#232D32; --hue-slate-ink:#C9D6DD;
+  --hue-ochre:#DDAA62; --hue-ochre-soft:#382A16; --hue-ochre-ink:#EFCB97;
+  --hue-green:#7CC892; --hue-green-soft:#173322; --hue-green-ink:#AEE2BE;
+  --hue-peach:#EE9D6B; --hue-peach-soft:#3A2416; --hue-peach-ink:#F6C6A6;
+  --hue-sky:#72B6E6; --hue-sky-soft:#15303F; --hue-sky-ink:#AFD6F2;
+  --hue-rose:#EC8EAE; --hue-rose-soft:#3B1D29; --hue-rose-ink:#F5BDD0;
+  --hue-plum:#CF92D4; --hue-plum-soft:#33213A; --hue-plum-ink:#E6C3E9;
+  --hue-neutral:#A8B2B0; --hue-neutral-soft:#1F292C; --hue-neutral-ink:#D0D8D6;
   --wood:#8C6A45; --wood-dark:#5E4529; --wood-back:#1E2427; --wood-back-2:#192023; --on-wood:#FFFFFF;
   --hit:#E8603C; --spine-edge:#7C8587;
   --shadow-pop:0 18px 40px rgba(0,0,0,.55),0 3px 8px rgba(0,0,0,.4);

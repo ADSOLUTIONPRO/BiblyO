@@ -660,6 +660,12 @@ def _cards_of(session: Session, series_ids: list[int]) -> list[SeriesCard]:
     ]
 
 
+def card(session: Session, series_id: int) -> SeriesCard | None:
+    """La carte complète d'une série (lot L12-D : bloc « Série » du tableau de bord d'un livre)."""
+    found = _cards_of(session, [series_id])
+    return found[0] if found else None
+
+
 @dataclass(frozen=True)
 class SeriesFacts:
     """Ce qu'il faut lire pour classer toutes les séries : quelques colonnes, aucun titre, aucune frise."""

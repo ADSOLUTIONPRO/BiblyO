@@ -152,19 +152,33 @@ def copy_page(request: Request, copy_id: int, _auth: CanView) -> HTMLResponse:
 
 @router.post("/exemplaires/{copy_id}", include_in_schema=False)
 def update_copy(request: Request, copy_id: int, auth: CanHold, form: Form) -> Response:
+    """La fiche de l'exemplaire, ou la modification rapide du tableau de bord d'un livre (lot L12-E, `partiel=1`) :
+    seuls les champs envoyés changent, les autres gardent leur valeur ; la version protège d'une modification faite
+    entre-temps, qui est refusée plutôt qu'écrasée."""
+    values = dict.fromkeys(_COPY_FIELDS, "")
+    if _first(form, "partiel") == "1":
+        with request.app.state.database.session() as session:
+            sheet = repo.copy_sheet(session, copy_id)
+        if sheet is None:
+            raise HTTPException(status_code=404)
+        values = _copy_values(sheet)
+        loanable = sheet.copy.is_loanable if "sur_place_affiche" not in form else _first(form, "sur_place") != "1"
+    else:
+        loanable = _first(form, "sur_place") != "1"
+    values.update({key: _first(form, key) for key in _COPY_FIELDS if key in form})
     data = service.CopyInput(
-        barcode=_first(form, "code_barres"),
-        inventory_number=_first(form, "inventaire"),
-        call_number=_first(form, "cote"),
-        is_loanable=_first(form, "sur_place") != "1",
-        condition=_first(form, "etat"),
-        condition_note=_first(form, "note_etat"),
-        acquisition_mode=_first(form, "mode_acquisition"),
-        acquired_on=_first(form, "date_acquisition"),
-        acquisition_note=_first(form, "note_acquisition"),
-        price=_first(form, "prix"),
-        provenance=_first(form, "provenance"),
-        notes=_first(form, "notes"),
+        barcode=values["code_barres"],
+        inventory_number=values["inventaire"],
+        call_number=values["cote"],
+        is_loanable=loanable,
+        condition=values["etat"],
+        condition_note=values["note_etat"],
+        acquisition_mode=values["mode_acquisition"],
+        acquired_on=values["date_acquisition"],
+        acquisition_note=values["note_acquisition"],
+        price=values["prix"],
+        provenance=values["provenance"],
+        notes=values["notes"],
     )
     version = _int(_first(form, "version"))
     try:
@@ -175,7 +189,22 @@ def update_copy(request: Request, copy_id: int, auth: CanHold, form: Form) -> Re
         return _copy_page(request, copy_id, form=form, message=exc.message, status=409)
     except BusinessError:
         raise HTTPException(status_code=404) from None
-    return _go(request, f"/exemplaires/{copy_id}", "copy_updated")
+    return _go(request, safe_return(_first(form, "retour")) or f"/exemplaires/{copy_id}", "copy_updated")
+
+
+_COPY_FIELDS = (
+    "code_barres",
+    "inventaire",
+    "cote",
+    "etat",
+    "note_etat",
+    "mode_acquisition",
+    "date_acquisition",
+    "note_acquisition",
+    "prix",
+    "provenance",
+    "notes",
+)
 
 
 @router.post("/exemplaires/{copy_id}/statut", include_in_schema=False)

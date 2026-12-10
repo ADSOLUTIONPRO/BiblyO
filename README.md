@@ -4,8 +4,9 @@ Gestion de bibliothèque auto-hébergée, en français, pensée pour les petites
 trois niveaux (œuvre, édition, exemplaire), séries et cotes, rangement sur des étagères réelles, lecteurs et familles,
 prêts et retours au comptoir, enrichissement depuis la BnF et le Sudoc, import d'un catalogue Excel avec simulation,
 exports complets, codes-barres et étiquettes A4, scanner universel à la douchette, carnet d'état physique des livres
-(constats au prêt et au retour, photos), catalogage avancé (dates, identifiants selon le document, complétude
-contextuelle, assistant de saisie).
+(constats au prêt et au retour, photos, livre en 3D), catalogage avancé (dates, identifiants selon le document,
+complétude contextuelle, assistant de saisie), fiche du livre en tableau de bord illustré, portraits et logos avec
+leur provenance.
 
 - **Installation sur un Synology** (Container Manager, sans ligne de commande) : [`INSTALLATION-SYNOLOGY.md`](INSTALLATION-SYNOLOGY.md)
 - **Mise à jour** : [`docs/MISE-A-JOUR.md`](docs/MISE-A-JOUR.md)
@@ -17,7 +18,7 @@ contextuelle, assistant de saisie).
 ## Image Docker
 
 ```sh
-docker pull ghcr.io/adsolutionpro/biblyo:1.5.0
+docker pull ghcr.io/adsolutionpro/biblyo:1.6.0
 ```
 
 Image `linux/amd64`, construite par GitHub Actions depuis l'étiquette de version, après les tests et une recette
@@ -57,6 +58,9 @@ Licensed under the EUPL-1.2
 - **Développement assisté par IA** : biblyO a été écrit avec Claude Code, sur les instructions du titulaire, qui l'a
   conçu, arbitré, relu et validé. Il n'est pas affirmé que chaque ligne produite ainsi fait l'objet d'un droit d'auteur
   exclusif ([audit d'indépendance](docs/rapports/AUDIT-INDEPENDANCE-BIBLYO-V1.md), section 9).
+- **Illustrations originales** de biblyO (pictogrammes et illustrations SVG, illustrations peintes générées avec
+  ChatGPT) : **EUPL-1.2**, dans la mesure où les droits nécessaires existent ; marques, logos, couvertures, portraits
+  et médias tiers exclus. Provenance et conditions : [`ASSETS-LICENSE.md`](ASSETS-LICENSE.md).
 - **Composants tiers** (bibliothèques, polices, icônes Lucide, dépendances Python, paquets de l'image Docker, données
   de test) : propriété de leurs auteurs, sous leurs propres licences, jointes ;
   [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) et [`docs/PROVENANCE.md`](docs/PROVENANCE.md).

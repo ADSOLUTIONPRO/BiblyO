@@ -1,4 +1,5 @@
 {% extends layout %}
+{% from "components/illustrations.html" import avatar %}
 {% from "components/layout.html" import page_header %}
 {% from "components/feedback.html" import empty_state, badge %}
 {% from "components/catalogue.html" import crumbs, search_input %}
@@ -13,7 +14,7 @@
 {% if rows %}
 <section class="card" aria-label="{{ _('Contributeurs') }}">
   {% for agent, count in rows %}
-  <div class="li"><a class="grow b" href="/catalogue/contributeurs/{{ agent.id }}">{{ agent.display_name }}</a>{% if agent.id in homonyms %}{{ badge(_("Homonyme"), "due", dot=False) }}{% endif %}{% if agent.dates %}<span class="faint small">{{ agent.dates }}</span>{% elif agent.id in homonyms %}<span class="faint small">{{ _("dates inconnues") }}</span>{% endif %}<span class="muted small">{{ count }} {{ _("titre") if count == 1 else _("titres") }}</span></div>
+  <div class="li">{{ avatar(agent.display_name, agent.id, portraits.get(agent.id)) }}<a class="grow b" href="/catalogue/contributeurs/{{ agent.id }}">{{ agent.display_name }}</a>{% if agent.id in homonyms %}{{ badge(_("Homonyme"), "due", dot=False) }}{% endif %}{% if agent.dates %}<span class="faint small">{{ agent.dates }}</span>{% elif agent.id in homonyms %}<span class="faint small">{{ _("dates inconnues") }}</span>{% endif %}<span class="muted small">{{ count }} {{ _("titre") if count == 1 else _("titres") }}</span></div>
   {% endfor %}
 </section>
 {% if pages > 1 %}

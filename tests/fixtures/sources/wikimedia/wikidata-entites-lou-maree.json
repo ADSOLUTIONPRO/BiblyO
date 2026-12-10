@@ -1,0 +1,97 @@
+{
+ "entities": {
+  "Q990001": {
+   "id": "Q990001",
+   "labels": {
+    "fr": {
+     "language": "fr",
+     "value": "Lou Marée"
+    }
+   },
+   "descriptions": {
+    "fr": {
+     "language": "fr",
+     "value": "autrice de bande dessinée fictive (essai)"
+    }
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "id": "Q5"
+        }
+       }
+      }
+     }
+    ],
+    "P18": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P18",
+       "datavalue": {
+        "value": "Lou Marée, portrait dessiné (essai).png"
+       }
+      }
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P18",
+       "datavalue": {
+        "value": "Lou Marée, photographie sans licence (essai).jpg"
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Q990002": {
+   "id": "Q990002",
+   "labels": {
+    "fr": {
+     "language": "fr",
+     "value": "Lou Marée"
+    }
+   },
+   "descriptions": {
+    "fr": {
+     "language": "fr",
+     "value": "voilier fictif"
+    }
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "id": "Q11446"
+        }
+       }
+      }
+     }
+    ],
+    "P18": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P18",
+       "datavalue": {
+        "value": "Voilier (essai).jpg"
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

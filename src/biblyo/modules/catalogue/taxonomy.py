@@ -325,6 +325,9 @@ def _merge_publishers(session: Session, source_id: int, target_id: int) -> list[
         else:
             collection.publisher_id = target_id
     session.flush()
+    from biblyo.modules.catalogue import images
+
+    images.transfer(session, "publisher", source_id, target_id)  # lot L12-F : le logo suit, sans écraser la cible
     session.delete(session.get(Publisher, source_id))
     return sorted(affected)
 

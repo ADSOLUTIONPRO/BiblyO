@@ -15,7 +15,7 @@ from biblyo.core.backup import create_backup, restore_backup, verify_backup
 from biblyo.core.migrate import alembic_config, schema_differences
 
 #: Objets des révisions suivantes (0017, informations communes des séries) : seuls écarts admis à la révision 0016.
-LATER = ("series_tags", "catalogue_runs", "'series'", "'work_tags'", "audience_inherited", "follow_up")
+LATER = ("series_tags", "catalogue_runs", "'series'", "'work_tags'", "audience_inherited", "follow_up", "entity_images")
 
 
 def _differences_at_0016(settings) -> list[str]:

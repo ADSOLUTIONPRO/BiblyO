@@ -88,6 +88,8 @@ def test_describe_a_book_from_creation_to_retrieval(admin_page: Page, server: Se
     page.wait_for_url(re.compile(r"onglet=notice"))
     expect(page.locator("h1")).to_have_text("L’Été des œuvres retrouvées")
     # Tant qu'il reste des exemplaires, la fenêtre explique pourquoi et ne propose ni archivage ni suppression.
+    # Lot L12-D : « Retirer » est rangé dans le menu « ⋯ » de l'en-tête.
+    page.get_by_role("button", name="Autres actions sur ce livre").click()
     page.locator("[data-open-dialog=retirer-notice]").click()
     dialog = page.locator("#retirer-notice")
     expect(dialog).to_contain_text("ne peut pas être supprimée")
@@ -114,6 +116,7 @@ def test_archiving_a_work_without_copies_hides_it(admin_page: Page, server: Serv
     work = make_notice(server.settings, "Notice à ranger aux archives")
     base = server.base_url
     admin_page.goto(f"{base}/catalogue/notices/{work}")
+    admin_page.get_by_role("button", name="Autres actions sur ce livre").click()
     admin_page.locator("[data-open-dialog=retirer-notice]").click()
     admin_page.get_by_role("button", name="Archiver").click()
     admin_page.wait_for_load_state("networkidle")

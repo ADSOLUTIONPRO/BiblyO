@@ -1,0 +1,68 @@
+{% extends layout %}
+{% from "components/layout.html" import page_header %}
+{% from "components/buttons.html" import button, link_button %}
+{% from "components/feedback.html" import alert, badge, empty_state %}
+{% from "components/forms.html" import checkbox %}
+{% from "components/icons.html" import icon %}
+{% block title %}{{ _("Chercher : %(quoi)s", quoi=label | lower) }} — {{ name }} — biblyO{% endblock %}
+{% block content %}
+{#- Lot L12-F : images trouvées dans les sources libres. Chacune dit d'où elle vient et à quelles conditions ; seule
+    une image aux droits reconnus s'importe, et seulement après confirmation. Aucune image n'est fabriquée. -#}
+{% call page_header(_("Chercher : %(quoi)s", quoi=label | lower), name, "cat", "search") %}
+  {{ link_button(_("Retour à la fiche"), back, "g", "undo") }}
+{% endcall %}
+<section class="card mb-s" aria-labelledby="titre-recherche">
+  <div class="card-b">
+    <h2 class="sr" id="titre-recherche">{{ _("Recherche") }}</h2>
+    <p class="m0">{{ _("Sources : Wikidata, pour retrouver la fiche, et Wikimedia Commons, pour l’image et ses conditions d’utilisation. Rien n’est importé sans votre validation.") }}</p>
+    <form class="row gap-s mt-s" method="get" action="/catalogue/{{ segment }}/{{ entity_id }}/image/recherche" role="search">
+      <label class="sr" for="q-image">{{ _("Nom à chercher") }}</label>
+      <input class="in grow" id="q-image" name="q" value="{{ query }}" maxlength="200">
+      {{ button(_("Chercher"), "s", "search", type="submit") }}
+    </form>
+  </div>
+</section>
+{% if errors.get("cle") %}{{ alert(errors.get("cle"), "late") }}{% endif %}
+{% if outcome.error %}
+{{ alert(outcome.error, "late") }}
+{% elif not outcome.candidates %}
+<section class="card" aria-label="{{ _('Résultats') }}">{{ empty_state("search", _("Aucune image trouvée"), _("Aucune fiche Wikidata correspondante n’a d’image sur Wikimedia Commons. Vous pouvez ajouter un fichier vous-même depuis la fiche.")) }}</section>
+{% else %}
+{% if outcome.by_identifier %}<p class="muted">{{ _("Trouvé par l’identifiant BnF de la fiche : il s’agit bien de cette personne.") }}</p>
+{% else %}<p class="muted">{{ _("Trouvé par le nom : vérifiez la description, un homonyme est possible.") }}</p>{% endif %}
+<div class="cand-grid">
+  {% for item in outcome.candidates %}
+  <article class="card cand{% if not item.importable %} is-refused{% endif %}" aria-labelledby="cand-{{ item.key }}">
+    <div class="cand-img"><img src="/images/candidats/{{ item.key }}" alt="{{ _('Image proposée pour %(nom)s', nom=item.label or name) }}" loading="lazy" decoding="async"></div>
+    <div class="card-b cand-b">
+      <h3 class="cand-t" id="cand-{{ item.key }}">{{ item.label or item.item }}</h3>
+      {% if item.description %}<p class="muted m0">{{ item.description }}</p>{% endif %}
+      <dl class="cand-f">
+        <div><dt>{{ _("Licence de l’image") }}</dt><dd>{{ item.license or _("non indiquée par la source") }}</dd></div>
+        <div><dt>{{ _("Import") }}</dt><dd>{% if item.importable %}{{ badge(item.rights_text, "ok", dot=False) }}{% elif item.status == "image_indisponible" %}{{ badge(item.status_text, "due", dot=False) }}{% else %}{{ badge(item.status_text, "late", dot=False) }}{% endif %}</dd></div>
+        {% if item.author %}<div><dt>{{ _("Auteur ou crédit") }}</dt><dd>{{ item.author }}</dd></div>{% endif %}
+        {% if item.usage_terms and item.usage_terms != item.license %}<div><dt>{{ _("Mention de la source") }}</dt><dd>{{ item.usage_terms }}</dd></div>{% endif %}
+        {% if item.is_trademark %}<div><dt>{{ _("Marque") }}</dt><dd>{{ _("Marque déposée : la licence de l’image ne donne aucun droit sur la marque ; à n’utiliser que pour désigner cet éditeur.") }}</dd></div>{% endif %}
+        <div><dt>{{ _("Fichier") }}</dt><dd><a href="{{ item.page_url }}" rel="noopener noreferrer">{{ item.file_title }}</a> · <a href="{{ item.item_url }}" rel="noopener noreferrer">{{ item.item }}</a></dd></div>
+      </dl>
+      {% if item.importable and can("catalogue.edit") %}
+      <form class="form cand-form" method="post" action="/catalogue/{{ segment }}/{{ entity_id }}/image/candidat">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <input type="hidden" name="cle" value="{{ item.key }}">
+        <input type="hidden" name="q" value="{{ query }}">
+        {% if natures | length > 1 %}
+        <fieldset class="fs"><legend>{{ _("Ce que montre l’image") }}</legend>
+          {% for code, text in natures %}<label class="check" for="n-{{ item.key }}-{{ code }}"><input type="radio" id="n-{{ item.key }}-{{ code }}" name="nature" value="{{ code }}"{% if code == item.suggested_nature %} checked{% endif %}><span>{{ text }}</span></label>{% endfor %}
+        </fieldset>
+        {% else %}<input type="hidden" name="nature" value="{{ natures[0][0] }}">{% endif %}
+        {{ checkbox("confirmation", _("J’ai vérifié que cette image représente bien « %(nom)s » et que ses conditions permettent au Club de l’utiliser.", nom=name), "1", False, id="c-" ~ item.key) }}
+        {% if chosen == item.key and errors.get("confirmation") %}<span class="err">{{ icon("alert", 14) }}<span>{{ errors.get("confirmation") }}</span></span>{% endif %}
+        <div class="form-actions">{{ button(_("Importer cette image"), "p", "download", type="submit") }}</div>
+      </form>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

@@ -138,4 +138,32 @@
   document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll("#toasts .toast").forEach(dismissLater);
   });
+
+  // --- Lot L12-E : un lien vers un <details> de la page (« Ajouter un exemplaire ») l'ouvre et place le curseur dans
+  // son premier champ ; après un remplacement HTMX, le message de résultat marqué [data-swap-focus] reçoit le focus.
+  function openDetails(id) {
+    var target = id && document.getElementById(id);
+    if (!target || target.tagName !== "DETAILS") return false;
+    target.open = true;
+    var field = target.querySelector("input:not([type=hidden]), select, textarea");
+    if (field) field.focus();
+    return true;
+  }
+
+  document.addEventListener("click", function (event) {
+    var link = event.target.closest && event.target.closest("a[href*='#']");
+    if (!link || link.pathname !== location.pathname || link.search !== location.search) return;
+    if (openDetails(decodeURIComponent(link.hash.slice(1)))) event.preventDefault();
+  });
+
+  document.addEventListener("DOMContentLoaded", function () {
+    if (location.hash) openDetails(decodeURIComponent(location.hash.slice(1)));
+  });
+
+  document.addEventListener("htmx:afterSettle", function () {
+    var focus = document.querySelector("[data-swap-focus]");
+    if (!focus) return;
+    focus.removeAttribute("data-swap-focus");
+    focus.focus();
+  });
 })();

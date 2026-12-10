@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from sqlalchemy import func, select
 from starlette.datastructures import FormData, QueryParams, UploadFile
 
-from biblyo.core import flash, remote
+from biblyo.core import flash, illustrations, remote
 from biblyo.core.clock import now_iso
 from biblyo.core.errors import BusinessError, FormErrors
 from biblyo.core.i18n import _
@@ -26,9 +26,11 @@ from biblyo.core.security.sessions import AuthContext, get_auth
 from biblyo.core.text import normalize
 from biblyo.modules.catalogue import (
     covers,
+    dashboard,
     documents,
     facets,
     forms,
+    images,
     listing,
     repo_options,
     search,
@@ -37,7 +39,7 @@ from biblyo.modules.catalogue import (
     taxonomy,
 )
 from biblyo.modules.catalogue import repository as repo
-from biblyo.modules.catalogue.models import Agent, Collection, Copy, Edition, Publisher, Series, Tag
+from biblyo.modules.catalogue.models import Agent, Collection, Copy, DocumentType, Edition, Publisher, Series, Tag
 from biblyo.modules.catalogue.rules import (
     AUDIENCES,
     CONTRIBUTOR_ROLES,
@@ -48,6 +50,7 @@ from biblyo.modules.catalogue.rules import (
 )
 from biblyo.modules.catalogue.service import ConflictError
 from biblyo.modules.holdings import repository as holdings
+from biblyo.modules.holdings.availability import today as _today
 
 router = APIRouter()
 
@@ -268,9 +271,14 @@ def _series_detail_page(
     form: FormData | None = None,
     message: str = "",
     status: int = 200,
+    image_errors: dict[str, str] | None = None,
+    image_values: dict[str, str] | None = None,
 ) -> HTMLResponse:
+    from biblyo.modules.catalogue.routes_images import image_context
+
     with request.app.state.database.session() as session:
         found = series_view.detail(session, series_id)
+        pictures = image_context(session, "series", series_id, image_errors, image_values)  # lot L12-F
     if found is None:
         raise HTTPException(status_code=404)
     view = request.query_params.get("vue", "")
@@ -313,6 +321,7 @@ def _series_detail_page(
         "form_etat": forms.first(form, "etat") if form is not None else found.card.status,
         "message": message,
         "status_options": list(SERIES_STATUSES.items()),
+        **pictures,
     }
     return _render(request, "catalogue/pages/series_detail.html", context, status)
 
@@ -492,6 +501,11 @@ def _tab_links(notice: repo.NoticeView, active: str, edition_id: int | None) -> 
     ]
 
 
+def _shelf_choices(session: Any) -> list[tuple[str, str]]:
+    """Les lieux où ranger un exemplaire ajouté depuis le tableau de bord (lot L12-E) : ceux du déplacement."""
+    return [(str(place.id), place.label) for place in holdings.place_choices(session)]
+
+
 def _provided(request: Request, name: str, *arguments: Any) -> Any:
     """Ce qu'un autre module ajoute à la fiche (les prêts, en L4). Rien s'il n'est pas installé."""
     for module in request.app.state.modules:
@@ -513,14 +527,17 @@ def _notice_page(
     message: str = "",
     status: int = 200,
     open_form: str = "",
+    copies_page: int = 1,
+    quick_add: dict[str, Any] | None = None,
 ) -> HTMLResponse:
+    auth = get_auth(request)
     with request.app.state.database.session() as session:
         notice = repo.load_notice(session, work_id)
         if notice is None:
             raise HTTPException(status_code=404)
         selected = next((item for item in notice.editions if item.id == edition_id), notice.primary)
         places = {item.id: holdings.localise(session, item.id) for item in notice.copies if item.location_id}
-        book_loans = _provided(request, "book_loans", session, get_auth(request), work_id) if tab == "prets" else None
+        book_loans = _provided(request, "book_loans", session, auth, work_id) if tab in ("prets", "apercu") else None
         enrichment = (
             _provided(request, "enrichment_tab", session, get_auth(request), work_id, selected.id)
             if tab == "enrichissement"
@@ -554,8 +571,35 @@ def _notice_page(
                 target="notice",
             ),
             "fiche_href": routes_fiche.Context.read(request.query_params).fiche_url(work_id),
-            "direct_options": repo_options.tags(session, "category") if tab == "notice" else [],
+            "direct_options": repo_options.tags(session, "category") if tab in ("notice", "apercu") else [],
+            "quick_add": quick_add or {},
+            # Lot L12-F : portraits des personnes, logo de l'éditeur, illustration de la série, où qu'ils paraissent
+            "portraits": images.images_of(session, "agent", [person.agent_id for person in notice.contributors]),
+            "publisher_logo": (
+                images.image_of(session, "publisher", selected.publisher.id) if selected.publisher else None
+            ),
+            "series_image": images.image_of(session, "series", notice.series.series_id) if notice.series else None,
+            # Lot L12-C : le pictogramme du type de document (un type créé par l'administration a le générique)
+            "doc_picto": illustrations.document_type_picto(
+                session.scalar(select(DocumentType.code).where(DocumentType.id == notice.document_type.id))
+            ),
         }
+        if tab == "apercu":
+            type_code = session.scalar(select(DocumentType.code).where(DocumentType.id == notice.document_type.id))
+            # Lots L12-D et L12-E : le tableau de bord du livre ; le carnet et l'état physique seulement avec le droit
+            context["board"] = dashboard.build(
+                session,
+                notice,
+                selected,
+                private=auth is not None and auth.can(facets.PRIVATE),
+                today=_today(),
+                page=copies_page,
+                loans=book_loans,
+                panel=context["panels"].get(selected.id),
+                date_view=dashboard.principal_date(context["chronology"], selected.id),
+                type_code=type_code or "",
+            )
+            context["locations"] = _shelf_choices(session) if auth is not None and auth.can("holdings.edit") else []
         if editing and not open_form:
             if form is not None:
                 context["values"] = forms.form_values(form)
@@ -585,10 +629,45 @@ def notice_page(
     onglet: Annotated[str, Query()] = "apercu",
     modifier: Annotated[str, Query()] = "",
     edition: Annotated[int | None, Query()] = None,
+    pex: Annotated[str, Query(max_length=6)] = "1",
+    ajout_edition: Annotated[str, Query(max_length=12)] = "",
 ) -> HTMLResponse:
     tab = onglet if onglet in TABS else "apercu"
     editing = modifier if modifier in SECTIONS and auth.can("catalogue.edit") else ""
-    return _notice_page(request, work_id, tab="notice" if editing else tab, editing=editing, edition_id=edition)
+    page = int(pex) if pex.isdigit() else 1
+    # Lot L12-I : après « Enregistrer et ajouter un exemplaire », l'ajout rapide s'ouvre sur la nouvelle édition
+    quick = {"open": True, "values": {"edition_id": ajout_edition}} if ajout_edition.isdigit() else None
+    return _notice_page(
+        request,
+        work_id,
+        tab="notice" if editing else tab,
+        editing=editing,
+        edition_id=edition,
+        copies_page=page,
+        quick_add=quick,
+    )
+
+
+@router.get("/catalogue/notices/{work_id}/historique", include_in_schema=False)
+def notice_history(request: Request, work_id: int, auth: CanView) -> HTMLResponse:
+    """L'historique complet d'un livre et de ses exemplaires (lot L12-I) : entrées au fonds, rangements et statuts,
+    prêts et retours selon les droits sur les prêts (l'emprunteur avec `circulation.history` seulement), constats et
+    entretien avec le droit de voir le carnet."""
+    with request.app.state.database.session() as session:
+        notice = repo.load_notice(session, work_id)
+        if notice is None:
+            raise HTTPException(status_code=404)
+        loans = _provided(request, "book_history", session, auth, work_id)
+        private = auth.can(facets.PRIVATE)
+        lines = dashboard.movements(session, notice, loans=loans, private=private, limit=2000, grouped=False)
+    context = {
+        "notice": notice,
+        "lines": lines,
+        "loans_shown": loans is not None,
+        "readers_shown": auth.can("circulation.history"),
+        "private": private,
+    }
+    return _render(request, "catalogue/pages/history.html", context)
 
 
 @router.post("/catalogue/notices/{work_id}/sections/{section}", include_in_schema=False)
@@ -685,13 +764,18 @@ def new_edition(request: Request, work_id: int, _auth: CanEdit) -> HTMLResponse:
 def create_edition(request: Request, work_id: int, auth: CanEdit, form: Form) -> Response:
     database = request.app.state.database
     try:
-        service.add_edition(database, work_id, forms.edition_from(form), auth.user_id)
+        edition_id = service.add_edition(database, work_id, forms.edition_from(form), auth.user_id)
     except FormErrors as exc:
         with database.session() as session:
             rows = forms.rows_from_form(session, form, forms.EDITION_PREFIX)
         return _edition_page(request, work_id, forms.form_values(form), rows, exc.fields, 400)
     except BusinessError:
         raise HTTPException(status_code=404) from None
+    if forms.first(form, "suite") == "exemplaire" and auth.can("holdings.edit"):
+        # Lot L12-I (proposition B) : retour au tableau de bord, ajout rapide ouvert sur la nouvelle édition ; aucun
+        # exemplaire n'est créé sans la confirmation de la personne
+        target = f"/catalogue/notices/{work_id}?ajout_edition={edition_id}#ajout-rapide"
+        return _go_with_flash(request, target, "edition_added")
     return _go_with_flash(request, f"/catalogue/notices/{work_id}?onglet=editions", "edition_added")
 
 
@@ -1019,18 +1103,53 @@ def media_file(request: Request, name: str, _auth: CanView) -> FileResponse:
 # --- Exemplaires : le noyau de L1 ------------------------------------------------------------------------------------
 @router.post("/catalogue/notices/{work_id}/exemplaires", include_in_schema=False)
 def add_copies(request: Request, work_id: int, auth: CanHold, form: Form) -> Response:
+    """Ajouter des exemplaires : depuis l'onglet « Exemplaires », ou depuis le tableau de bord sans changer de page
+    (lot L12-E, `retour=apercu`). Codes-barres et cote attribués ; rangés aussitôt si un emplacement est choisi."""
     edition_id = forms.optional_int(forms.first(form, "edition_id"))
     quantity = forms.optional_int(forms.first(form, "quantite")) or 0
     if edition_id is None or _edition_work(request, edition_id) != work_id:
         raise HTTPException(status_code=404)
+    board = forms.first(form, "retour") == "apercu"
+    tab = "apercu" if board else "exemplaires"
+    partial = board and bool(request.headers.get("HX-Request"))
+    location_id = forms.optional_int(forms.first(form, "emplacement"))
     database = request.app.state.database
+    posted = {
+        "edition_id": str(edition_id),
+        "quantite": forms.first(form, "quantite"),
+        "note": forms.first(form, "note"),
+    }
     try:
-        service.add_copies(database, edition_id, quantity, forms.first(form, "note"), auth.user_id)
+        created = service.add_copies(database, edition_id, quantity, forms.first(form, "note"), auth.user_id)
     except FormErrors as exc:
-        return _notice_page(request, work_id, tab="exemplaires", errors=exc.fields, status=400)
+        quick: dict[str, Any] = {"errors": exc.fields, "values": {**posted, "emplacement": str(location_id or "")}}
+        return _notice_page(
+            request, work_id, tab=tab, errors=exc.fields, quick_add=quick, status=200 if partial else 400
+        )
     except BusinessError as exc:
-        return _notice_page(request, work_id, tab="exemplaires", message=exc.message, status=400)
-    return _go_with_flash(request, f"/catalogue/notices/{work_id}?onglet=exemplaires", "copies_added")
+        quick = {"message": exc.message, "values": posted}
+        return _notice_page(
+            request, work_id, tab=tab, message=exc.message, quick_add=quick, status=200 if partial else 400
+        )
+    shelving_error = ""
+    if location_id is not None:
+        from biblyo.modules.holdings import service as holdings_service
+
+        try:
+            holdings_service.shelve(database, created, location_id, user_id=auth.user_id)
+        except BusinessError as exc:  # les exemplaires existent : on le dit, sans rien défaire
+            shelving_error = exc.message
+    if partial or shelving_error:
+        with database.session() as session:
+            codes = [code for code in session.scalars(select(Copy.barcode).where(Copy.id.in_(created))) if code]
+        quick = {"added": codes, "shelving_error": shelving_error}
+        return _notice_page(request, work_id, tab=tab, quick_add=quick)
+    target = (
+        f"/catalogue/notices/{work_id}#exemplaires-livre"
+        if board
+        else f"/catalogue/notices/{work_id}?onglet=exemplaires"
+    )
+    return _go_with_flash(request, target, "copies_added")
 
 
 @router.post("/catalogue/exemplaires/{copy_id}/supprimer", include_in_schema=False)
@@ -1124,7 +1243,9 @@ def contributors_page(request: Request, _auth: CanView) -> HTMLResponse:
         agents = list(session.scalars(ids.offset((current - 1) * CONTRIBUTORS_PAGE)))
         counts = repo.agent_work_counts(session, [agent.id for agent in agents])
         homonyms = repo.homonym_ids(session, agents)
+        portraits = images.images_of(session, "agent", [agent.id for agent in agents])  # lot L12-G
     context = {
+        "portraits": portraits,
         "rows": [(agent, counts.get(agent.id, 0)) for agent in agents],
         "homonyms": homonyms,
         "total": total,
@@ -1136,8 +1257,16 @@ def contributors_page(request: Request, _auth: CanView) -> HTMLResponse:
     return _render(request, "catalogue/pages/contributors.html", context)
 
 
-@router.get("/catalogue/contributeurs/{agent_id}", include_in_schema=False)
-def contributor_page(request: Request, agent_id: int, _auth: CanView) -> HTMLResponse:
+def contributor_view(
+    request: Request,
+    agent_id: int,
+    *,
+    image_errors: dict[str, str] | None = None,
+    image_values: dict[str, str] | None = None,
+    status: int = 200,
+) -> HTMLResponse:
+    from biblyo.modules.catalogue.routes_images import image_context
+
     with request.app.state.database.session() as session:
         agent = session.get(Agent, agent_id)
         if agent is None:
@@ -1145,8 +1274,14 @@ def contributor_page(request: Request, agent_id: int, _auth: CanView) -> HTMLRes
         work_ids = repo.works_of_agent(session, agent_id)
         cards = repo.load_cards(session, work_ids)
         homonyms = [other for other in repo.agents_named(session, agent.display_name) if other.id != agent_id]
-    context = {"agent": agent, "cards": cards, "homonyms": homonyms}
-    return _render(request, "catalogue/pages/contributor.html", context)
+        pictures = image_context(session, "agent", agent_id, image_errors, image_values)  # lot L12-F : le portrait
+    context = {"agent": agent, "cards": cards, "homonyms": homonyms, **pictures}
+    return _render(request, "catalogue/pages/contributor.html", context, status)
+
+
+@router.get("/catalogue/contributeurs/{agent_id}", include_in_schema=False)
+def contributor_page(request: Request, agent_id: int, _auth: CanView) -> HTMLResponse:
+    return contributor_view(request, agent_id)
 
 
 # --- Listes du catalogue : types, sections, catégories, genres, mots-clés, éditeurs, collections ----------------------
@@ -1236,4 +1371,11 @@ def taxonomy_action(request: Request, code: str, auth: CanEdit, form: Form) -> R
 
 # Lots L10 et L11 : dates, identifiants, assistant et aperçu des exemplaires ; « Tous les exemplaires » ; fiche
 # compacte et navigation de tome en tome ; modifications groupées et informations communes des séries.
-from biblyo.modules.catalogue import routes_copies, routes_fiche, routes_lot, routes_metadata  # noqa: E402, F401
+# Lot L12-F : portraits, logos et illustrations de série ; la fiche d'un éditeur.
+from biblyo.modules.catalogue import (  # noqa: E402, F401
+    routes_copies,
+    routes_fiche,
+    routes_images,
+    routes_lot,
+    routes_metadata,
+)

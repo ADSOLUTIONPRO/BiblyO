@@ -1,0 +1,25 @@
+{% extends layout %}
+{% from "components/layout.html" import page_header %}
+{% from "components/feedback.html" import empty_state, alert %}
+{% from "components/catalogue.html" import book_card, crumbs %}
+{% from "components/illustrations.html" import picto_chip %}
+{% import "catalogue/fragments/images.html" as pictures with context %}
+{% block title %}{{ publisher.name }} — biblyO{% endblock %}
+{% block content %}
+{#- Lot L12-F : la fiche d'un éditeur, ses livres et son logo (jamais un logo commercial ajouté sans vérification). -#}
+{{ crumbs([(_("Catalogue"), "/catalogue"), (publisher.name, "")]) }}
+<section class="card im-head mb-s" id="image" aria-labelledby="titre-page">
+  <div class="im-visual">{% if image %}{{ pictures.figure(image, _("Logo de %(nom)s", nom=publisher.name), "logo") }}{% else %}{{ picto_chip("editeur", 40, "ochre", large=True) }}{% endif %}</div>
+  <div class="col min0 im-body">
+    <h1 id="titre-page" tabindex="-1">{{ publisher.name }}</h1>
+    <p class="muted m0">{{ ngettext("%(num)d livre au catalogue", "%(num)d livres au catalogue", cards | length) }}</p>
+    {% if not image %}<p class="muted small m0">{{ _("Aucun logo : biblyO affiche son pictogramme. Un logo commercial n’est ajouté que si son usage est permis.") }}</p>{% endif %}
+    {% if can("catalogue.edit") %}{{ pictures.image_actions("publisher", "/catalogue/editeurs/" ~ publisher.id, image, image_errors, image_values) }}{% endif %}
+  </div>
+</section>
+{% if cards %}
+<div class="cgrid">{% for card in cards %}{{ book_card(card) }}{% endfor %}</div>
+{% else %}
+<section class="card" aria-label="{{ publisher.name }}">{{ empty_state("book", _("Aucune notice active"), _("Aucune notice active n’a d’édition chez cet éditeur.")) }}</section>
+{% endif %}
+{% endblock %}

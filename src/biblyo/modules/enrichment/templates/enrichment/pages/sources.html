@@ -42,6 +42,16 @@
     </div>
   </section>
 
+  {#- Lot L12-F : portraits, logos et illustrations dans les sources libres, désactivés par défaut. -#}
+  <section class="card" aria-labelledby="images-titre">
+    <div class="card-h"><h2 id="images-titre">{{ _("Portraits, logos et illustrations") }}</h2>
+      {% if images_search %}{{ badge(_("activée"), "ok") }}{% else %}{{ badge(_("désactivée"), "neutral") }}{% endif %}</div>
+    <div class="card-b">
+      <input type="hidden" name="images_affiche" value="1">
+      {{ checkbox("images_wikimedia", _("Proposer la recherche dans Wikidata et Wikimedia Commons"), "1", form.get("images_wikimedia", "1" if images_search else "") == "1", help=_("Sur la fiche d’une personne, d’un éditeur ou d’une série, une personne qui peut enrichir le catalogue pourra chercher une image libre de droits. Chaque image montre sa licence et son auteur ; rien n’est importé sans validation, et une image aux droits inconnus ne s’importe jamais. L’adresse de contact ci-dessus est exigée par Wikimedia."), id="images-wikimedia") }}
+    </div>
+  </section>
+
   <p class="m0"><b>{{ _("Ordre de recherche :") }}</b> {% for config in configs if config.enabled %}{{ labels.get(config.code, config.label) }}{% if not loop.last %} → {% endif %}{% else %}{{ _("aucune source active") }}{% endfor %}</p>
 
   <ul class="plain set-sources">

@@ -24,6 +24,12 @@ FINDING_COLUMNS = (
 )
 TYPE_COLUMNS = "id, code, family, label, sanitary, status, sort_order, version, created_at, updated_at"
 NEW_CODES = ("spine.missing", "pages.torn_out", "binding.torn_off", "cover.damaged")
+#: Ce qu'ajoutent les révisions suivantes (0019 : portraits, logos et illustrations) : absent d'une base en 0018.
+LATER = ("entity_images",)
+
+
+def _differences(settings) -> list[str]:
+    return [d for d in schema_differences(settings) if not any(name in d for name in LATER)]
 
 
 def _connect(settings) -> sqlite3.Connection:
@@ -119,7 +125,7 @@ def test_upgrade_changes_nothing(club_like):
     findings = _fingerprint(club_like, "condition_findings", FINDING_COLUMNS)
     types = _fingerprint(club_like, "condition_defect_types", TYPE_COLUMNS)
     command.upgrade(alembic_config(club_like), "0018")
-    assert schema_differences(club_like) == []
+    assert _differences(club_like) == []
     assert {table: _fingerprint(club_like, table) for table in UNTOUCHED} == before
     assert _fingerprint(club_like, "condition_findings", FINDING_COLUMNS) == findings
     # Les types existants ne changent pas (ni libellé, ni ordre, ni version) : quatre s'ajoutent, actifs, version 1
@@ -168,7 +174,7 @@ def test_backup_and_restore_after_migration(club_like):
     _run(club_like, "UPDATE condition_findings SET follow_up = NULL WHERE report_id = 6")
     restore_backup(club_like, info.path)
     assert _all(club_like, "SELECT DISTINCT follow_up FROM condition_findings WHERE report_id = 6") == [("to_clean",)]
-    assert schema_differences(club_like) == []
+    assert _differences(club_like) == []
 
 
 def test_descent_is_exact_without_new_data(club_like):
@@ -181,7 +187,7 @@ def test_descent_is_exact_without_new_data(club_like):
     assert {table: _fingerprint(club_like, table) for table in tables} == data
     # Et la montée suivante se refait à l'identique
     command.upgrade(alembic_config(club_like), "0018")
-    assert schema_differences(club_like) == []
+    assert _differences(club_like) == []
 
 
 @pytest.mark.parametrize(

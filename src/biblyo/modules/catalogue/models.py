@@ -170,6 +170,43 @@ class CoverChange(Base):
     undone_by: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
 
 
+#: Révision 0019 (lot L12-F) : nature et origine d'un portrait, d'un logo, d'une illustration de série.
+IMAGE_NATURES = ("photo", "dessin", "logo")
+IMAGE_RIGHTS = ("club", "ayant_droit", "licence_libre", "domaine_public")
+
+
+class EntityImage(Base):
+    """Portrait d'une personne, logo d'un éditeur ou illustration d'une série (révision 0019, lot L12-F) : exactement
+    un propriétaire, une image au plus chacun, avec sa nature, son origine, son crédit et sa licence. Jamais inventée :
+    un fichier envoyé par une personne qui confirme que le Club peut l'utiliser."""
+
+    __tablename__ = "entity_images"
+    __table_args__ = (
+        UniqueConstraint("agent_id", name="uq_entity_images_agent_id"),
+        UniqueConstraint("publisher_id", name="uq_entity_images_publisher_id"),
+        UniqueConstraint("series_id", name="uq_entity_images_series_id"),
+        CheckConstraint(
+            "(agent_id IS NOT NULL) + (publisher_id IS NOT NULL) + (series_id IS NOT NULL) = 1", name="one_owner"
+        ),
+        CheckConstraint("nature IN (" + ",".join(repr(k) for k in IMAGE_NATURES) + ")", name="nature_values"),
+        CheckConstraint("rights IN (" + ",".join(repr(k) for k in IMAGE_RIGHTS) + ")", name="rights_values"),
+        TABLE_OPTIONS,
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    agent_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("agents.id", ondelete="CASCADE"))
+    publisher_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("publishers.id", ondelete="CASCADE"))
+    series_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("series.id", ondelete="CASCADE"))
+    media_id: Mapped[int] = mapped_column(Integer, ForeignKey("media_files.id", ondelete="RESTRICT"), nullable=False)
+    nature: Mapped[str] = mapped_column(Text, nullable=False)
+    rights: Mapped[str] = mapped_column(Text, nullable=False)
+    credit: Mapped[str | None] = mapped_column(Text)
+    license: Mapped[str | None] = mapped_column(Text)
+    source_url: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[str] = mapped_column(Text, nullable=False)
+
+
 class Agent(Base):
     """Personne ou collectivité. Aucune unicité sur le nom : deux homonymes restent deux personnes."""
 

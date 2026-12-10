@@ -54,7 +54,7 @@ def test_assistant_interrompu_puis_repris(browser: Browser, server: Server) -> N
     page = context.new_page()
     problems = watch(page)
     page.goto(f"{server.base_url}/catalogue/notices/{work}")
-    expect(page.get_by_role("heading", name="Qualité de la notice")).to_be_visible()
+    expect(page.get_by_role("heading", name="Complétude de la notice")).to_be_visible()  # lot L12-D
     _capture(page, "l10-01-fiche-qualite")
     page.get_by_role("link", name="Compléter avec l’assistant").click()
     dialog = page.locator("#assistant-dialogue")

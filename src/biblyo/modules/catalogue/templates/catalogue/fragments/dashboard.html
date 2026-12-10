@@ -1,0 +1,434 @@
+{#- Lots L12-D et L12-E : le tableau de bord d'un livre (maquette validée). Chaque bloc ne montre que ce qui est connu ;
+    une information absente cache sa carte. Aucun style en ligne ; l'état n'est jamais porté par la couleur seule.
+    À importer « with context » : les droits (`can`), le jeton CSRF, `notice`, `edition`, `base`. -#}
+{% from "components/buttons.html" import button, link_button %}
+{% from "components/feedback.html" import badge %}
+{% from "components/icons.html" import icon %}
+{% from "components/overlays.html" import dropdown, modal %}
+{% from "components/forms.html" import checkbox %}
+{% from "components/availability.html" import copy_badge, work_summary %}
+{% from "components/illustrations.html" import picto, picto_chip, class_tag, scene, painted %}
+{% from "catalogue/fragments/exemplaires.html" import carnet_badge, health_badges %}
+
+{# Le champ caché qui ramène au tableau de bord après une saisie directe. #}
+{% macro _back() %}<input type="hidden" name="retour" value="apercu">{% endmacro %}
+
+{# Saisie directe d'une carte : même enregistrement que la fiche compacte, version vérifiée. #}
+{% macro _direct_form(card) %}
+<form class="dx-f" method="post" action="{{ base }}/champ" novalidate>
+  <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+  <input type="hidden" name="champ" value="{{ card.field }}">
+  <input type="hidden" name="version" value="{{ notice.version }}">
+  <input type="hidden" name="version_edition" value="{{ edition.version }}">
+  <input type="hidden" name="edition_id" value="{{ edition.id }}">
+  {{ _back() }}
+  <label class="sr" for="bd-{{ card.field }}">{{ card.label }}</label>
+  {% if card.kind == "year" %}<input class="in dx-in dx-short" id="bd-{{ card.field }}" name="valeur" value="{{ card.value }}" inputmode="numeric" maxlength="4">
+  {% elif card.kind == "publisher" %}<input class="in dx-in" id="bd-{{ card.field }}" name="valeur" value="{{ card.value }}" list="liste-bd-{{ card.field }}" autocomplete="off" hx-get="/catalogue/suggestions/editeurs" hx-trigger="input changed delay:200ms" hx-target="#liste-bd-{{ card.field }}" hx-swap="innerHTML"><datalist id="liste-bd-{{ card.field }}"></datalist>
+  {% elif card.kind == "audience" %}<select class="in dx-in" id="bd-{{ card.field }}" name="valeur">{% for code, label in audience_options %}<option value="{{ code }}"{% if code == (notice.audience or "") %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  {% else %}<input class="in dx-in" id="bd-{{ card.field }}" name="valeur" value="{{ card.value }}">{% endif %}
+  <span class="row gap-xs">{{ button(_("Enregistrer"), "p", "check", type="submit", size="sm") }}</span>
+</form>
+{%- endmacro %}
+
+{# Une carte d'information : pictogramme, libellé, valeur, précision, et sa modification là où on la lit. #}
+{% macro _info(card, direct_ok) %}
+<div class="bd-info{% if card.hue %} hue-{{ card.hue }}{% endif %}" id="info-{{ card.key }}">
+  {% if card.key == "editeur" and publisher_logo %}<img class="bd-logo" src="{{ publisher_logo.miniature }}" alt="" loading="lazy" decoding="async">{% else %}{{ picto_chip(card.picto, 22, card.hue) }}{% endif %}
+  <div class="bd-info-b min0">
+    <span class="bd-info-l">{{ card.label }}</span>
+    {% if direct_ok and card.field %}
+    <details class="dx">
+      <summary class="dx-v bd-info-v" title="{{ _('Modifier « %(champ)s »', champ=card.label) }}"><span class="{{ 'mono' if card.mono else '' }}">{{ card.value }}</span><span class="dx-ic">{{ icon("edit", 13) }}<span class="sr">{{ _("Modifier") }}</span></span></summary>
+      {{ _direct_form(card) }}
+    </details>
+    {% elif card.href %}<a class="bd-info-v" href="{{ card.href }}">{{ card.value }}</a>
+    {% else %}<span class="bd-info-v{{ ' mono' if card.mono else '' }}">{{ card.value }}</span>{% endif %}
+    {% if card.note or card.link_href %}<span class="bd-info-n">{{ card.note }}{% if card.note and card.link_href %} · {% endif %}{% if card.link_href %}<a href="{{ card.link_href }}">{{ card.link_label }}</a>{% endif %}</span>{% endif %}
+  </div>
+  {% if card.key == "public" and direct_ok and not card.field %}{{ _audience_commands() }}
+  {% elif direct_ok and card.edit_href and not card.field %}<a class="bd-info-e" href="{{ card.edit_href }}" title="{{ _('Modifier « %(champ)s »', champ=card.label) }}">{{ icon("edit", 15) }}<span class="sr">{{ _("Modifier") }} {{ card.label }}</span></a>{% endif %}
+</div>
+{%- endmacro %}
+
+{# Public hérité de la série : les deux commandes explicites d'un tome (L11-J1), sans quitter le tableau de bord. #}
+{% macro _audience_commands() %}
+{% if notice.audience_inherited or notice.audience_exception %}
+<details class="dx bd-info-x">
+  <summary class="bd-info-e" title="{{ _('Public de ce tome') }}">{{ icon("edit", 15) }}<span class="sr">{{ _("Public de ce tome") }}</span></summary>
+  {% if notice.audience_inherited %}
+  <form class="dx-f" method="post" action="{{ base }}/public">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <input type="hidden" name="version" value="{{ notice.version }}">
+    <input type="hidden" name="mode" value="propre">
+    {{ _back() }}
+    <label for="bd-public-propre">{{ _("Public différent pour ce tome") }}</label>
+    <select class="in dx-in" id="bd-public-propre" name="public">{% for code, label in audience_options[1:] %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select>
+    <span class="row gap-xs">{{ button(_("Définir l’exception"), "p", "check", type="submit", size="sm") }}</span>
+  </form>
+  {% else %}
+  <form class="dx-f" method="post" action="{{ base }}/public">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <input type="hidden" name="version" value="{{ notice.version }}">
+    <input type="hidden" name="mode" value="serie">
+    {{ _back() }}
+    {{ button(_("Reprendre le public de la série"), "s", "undo", type="submit", size="sm") }}
+  </form>
+  {% endif %}
+</details>
+{% endif %}
+{%- endmacro %}
+
+{# C2 : la rangée des informations clés. #}
+{% macro info_cards(board, direct_ok) %}
+{% if board.infos %}
+<section class="bd-infos" id="infos" aria-label="{{ _('Informations clés') }}">
+  {% for card in board.infos %}{{ _info(card, direct_ok) }}{% endfor %}
+</section>
+{% endif %}
+{%- endmacro %}
+
+{# C4 : le résumé du livre, dépliable ; la présentation de la série, distincte. #}
+{% macro summary_block(board, direct_ok) %}
+<section class="card bd-block bd-resume" id="bloc-resume" aria-labelledby="titre-resume">
+  <div class="card-h">
+    <h2 id="titre-resume">{{ picto("resume", 20) }}<span>{{ _("Résumé du numéro") if notice.profile == "periodical" else (_("Résumé du tome") if notice.series else _("Résumé")) }}</span></h2>
+  </div>
+  <div class="card-b bd-resume-b">
+    {#- Lot L12-I : une ambiance de l'univers, jamais une représentation de l'histoire du livre. -#}
+    {#- Lot L12-J : l'univers peint du pack s'il existe (sa légende dit ce qu'on voit), sinon le dessin du lot I. -#}
+    {% set art = pack.universe(board.resume_key) %}
+    {% if art %}<figure class="bd-resume-ill is-painted" title="{{ _('Illustration d’ambiance : %(univers)s', univers=art.label) }}">{{ painted(art) }}<figcaption>{{ _("Ambiance : %(univers)s", univers=art.label) }}</figcaption></figure>
+    {% elif board.resume_scene %}<figure class="bd-resume-ill" title="{{ _('Illustration d’ambiance : %(univers)s', univers=board.resume_label) }}">{{ scene(board.resume_scene, 200, 130) }}<figcaption>{{ _("Ambiance : %(univers)s", univers=board.resume_label) }}</figcaption></figure>{% endif %}
+    <div class="bd-resume-t">
+      {% if notice.summary %}
+        {% if board.summary_is_long %}
+        <div class="bd-sum">
+          <p class="prose m0">{{ board.summary_short }}</p>
+          <details class="bd-more"><summary class="linkish">{{ _("Lire tout le résumé") }}</summary><p class="prose m0">{{ notice.summary }}</p></details>
+        </div>
+        {% else %}<p class="prose m0">{{ notice.summary }}</p>{% endif %}
+      {% else %}<p class="muted m0">{{ _("Pas encore de résumé pour ce livre.") }}</p>{% endif %}
+      {% if direct_ok %}
+      <details class="dx mt-s">
+        <summary class="linkish">{{ icon("edit", 13) }} {{ _("Modifier le résumé") if notice.summary else _("Ajouter un résumé") }}</summary>
+        <form class="dx-f" method="post" action="{{ base }}/champ" novalidate>
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <input type="hidden" name="champ" value="resume">
+          <input type="hidden" name="version" value="{{ notice.version }}">
+          <input type="hidden" name="version_edition" value="{{ edition.version }}">
+          <input type="hidden" name="edition_id" value="{{ edition.id }}">
+          {{ _back() }}
+          <label class="sr" for="bd-resume">{{ _("Résumé") }}</label>
+          <textarea class="in dx-in" id="bd-resume" name="valeur" rows="6">{{ notice.summary or "" }}</textarea>
+          <span class="row gap-xs">{{ button(_("Enregistrer"), "p", "check", type="submit", size="sm") }}</span>
+        </form>
+      </details>
+      {% endif %}
+      {% if board.series and board.series.summary %}
+      <details class="bd-series-sum">
+        <summary class="linkish">{{ _("Présentation du périodique") if board.series.is_periodical else _("Présentation de la série") }}</summary>
+        <p class="m0">{{ board.series.summary }}</p>
+      </details>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{%- endmacro %}
+
+{# C5 : la classification illustrée ; ce qui vient de la série est dit. #}
+{#- Lot L12-I : un badge illustré par classification (type, catégories, genres, série), le libellé dessous ; ce qui
+    vient de la série est dit ; au-delà de six badges, le reste se déplie. Les mots-clés restent des pastilles. -#}
+{#- Lot L12-J : le badge peint du pack quand son texte est le vrai libellé, son équivalent validé (« BD » pour
+    « Bande dessinée »…) ou, pour la série, son genre. Un texte peint identique tient lieu de libellé visible (le vrai
+    reste lu) ; un texte différent laisse le vrai libellé écrit dessous. Sinon, le dessin SVG du lot I. -#}
+{% macro _badge(ident, label, kind, href="", inherited=False, image=none, painted_kind=False) %}
+<{{ "a" if href else "span" }} class="bdg{% if image %} is-painted{% endif %}{% if inherited %} is-inherited{% endif %}"{% if href %} href="{{ href }}"{% endif %}>
+  <span class="bdg-ill">{% if image %}{{ painted(image) }}{% else %}{{ scene(ident, 96, 96) }}{% endif %}</span>
+  <span class="bdg-l{% if not painted_kind and pack.says(image, label) %} sr{% endif %}">{{ label }}</span>
+  <span class="bdg-k">{% if image and painted_kind %}<span class="sr">{{ kind }}</span>{% else %}{{ kind }}{% endif %}{% if inherited %}{{ " · " if not (image and painted_kind) else "" }}{{ _("héritée") }}{% endif %}</span>
+</{{ "a" if href else "span" }}>
+{%- endmacro %}
+
+{% macro classification_block(board, direct_ok) %}
+{% set ns = namespace(badges=[("badge-" ~ doc_picto, notice.document_type.label, _("Type"), "", False, pack.badge(notice.document_type.label), False)]) %}
+{% for label, inherited in board.classes if label | lower != notice.document_type.label | lower %}
+  {% set found = illus.classify(label) %}
+  {% set ns.badges = ns.badges + [(("badge-" ~ found.key) if found else "badge-autre", label, _("Catégorie") if label in notice.categories else _("Genre"), "/catalogue?" ~ ({("cat" if label in notice.categories else "genre"): label} | urlencode), inherited, pack.badge(label), False)] %}
+{% endfor %}
+{% if notice.series %}{% set ns.badges = ns.badges + [("badge-serie", notice.series.title, _("Périodique") if notice.profile == "periodical" else _("Série"), "/catalogue/series/" ~ notice.series.series_id, False, pack.series_badge(notice.profile == "periodical"), True)] %}{% endif %}
+{% set badges = ns.badges %}
+<section class="card bd-block" id="bloc-classification" aria-labelledby="titre-classification">
+  <div class="card-h"><h2 id="titre-classification">{{ picto("classification", 20) }}<span>{{ _("Classification") }}</span></h2></div>
+  <div class="card-b">
+    <div class="bdgs">{% for ident, label, kind, href, inherited, image, painted_kind in badges[:6] %}{{ _badge(ident, label, kind, href, inherited, image, painted_kind) }}{% endfor %}</div>
+    {% if badges | length > 6 %}
+    <details class="bd-more-badges"><summary class="linkish">{{ ngettext("Voir %(num)d autre classification", "Voir les %(num)d autres classifications", badges | length - 6) }}</summary>
+      <div class="bdgs">{% for ident, label, kind, href, inherited, image, painted_kind in badges[6:] %}{{ _badge(ident, label, kind, href, inherited, image, painted_kind) }}{% endfor %}</div>
+    </details>
+    {% endif %}
+    {% if notice.keywords %}
+    <div class="bd-tags mt-s" role="group" aria-label="{{ _('Mots-clés') }}">{% for label in notice.keywords %}<a class="chip" href="/catalogue?mot={{ label | urlencode }}">#{{ label }}</a>{% endfor %}</div>
+    {% endif %}
+    {% if direct_ok %}
+    <details class="dx mt-s">
+      <summary class="linkish">{{ icon("edit", 13) }} {{ _("Modifier les catégories") }}</summary>
+      <form class="dx-f" method="post" action="{{ base }}/champ" novalidate>
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <input type="hidden" name="champ" value="categories">
+        <input type="hidden" name="version" value="{{ notice.version }}">
+        <input type="hidden" name="version_edition" value="{{ edition.version }}">
+        <input type="hidden" name="edition_id" value="{{ edition.id }}">
+        {{ _back() }}
+        {% if direct_options %}
+        <fieldset class="dx-tags"><legend class="sr">{{ _("Catégories existantes") }}</legend>
+          {% for _id, option in direct_options %}<label class="fc-o"><input type="checkbox" name="choix" value="{{ option }}"{% if option in notice.own_categories %} checked{% endif %}><span>{{ option }}</span></label>{% endfor %}
+        </fieldset>
+        {% endif %}
+        <label class="sr" for="bd-categories">{{ _("Nouvelle catégorie") }}</label>
+        <input class="in dx-in" id="bd-categories" name="valeur" value="{{ '' if direct_options else notice.own_categories | join(', ') }}" placeholder="{{ _('Nouvelle catégorie, séparées par des virgules') }}" list="liste-bd-categories" autocomplete="off" hx-get="/catalogue/suggestions/categories" hx-trigger="input changed delay:200ms" hx-target="#liste-bd-categories" hx-swap="innerHTML"><datalist id="liste-bd-categories"></datalist>
+        <span class="row gap-xs">{{ button(_("Enregistrer"), "p", "check", type="submit", size="sm") }}</span>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+</section>
+{%- endmacro %}
+
+{# C6 : la série : la vraie couverture du premier tome possédé, les tomes possédés et connus, la place de ce livre. #}
+{% macro series_block(block) %}
+{% if block %}
+<section class="card bd-block" id="bloc-serie" aria-labelledby="titre-bloc-serie">
+  <div class="card-h">
+    <h2 id="titre-bloc-serie">{{ picto("serie", 20) }}<span>{{ _("Périodique") if block.is_periodical else _("Série") }}</span></h2>
+    <a class="btn btn-g btn-sm push-end" href="{{ block.href }}">{{ _("Voir le périodique") if block.is_periodical else _("Voir la série") }}</a>
+  </div>
+  {#- Lot L12-J : la vraie couverture du premier tome possédé passe avant l'illustration de la série. -#}
+  {% if series_image and not block.first_cover %}<div class="bd-series-ill"><img src="{{ series_image.thumbnail }}" alt="" loading="lazy" decoding="async"><span class="bd-series-cap">{{ series_image.caption }}</span></div>{% endif %}
+  <div class="card-b bd-series">
+    <a class="bd-series-cv" href="{{ block.href }}" tabindex="-1" aria-hidden="true">
+      {% if block.first_cover %}<img class="cover-img" src="{{ block.first_cover }}" alt="" width="72" height="108" loading="lazy" decoding="async">
+      {% else %}<span class="cover cv-{{ block.color }}"><span class="nu">{{ block.first_label or "1" }}</span></span>{% endif %}
+    </a>
+    <div class="min0 bd-series-b">
+      <a class="b" href="{{ block.href }}">{{ block.title }}</a>
+      {% if notice.series.volume_text %}<p class="m0 small">{{ _("Ce livre : numéro %(n)s", n=notice.series.volume_text) if block.is_periodical else _("Ce livre : tome %(n)s", n=notice.series.volume_text) }}</p>{% endif %}
+      <p class="m0 small"><b>{{ ngettext("%(num)d possédé", "%(num)d possédés", block.owned) }}</b> {{ _("sur %(n)s connus", n=block.known) }}{% if block.missing %} · {{ ngettext("%(num)d manquant", "%(num)d manquants", block.missing) }}{% endif %}{% if block.unverified %} · {{ ngettext("%(num)d à vérifier", "%(num)d à vérifier", block.unverified) }}{% endif %}</p>
+      <p class="m0 small muted">{{ block.status_label }}</p>
+    </div>
+  </div>
+  {% if block.tiles | length > 1 %}
+  <ol class="bd-strip" aria-label="{{ _('Tomes de la série') }}">
+    {% for tile in block.tiles[:24] %}
+    {% set current = tile.label == notice.series.volume_text %}
+    <li class="bd-strip-i is-{{ tile.state }}{% if current %} is-current{% endif %}">{% if tile.href and not current %}<a href="{{ tile.href }}" title="{{ tile.title }}">{{ tile.label or "·" }}</a>{% else %}<span title="{{ tile.title }}"{% if current %} aria-current="true"{% endif %}>{{ tile.label or "·" }}</span>{% endif %}<span class="sr"> {{ tile.title }}</span></li>
+    {% endfor %}
+    {% if block.tiles | length > 24 %}<li class="bd-strip-more"><a href="{{ block.href }}">+{{ block.tiles | length - 24 }}</a></li>{% endif %}
+  </ol>
+  {% endif %}
+</section>
+{% endif %}
+{%- endmacro %}
+
+{# F4 : les derniers mouvements, tirés des journaux ; jamais l'emprunteur. #}
+{% macro movements_block(board) %}
+<section class="card bd-block" id="mouvements-livre" aria-labelledby="titre-mouvements">
+  <div class="card-h"><h2 id="titre-mouvements">{{ picto("historique", 20) }}<span>{{ _("Derniers mouvements") }}</span></h2></div>
+  <div class="card-b">
+    {% if board.movements %}
+    <ol class="bd-moves">
+      {% for move in board.movements %}
+      <li>{{ picto_chip(move.picto, 16) }}<span class="min0"><span class="bd-move-t">{{ move.label }}{% if move.who %} — {{ move.who }}{% endif %}</span><span class="bd-move-m">{{ move.at | datetime_short }}{% if board.copies_total > 1 and move.code %} · <span class="mono">{{ move.code }}</span>{% endif %}</span></span></li>
+      {% endfor %}
+    </ol>
+    {% else %}<p class="muted m0">{{ _("Aucun mouvement enregistré pour l’instant.") }}</p>{% endif %}
+    <a class="btn btn-g btn-sm bd-more-link" href="{{ base }}/historique">{{ icon("list", 16) }}<span>{{ _("Voir l’historique complet") }}</span></a>
+  </div>
+</section>
+{%- endmacro %}
+
+{# Pour le retrouver sur l'étagère : ses voisins de rangement (« Après « Le Voisin » »). #}
+{% macro _neighbours(copy) %}
+{% set place = places.get(copy.id) %}
+{% if place and (place.before or place.after) %}<span class="xc-near">{% if place.before %}{{ _("Après « %(title)s »", title=place.before.title) }}{% else %}{{ _("En début d’étagère") }}{% endif %}{% if place.after %}, {{ _("avant « %(title)s »", title=place.after.title) }}{% endif %}</span>{% endif %}
+{%- endmacro %}
+
+{# E1 : les actions d'un exemplaire. « Contrôler l'état » reste visible, jamais dans le menu. #}
+{% macro _copy_actions(card) %}
+{% set copy = card.copy %}
+{% set back = (base ~ "#ex-" ~ copy.id) | urlencode %}
+<div class="xc-acts">
+  {% if can("circulation.lend") and can("patrons.view") and copy.state.is_loanable_now and not notice.is_archived %}{{ link_button(_("Prêter"), "/comptoir?exemplaire=" ~ copy.id ~ "&livre=" ~ notice.id, "p", "out", "sm", aria_label=_("Prêter l’exemplaire") ~ " " ~ copy.barcode) }}
+  {% elif can("circulation.lend") and copy.state.is_out %}{{ link_button(_("Retour"), "/comptoir/livre/" ~ notice.id ~ "#retour-" ~ copy.id, "p", "ret", "sm", aria_label=_("Enregistrer le retour de") ~ " " ~ copy.barcode) }}{% endif %}
+  {% if can("holdings.edit") and not copy.is_gone %}<button type="button" class="btn btn-s btn-sm" data-open-dialog="modif-ex-{{ copy.id }}" aria-label="{{ _('Modifier l’exemplaire') }} {{ copy.barcode }}">{{ icon("edit", 16) }}<span>{{ _("Modifier") }}</span></button>{% endif %}
+  {% if can("condition.view") %}<a class="btn btn-s btn-sm" href="/exemplaires/{{ copy.id }}/etat?retour={{ back }}" aria-label="{{ _('Contrôler l’état de') }} {{ copy.barcode }}">{{ icon("eye", 16) }}<span>{{ _("Contrôler l’état") }}</span></a>{% endif %}
+  {% call dropdown(_("Autres actions pour") ~ " " ~ (copy.barcode or ""), "btn btn-g btn-sm btn-ico", icon("more", 16)) %}
+    {% if can("labels.print") and copy.barcode %}<a class="mi-i" href="/etiquettes/imprimer?exemplaire={{ copy.id }}&amp;origine=copy">{{ icon("print", 16) }}{{ _("Imprimer l’étiquette") }}</a>{% endif %}
+    {% if can("holdings.edit") and not copy.is_gone %}<a class="mi-i" href="/exemplaires/{{ copy.id }}/deplacer">{{ icon("shelf", 16) }}{{ _("Déplacer") }}</a>{% endif %}
+    <a class="mi-i" href="/exemplaires/{{ copy.id }}">{{ icon("open", 16) }}{{ _("Fiche de l’exemplaire") }}</a>
+    <a class="mi-i" href="/exemplaires/{{ copy.id }}#titre-histoire">{{ icon("clock", 16) }}{{ _("Historique") }}</a>
+    {% if can("holdings.edit") and copy.is_deletable %}<button type="button" class="mi-i" data-open-dialog="suppr-copie-{{ copy.id }}">{{ icon("trash", 16) }}{{ _("Supprimer") }}</button>{% endif %}
+  {% endcall %}
+</div>
+{%- endmacro %}
+
+{# E1 : la carte complète d'un exemplaire. #}
+{#- Lot L12-I : la carte compacte. Toujours visibles : code et code-barres réel, inventaire, cote, emplacement,
+    disponibilité, état physique, carnet, et les actions (Prêter ou Retour, Modifier, Contrôler l'état). Le reste
+    (voisins de rangement, édition, statut, note) se déplie. -#}
+{% macro copy_card(card, board, single=False) %}
+{% set copy = card.copy %}
+{% set place = places.get(copy.id) %}
+{% set more = (place and (place.before or place.after)) or notice.editions | length > 1 or (copy.status != "available" and copy.state.is_out) or copy.notes %}
+<article class="xc{% if single %} is-single{% endif %}{% if copy.state %} m-{{ copy.state.badge }}{% endif %}" id="ex-{{ copy.id }}" aria-labelledby="ex-t-{{ copy.id }}">
+  <div class="xc-h">
+    <h3 class="xc-t" id="ex-t-{{ copy.id }}">{{ picto(card.status_picto, 18) }}<a class="mono" href="/exemplaires/{{ copy.id }}">{{ copy.barcode or _("Sans code") }}</a></h3>
+    {{ copy_badge(copy.state, short=not copy.state.is_out) }}
+  </div>
+  <div class="xc-body">
+    {% if card.barcode %}<div class="xc-code" title="{{ _('Code-barres de l’exemplaire') }} {{ copy.barcode }}">{{ card.barcode }}</div>{% endif %}
+    <ul class="xc-l">
+      <li>{{ picto("etagere", 16) }}<span class="min0">{% if copy.location_path %}<a href="/emplacements/{{ copy.location_id }}?localiser={{ copy.id }}#dos-{{ copy.id }}">{{ copy.location_path }}</a>{% if copy.position %} · {{ _("position") }} {{ copy.position }}{% endif %}{% elif copy.is_gone %}—{% else %}<span class="none">{{ _("Non rangé") }}</span>{% endif %}</span></li>
+      <li>{{ picto("inventaire", 16) }}<span>{{ _("Inv.") }} <span class="mono">{{ copy.inventory_number }}</span> · {{ _("Cote") }} <span class="mono">{{ copy.call_number or "—" }}</span></span></li>
+      {% if not copy.state.is_loanable_now and not copy.state.is_out %}<li>{{ picto("historique", 16) }}<span>{{ copy.state.label }}</span></li>{% endif %}
+      {% if board.private %}
+      {% set hb = health_badges(card.health, card.carnet) | trim %}
+      {% if hb or (card.health and card.health.overall_label) %}<li>{{ picto("a-controler", 16) }}<span class="xc-st"><span class="sr">{{ _("État physique") }} :</span>{{ hb }}{% if card.health and card.health.overall_label %}<span class="muted">{{ card.health.overall_label }}</span>{% endif %}</span></li>{% endif %}
+      <li>{{ picto("carnet-etat", 16) }}<span>{{ _("Carnet") }} {% if card.carnet %}<b>{{ card.carnet.percent }} %</b> · {% if card.carnet.day %}<span class="sr">{{ _("Dernier contrôle") }} :</span>{{ _("contrôlé le %(jour)s", jour=card.carnet.day) }}{% else %}{{ _("jamais contrôlé") }}{% endif %}{% else %}—{% endif %}</span></li>
+      {% endif %}
+    </ul>
+  </div>
+  {% if more %}
+  <details class="xc-more"><summary class="linkish">{{ _("Plus d’informations") }}</summary>
+    <ul class="xc-l">
+      {% if place and (place.before or place.after) %}<li>{{ picto("rangement", 16) }}<span>{{ _neighbours(copy) }}</span></li>{% endif %}
+      {% if notice.editions | length > 1 %}<li>{{ picto("editeur", 16) }}<span>{{ card.edition_label }}</span></li>{% endif %}
+      {% if copy.status != "available" and copy.state.is_out %}<li>{{ picto("historique", 16) }}<span>{{ copy.status_label }}</span></li>{% endif %}
+      {% if copy.notes %}<li>{{ picto("resume", 16) }}<span>{{ copy.notes }}</span></li>{% endif %}
+    </ul>
+  </details>
+  {% endif %}
+  {{ _copy_actions(card) }}
+</article>
+{%- endmacro %}
+
+{# E2 : au-delà de trois exemplaires, un tableau paginé ; sur téléphone, il se lit en cartes. #}
+{% macro copies_table(board) %}
+<div class="tbl-wrap xc-tbl-wrap">
+  <table class="tbl xc-tbl">
+    <caption class="sr">{{ _("Exemplaires de ce livre") }}</caption>
+    <thead><tr><th scope="col">{{ _("Code") }}</th><th scope="col">{{ _("Cote") }}</th><th scope="col">{{ _("Emplacement") }}</th><th scope="col">{{ _("Disponibilité") }}</th>{% if board.private %}<th scope="col">{{ _("État et carnet") }}</th>{% endif %}<th scope="col"><span class="sr">{{ _("Actions") }}</span></th></tr></thead>
+    <tbody>
+      {% for card in board.copies %}{% set copy = card.copy %}
+      <tr id="ex-{{ copy.id }}">
+        <td data-label="{{ _('Code') }}"><a class="mono t nowrap" href="/exemplaires/{{ copy.id }}">{{ copy.barcode or _("Sans code") }}</a>{% if notice.editions | length > 1 %}<div class="muted small">{{ card.edition_label }}</div>{% endif %}</td>
+        <td data-label="{{ _('Cote') }}"><span class="mono nowrap">{{ copy.call_number or "—" }}</span></td>
+        <td data-label="{{ _('Emplacement') }}">{% if copy.location_path %}<a href="/emplacements/{{ copy.location_id }}?localiser={{ copy.id }}#dos-{{ copy.id }}">{{ copy.location_path }}</a>{% if copy.position %} · {{ _("position") }} {{ copy.position }}{% endif %}{{ _neighbours(copy) }}{% elif copy.is_gone %}—{% else %}<span class="muted">{{ _("Non rangé") }}</span>{% endif %}</td>
+        <td data-label="{{ _('Disponibilité') }}">{{ copy_badge(copy.state) }}{% if copy.status != "available" and copy.state.is_out %} {{ badge(copy.status_label, copy.status_badge, dot=False) }}{% endif %}</td>
+        {% if board.private %}<td data-label="{{ _('État et carnet') }}">{{ health_badges(card.health, card.carnet) }}{{ carnet_badge(card.carnet) }}</td>{% endif %}
+        <td class="ta-end">{{ _copy_actions(card) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{%- endmacro %}
+
+{# E3 : la modification rapide, en une fenêtre ; les autres champs ne bougent pas, la version protège. #}
+{% macro copy_edit_dialog(card) %}
+{% set copy = card.copy %}
+{% call modal("modif-ex-" ~ copy.id, _("Modifier l’exemplaire %(code)s", code=copy.barcode or "")) %}
+<form class="form" method="post" action="/exemplaires/{{ copy.id }}">
+  <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+  <input type="hidden" name="version" value="{{ copy.version }}">
+  <input type="hidden" name="partiel" value="1">
+  <input type="hidden" name="sur_place_affiche" value="1">
+  <input type="hidden" name="retour" value="{{ base }}#ex-{{ copy.id }}">
+  <div class="grid g2">
+    <div class="fld"><label for="me-cote-{{ copy.id }}">{{ _("Cote") }}</label><input class="in mono" id="me-cote-{{ copy.id }}" name="cote" value="{{ copy.call_number or '' }}"></div>
+    <div class="fld"><label for="me-inv-{{ copy.id }}">{{ _("Numéro d’inventaire") }}</label><input class="in mono" id="me-inv-{{ copy.id }}" name="inventaire" value="{{ copy.inventory_number }}"></div>
+  </div>
+  <div class="fld"><label for="me-notes-{{ copy.id }}">{{ _("Note") }}</label><textarea class="in" id="me-notes-{{ copy.id }}" name="notes" rows="2">{{ copy.notes or "" }}</textarea></div>
+  {{ checkbox("sur_place", _("Consultation sur place seulement"), "1", not copy.is_loanable, help=_("Exclu du prêt."), id="me-sp-" ~ copy.id) }}
+  <p class="muted small m0">{{ _("Le code-barres %(code)s reste l’identifiant de l’exemplaire. Pour le reste (acquisition, prix, provenance) :", code=copy.barcode or "") }} <a href="/exemplaires/{{ copy.id }}">{{ _("fiche de l’exemplaire") }}</a>.</p>
+  <div class="form-actions">
+    {{ button(_("Enregistrer"), "p", "check", type="submit") }}
+    <button type="button" class="btn btn-g" data-close-dialog>{{ _("Annuler") }}</button>
+  </div>
+</form>
+{% endcall %}
+{%- endmacro %}
+
+{# E4 : l'ajout rapide, sans changer de page : édition, nombre, emplacement ; le code-barres est attribué. #}
+{% macro quick_add_form(quick, locations) %}
+{% set values = quick.get("values", {}) %}
+{% set errors = quick.get("errors", {}) %}
+{% set editions = notice.editions | selectattr("status", "equalto", "active") | list %}
+<details class="bd-add" id="ajout-rapide"{% if errors or quick.get("message") or quick.get("open") %} open{% endif %}>
+  <summary class="btn btn-s btn-sm">{{ icon("plus", 16) }}<span>{{ _("Ajouter un exemplaire") }}</span></summary>
+  <form class="form bd-add-f" method="post" action="{{ base }}/exemplaires" hx-post="{{ base }}/exemplaires" hx-target="#exemplaires-livre" hx-select="#exemplaires-livre" hx-swap="outerHTML" hx-select-oob="#entete-dispo,#mouvements-livre">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <input type="hidden" name="retour" value="apercu">
+    {% if quick.get("message") %}<p class="err m0" role="alert">{{ icon("alert", 14) }}<span>{{ quick.message }}</span></p>{% endif %}
+    <div class="grid g3">
+      {% if editions | length > 1 %}
+      <div class="fld"><label for="qa-edition">{{ _("Édition") }}</label>
+        <select class="in" id="qa-edition" name="edition_id">{% for item in editions %}<option value="{{ item.id }}"{% if values.get("edition_id") == item.id | string or (not values and item.id == edition.id) %} selected{% endif %}>{{ item.publisher.label if item.publisher else _("Éditeur non renseigné") }}{% if item.year %}, {{ item.year }}{% endif %}{% if item.statement %}, {{ item.statement }}{% endif %}</option>{% endfor %}</select></div>
+      {% elif editions %}<input type="hidden" name="edition_id" value="{{ editions[0].id }}">{% endif %}
+      <div class="fld"><label for="qa-quantite">{{ _("Nombre") }}</label>
+        <input class="in" id="qa-quantite" name="quantite" value="{{ values.get('quantite', '1') }}" inputmode="numeric" maxlength="2"{% if errors.get("quantite") %} aria-invalid="true" aria-describedby="qa-quantite-err"{% endif %}>
+        {% if errors.get("quantite") %}<span class="err" id="qa-quantite-err">{{ icon("alert", 14) }}<span>{{ errors.get("quantite") }}</span></span>{% endif %}</div>
+      {% if locations %}
+      <div class="fld"><label for="qa-emplacement">{{ _("Emplacement") }}</label>
+        <select class="in" id="qa-emplacement" name="emplacement"><option value="">{{ _("Ne pas ranger maintenant") }}</option>{% for value, label in locations %}<option value="{{ value }}"{% if values.get("emplacement") == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      {% endif %}
+    </div>
+    <details class="bd-opt"><summary class="linkish small">{{ _("Champs facultatifs") }}</summary>
+      <div class="fld mt-s"><label for="qa-note">{{ _("Note") }}</label><input class="in" id="qa-note" name="note" value="{{ values.get('note', '') }}"></div>
+    </details>
+    <p class="muted small m0">{{ _("Chaque exemplaire reçoit son code-barres EX- et une cote, modifiables ensuite.") }}</p>
+    <div class="form-actions">{{ button(_("Ajouter"), "p", "plus", type="submit") }}</div>
+  </form>
+</details>
+{%- endmacro %}
+
+{# E1 à E4 : le bloc des exemplaires, remplacé tel quel après un ajout rapide (htmx). #}
+{% macro copies_block(board, quick, locations) %}
+<section class="card bd-block bd-copies" id="exemplaires-livre" aria-labelledby="titre-exemplaires-livre">
+  <div class="card-h">
+    <h2 id="titre-exemplaires-livre">{{ picto("exemplaire", 20) }}<span>{{ _("Exemplaires") }}</span> <span class="count">{{ board.copies_total }}</span></h2>
+    {% if board.copies_total > 3 %}<a class="btn btn-g btn-sm push-end" href="{{ base }}?onglet=exemplaires">{{ _("Gérer les exemplaires") }}</a>{% endif %}
+  </div>
+  <div class="card-b">
+    {% if quick.get("added") %}
+    <p class="callout m-ok m0" role="status" tabindex="-1" data-swap-focus>{{ icon("check", 18) }}<span>{{ ngettext("%(num)d exemplaire ajouté :", "%(num)d exemplaires ajoutés :", quick.added | length) }} <span class="mono">{{ quick.added | join(", ") }}</span>{% if quick.get("shelving_error") %}. {{ _("Ils n’ont pas été rangés : %(raison)s", raison=quick.shelving_error) }}{% endif %}</span></p>
+    {% endif %}
+    {% if not board.copies %}
+    <p class="muted m0">{{ _("Aucun exemplaire physique : ce livre n’a pas encore d’exemplaire.") }}</p>
+    {% elif board.layout == "table" %}
+    {{ copies_table(board) }}
+    {% if board.pages > 1 %}
+    <nav class="pager" aria-label="{{ _('Pages des exemplaires') }}">
+      {% if board.page > 1 %}<a class="btn btn-g btn-sm" href="{{ base }}?pex={{ board.page - 1 }}#exemplaires-livre" rel="prev">{{ _("Précédents") }}</a>{% endif %}
+      <span class="small muted">{{ _("Page %(i)s sur %(n)s", i=board.page, n=board.pages) }}</span>
+      {% if board.page < board.pages %}<a class="btn btn-g btn-sm" href="{{ base }}?pex={{ board.page + 1 }}#exemplaires-livre" rel="next">{{ _("Suivants") }}</a>{% endif %}
+    </nav>
+    {% endif %}
+    {% else %}
+    <div class="xc-grid is-{{ board.layout }}">{% for card in board.copies %}{{ copy_card(card, board, single=board.layout == "single") }}{% endfor %}</div>
+    {% endif %}
+    {% if can("holdings.edit") and not notice.is_archived %}{{ quick_add_form(quick, locations) }}{% endif %}
+  </div>
+  {% if can("holdings.edit") %}
+  {% for card in board.copies %}
+    {% if not card.copy.is_gone %}{{ copy_edit_dialog(card) }}{% endif %}
+    {% if card.copy.is_deletable %}
+    {% call modal("suppr-copie-" ~ card.copy.id, _("Supprimer cet exemplaire ?")) %}
+      <p><span class="mono">{{ card.copy.barcode }}</span>. {{ _("Réservé à un exemplaire créé par erreur. Ses codes ne seront jamais réattribués.") }}</p>
+      <form class="form-actions" method="post" action="/catalogue/exemplaires/{{ card.copy.id }}/supprimer"><input type="hidden" name="_csrf" value="{{ csrf_token }}">{{ button(_("Supprimer définitivement"), "d", "trash", type="submit") }}</form>
+    {% endcall %}
+    {% endif %}
+  {% endfor %}
+  {% endif %}
+</section>
+{%- endmacro %}

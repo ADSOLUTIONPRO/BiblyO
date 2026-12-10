@@ -201,7 +201,7 @@ def test_return_from_the_book_page_is_confirmed_first(page: Page, server: Server
     page.get_by_role("button", name="Confirmer le prêt du livre").click()
     expect(page.locator(".desk-done")).to_be_visible()
     page.goto(f"{server.base_url}/catalogue/notices/{work}")
-    page.get_by_role("link", name="Enregistrer le retour").click()
+    page.get_by_role("link", name="Enregistrer le retour", exact=True).click()  # celui de l'en-tête (lot L12-D)
     page.get_by_role("button", name="Enregistrer le retour").click()
     dialog = page.get_by_role("dialog")
     expect(dialog).to_be_visible()

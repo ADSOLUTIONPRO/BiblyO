@@ -329,6 +329,37 @@ def history(session: Session, copy_id: int) -> list[HistoryLine]:
     ]
 
 
+#: Les mouvements d'un exemplaire (lot L12-E) : rangements et changements de statut, sans les simples modifications.
+MOVEMENT_ACTIONS = tuple(action for action in HISTORY_ACTIONS if action != "copy.update")
+
+
+@dataclass(frozen=True)
+class CopyEvent:
+    copy_id: int
+    at: str
+    action: str
+    text: str
+
+
+def recent_events(session: Session, copy_ids: Sequence[int], limit: int) -> list[CopyEvent]:
+    """Les derniers mouvements de ces exemplaires, du plus récent au plus ancien, en une requête (lot L12-E)."""
+    ids = list(dict.fromkeys(copy_ids))
+    if not ids or limit <= 0:
+        return []
+    rows = session.execute(
+        select(AuditEntry.entity_id, AuditEntry.at, AuditEntry.action, AuditEntry.details)
+        .where(AuditEntry.entity_type == "copy", AuditEntry.entity_id.in_(ids))
+        .where(AuditEntry.action.in_(MOVEMENT_ACTIONS))
+        .order_by(AuditEntry.id.desc())
+        .limit(limit)
+    )
+    return [
+        CopyEvent(copy_id, at, action, _history_text(action, json.loads(details) if details else {}))
+        for copy_id, at, action, details in rows
+        if copy_id is not None
+    ]
+
+
 @dataclass(frozen=True)
 class CopySheet:
     copy: Copy

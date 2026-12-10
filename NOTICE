@@ -21,6 +21,11 @@ Composants tiers : les bibliothèques, polices, icônes, outils et données de t
 propriété de leurs auteurs et sont utilisés sous leurs propres licences, dont les textes sont joints. Ils ne sont pas
 couverts par la mention ci-dessus. Voir THIRD_PARTY_NOTICES.md et docs/PROVENANCE.md.
 
+Illustrations : les illustrations originales de biblyO (pictogrammes et illustrations SVG, illustrations peintes
+générées avec ChatGPT puis retenues par le titulaire) sont mises à disposition sous l'EUPL-1.2, dans la mesure où les
+droits nécessaires existent ; marques, logos, couvertures, portraits et médias tiers en sont exclus. Provenance et
+conditions : ASSETS-LICENSE.md.
+
 Distribution : le dépôt https://github.com/ADSOLUTIONPRO/BiblyO et l'image ghcr.io/adsolutionpro/biblyo sont publiés
 depuis le compte GitHub ADSOLUTIONPRO, compte de publication et de distribution d'AD SOLUTION PRO ; ce compte n'est pas
 titulaire des droits.

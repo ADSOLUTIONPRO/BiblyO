@@ -1,0 +1,63 @@
+{#- Lot L12-F : portrait d'une personne, logo d'un éditeur, illustration d'une série. Jamais inventé : un fichier choisi
+    par le Club, ou une image trouvée dans une source libre et validée par une personne ; sa nature (une photographie
+    n'est jamais un dessin), son origine, son crédit et sa licence sont toujours écrits à côté. Aucun style en ligne.
+    À importer « with context ». -#}
+{% from "components/buttons.html" import button, link_button %}
+{% from "components/icons.html" import icon %}
+{% from "components/forms.html" import checkbox %}
+
+{# L'image et sa légende : nature, crédit, licence, origine. #}
+{% macro figure(image, alt, kind) %}
+<figure class="im-fig is-{{ kind }}">
+  <img src="{{ image.thumbnail }}" alt="{{ alt }}" loading="lazy" decoding="async">
+  <figcaption class="im-cap">{{ image.caption }}{% if image.source_url %} · <a href="{{ image.source_url }}" rel="noopener noreferrer">{{ _("voir l’origine") }}</a>{% endif %}</figcaption>
+</figure>
+{%- endmacro %}
+
+{% macro _err(name, errors) %}{% if errors.get(name) %}<span class="err" id="im-{{ name }}-err">{{ icon("alert", 14) }}<span>{{ errors.get(name) }}</span></span>{% endif %}{% endmacro %}
+{% macro _invalid(name, errors) %}{% if errors.get(name) %} aria-invalid="true" aria-describedby="im-{{ name }}-err"{% endif %}{% endmacro %}
+
+{# Ajouter ou remplacer à partir d'un fichier : nature, origine, crédit, licence, adresse d'origine, confirmation. #}
+{% macro image_form(target, action, image, errors, values) %}
+{% set label, natures = images_targets[target] %}
+<details class="im-add"{% if errors %} open{% endif %}>
+  <summary class="btn btn-s">{{ icon("upload", 16) }}<span>{{ _("Remplacer par un fichier") if image else _("Ajouter un fichier") }}</span></summary>
+  <form class="form im-form" method="post" action="{{ action }}" enctype="multipart/form-data" novalidate>
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <p class="muted m0">{{ _("Choisissez un fichier dont vous connaissez l’origine. Une photographie reste une photographie, un dessin un dessin.") }}</p>
+    <div class="fld"><label for="im-fichier">{{ _("Fichier (JPEG, PNG ou WebP, 8 Mio au plus)") }}</label>
+      <input class="in" type="file" id="im-fichier" name="fichier" accept="image/jpeg,image/png,image/webp" data-max-bytes="{{ max_upload_bytes }}" data-too-big="{{ _('Cette image dépasse 8 Mio.') }}"{{ _invalid("fichier", errors) }}>
+      {{ _err("fichier", errors) }}</div>
+    {% if natures | length > 1 %}
+    <fieldset class="fs"><legend>{{ _("Ce que montre l’image") }}</legend>
+      {% for code in natures %}<label class="check" for="im-nature-{{ code }}"><input type="radio" id="im-nature-{{ code }}" name="nature" value="{{ code }}"{% if values.get("nature") == code %} checked{% endif %}><span>{{ images_natures[code] }}</span></label>{% endfor %}
+      {{ _err("nature", errors) }}</fieldset>
+    {% else %}<input type="hidden" name="nature" value="{{ natures[0] }}">{% endif %}
+    <fieldset class="fs"><legend>{{ _("Origine de l’image") }}</legend>
+      {% for code, text in images_rights.items() %}<label class="check" for="im-droits-{{ code }}"><input type="radio" id="im-droits-{{ code }}" name="droits" value="{{ code }}"{% if values.get("droits") == code %} checked{% endif %}><span>{{ text }}</span></label>{% endfor %}
+      {{ _err("droits", errors) }}</fieldset>
+    <div class="grid g2">
+      <div class="fld"><label for="im-credit">{{ _("Crédit : qui l’a réalisée ou autorisée") }}</label><input class="in" id="im-credit" name="credit" maxlength="200" value="{{ values.get('credit', '') }}"{{ _invalid("credit", errors) }}>{{ _err("credit", errors) }}</div>
+      <div class="fld"><label for="im-licence">{{ _("Licence, pour une licence libre") }}</label><input class="in" id="im-licence" name="licence" maxlength="200" placeholder="CC BY 4.0" value="{{ values.get('licence', '') }}"{{ _invalid("licence", errors) }}>{{ _err("licence", errors) }}</div>
+    </div>
+    <div class="fld"><label for="im-source">{{ _("Adresse d’origine (facultative)") }}</label><input class="in" id="im-source" name="source" inputmode="url" value="{{ values.get('source', '') }}"{{ _invalid("source", errors) }}>{{ _err("source", errors) }}</div>
+    {{ checkbox("confirmation", _("Je confirme l’origine de cette image et que le Club peut l’utiliser."), "1", values.get("confirmation") == "1", id="im-confirmation") }}
+    {{ _err("confirmation", errors) }}
+    <div class="form-actions">{{ button(_("Enregistrer l’image"), "p", "check", type="submit") }}</div>
+  </form>
+</details>
+{%- endmacro %}
+
+{# Les actions du bloc : chercher dans les sources libres (si la recherche est activée), un fichier, retirer. #}
+{% macro image_actions(target, base, image, errors, values) %}
+<div class="im-actions">
+  {% if image_search_enabled and can("enrichment.search") %}{{ link_button(_("Chercher dans les sources libres"), base ~ "/image/recherche", "s", "search") }}{% endif %}
+  {{ image_form(target, base ~ "/image", image, errors, values) }}
+  {% if image %}
+  <form class="inline" method="post" action="{{ base }}/image/retirer">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    {{ button(_("Retirer l’image"), "dg", "trash", type="submit") }}
+  </form>
+  {% endif %}
+</div>
+{%- endmacro %}

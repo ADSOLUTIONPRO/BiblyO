@@ -126,7 +126,7 @@
   {% endif %}
   {% if selectable %}{{ copies_bar(result.total, result.rows | length, query.query_string(page=1), here, rights) }}{% endif %}
 {% else %}
-<section class="card" aria-label="{{ _('Résultats') }}">{{ empty_state("copies", _("Aucun exemplaire"), _("Aucun exemplaire ne correspond à ces filtres.") if query.has_filters else _("Aucun exemplaire au fonds pour l’instant.")) }}</section>
+<section class="card" aria-label="{{ _('Résultats') }}">{{ empty_state("copies", _("Aucun exemplaire"), _("Aucun exemplaire ne correspond à ces filtres.") if query.has_filters else _("Aucun exemplaire au fonds pour l’instant."), painting=none if query.has_filters else pack.ambiance("livres-lanterne")) }}</section>
 {% endif %}
 </div>
 {% endblock %}

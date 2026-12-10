@@ -8,7 +8,7 @@
 {% block content %}
 {% set code = copy.barcode or copy.inventory_number %}
 {% call page_header(record.work_title, _("Exemplaire") ~ " " ~ code, "she", "book") %}
-  {% if retour %}{{ link_button(_("Retour à la liste"), retour, "g", "undo") }}{% endif %}
+  {% if retour %}{{ link_button(_("Retour à la fiche du livre") if retour.startswith("/catalogue/notices/") else _("Retour à la liste"), retour, "g", "undo") }}{% endif %}
   {{ link_button(_("Retour à la notice"), "/catalogue/notices/" ~ record.work_id ~ "?onglet=exemplaires", "g", "undo" if not retour else "book") }}
   {% if state and state.is_loanable_now and can("circulation.lend") and can("patrons.view") %}{{ link_button(_("Prêter cet exemplaire"), "/comptoir?exemplaire=" ~ copy.id ~ "&livre=" ~ record.work_id, "p", "out") }}{% endif %}
   {% if loan and can("circulation.lend") and can("patrons.view") %}{{ link_button(_("Enregistrer le retour"), "/comptoir/livre/" ~ record.work_id ~ "#retour-" ~ copy.id, "p", "ret") }}{% endif %}

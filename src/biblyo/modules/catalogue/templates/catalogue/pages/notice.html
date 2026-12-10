@@ -8,10 +8,14 @@
 {% from "components/availability.html" import copy_badge, work_summary %}
 {% from "catalogue/fragments/fields.html" import identity_fields, series_fields, content_fields, edition_fields, edition_profile_fields %}
 {% from "catalogue/fragments/metadata.html" import quality_panel, dates_section, identifiers_section with context %}
-{% from "catalogue/fragments/tomes.html" import volume_nav %}
+{% from "catalogue/fragments/tomes.html" import volume_nav, volume_nav_bottom %}
 {% from "components/forms.html" import select as select_field %}
+{% from "components/overlays.html" import dropdown %}
+{% from "components/illustrations.html" import avatar, picto, picto_chip, scene, painted %}
 {% set base = "/catalogue/notices/" ~ notice.id %}
 {% set direct_ok = can("catalogue.edit") and not notice.is_archived %}
+{#- Importé après `base` et `direct_ok` : ses blocs les lisent (lots L12-D et L12-E). -#}
+{% import "catalogue/fragments/dashboard.html" as dash with context %}
 {% macro section_card(key, title, editable=True, extra="") %}
 <section class="card" id="sec-{{ key }}" aria-labelledby="titre-{{ key }}">
   <div class="card-h">
@@ -113,7 +117,7 @@
 {% set trail = [(_("Catalogue"), "/catalogue")] %}
 {% if notice.series %}{% set trail = trail + [(notice.series.title, "/catalogue/series/" ~ notice.series.series_id)] %}{% endif %}
 {{ crumbs(trail + [(notice.title, "")]) }}
-{{ volume_nav(tomes) }}
+<div id="haut-fiche">{{ volume_nav(tomes) }}</div>
 {% if message %}{{ alert(message, "late") }}{% endif %}
 {% if notice.is_archived %}{{ alert(_("Cette notice est archivée : elle n’apparaît plus dans le catalogue par défaut."), "due") }}{% endif %}
 {% if notice.duplicates %}
@@ -122,49 +126,45 @@
 {% endif %}
 
 {% set known = [notice.subtitle, notice.contributors, notice.series, edition.publisher, edition.year, edition.isbn13] | select | list | length %}
-<section class="card notice-hero{% if known <= 2 %} is-sparse{% endif %}" aria-labelledby="titre-page">
-  {% if can("catalogue.edit") and not notice.is_archived %}
-  {% set cover_url = base ~ "/couverture?edition=" ~ edition.id %}
-  <div class="notice-zoom">
-    <a class="couv-link" href="{{ cover_url }}" aria-label="{{ _('Changer la couverture') if edition.cover else _('Ajouter une couverture') }}">
-      {{ cover(notice.title, notice.series.title if notice.series else "", notice.series.volume_text if notice.series else "", notice.authors_text, notice.color, edition.cover.path if edition.cover else "", kicker=notice.document_type.label) }}
-    </a>
-    <span class="row gap-s couv-acts">
-      <a href="{{ cover_url }}">{{ icon("upload", 14) }}{{ _("Changer la couverture") if edition.cover else _("Ajouter une couverture") }}</a>
-      {% if edition.cover %}<button type="button" class="linkish" data-open-dialog="zoom-couverture">{{ icon("zoom", 14) }}{{ _("Agrandir") }}</button>{% endif %}
-    </span>
+{#- Lot L12-D : l'en-tête compact du tableau de bord. La vraie couverture, ou son visuel de remplacement ; un décor
+    d'univers discret, purement décoratif, tiré de la classification réelle ; aucun portrait inventé. -#}
+<section class="card notice-hero{% if known <= 2 %} is-sparse{% endif %}{% if tomes %} has-tn{% endif %} bk-head" aria-labelledby="titre-page">
+  {#- Lot L12-J : le décor peint « Paysage et livres », le même pour tous les livres ; l'univers du livre est dans le
+      Résumé, jamais répété ici. Masqué quand la place manque. -#}
+  <div class="bk-amb is-painted">{{ painted(pack.ambiance("paysage-livres"), eager=True) }}</div>
+  {#- Lot L12-I : la couverture seule (cliquer la change ou l'agrandit) ; « Couverture » et « Agrandir » sont aussi
+      dans le menu « ⋯ ». Aucune ligne de liens sous l'image. -#}
+  {% set manages_cover = can("catalogue.edit") and not notice.is_archived %}
+  <div class="bk-cover{% if manages_cover %} notice-zoom{% endif %}">
+    {% if manages_cover %}
+    <a class="couv-link" href="{{ base }}/couverture?edition={{ edition.id }}" aria-label="{{ _('Changer la couverture') if edition.cover else _('Ajouter une couverture') }}">{{ cover(notice.title, notice.series.title if notice.series else "", notice.series.volume_text if notice.series else "", notice.authors_text, notice.color, edition.cover.path if edition.cover else "", kicker=notice.document_type.label) }}</a>
+    {% else %}
+    <button type="button" class="notice-zoom plain" data-open-dialog="zoom-couverture" aria-label="{{ _('Agrandir la couverture') }}">{{ cover(notice.title, notice.series.title if notice.series else "", notice.series.volume_text if notice.series else "", notice.authors_text, notice.color, edition.cover.path if edition.cover else "", kicker=notice.document_type.label) }}</button>
+    {% endif %}
+    {% if edition.cover %}<button type="button" class="icon-btn bk-zoom" data-open-dialog="zoom-couverture" aria-label="{{ _('Agrandir la couverture') }}" title="{{ _('Agrandir') }}">{{ icon("zoom", 16) }}</button>{% endif %}
   </div>
-  {% else %}
-  <button type="button" class="notice-zoom plain" data-open-dialog="zoom-couverture" aria-label="{{ _('Agrandir la couverture') }}">
-    {{ cover(notice.title, notice.series.title if notice.series else "", notice.series.volume_text if notice.series else "", notice.authors_text, notice.color, edition.cover.path if edition.cover else "", kicker=notice.document_type.label) }}
-    <span class="row nowrap gap-xs">{{ icon("zoom", 14) }}{{ _("Agrandir") }}</span>
-  </button>
-  {% endif %}
-  <div class="col min0">
-    <div class="row gap-xs">
-      {{ badge(notice.document_type.label, "cat", dot=False) }}
+  <div class="col min0 bk-main">
+    <div class="row gap-xs bk-chips">
+      <span class="bk-type">{{ picto(doc_picto, 18) }}<span>{{ notice.document_type.label }}</span></span>
       {% if notice.section %}{{ badge(notice.section.label, "neutral", dot=False) }}{% endif %}
-      {% for label in notice.categories if label != notice.document_type.label and (not notice.section or label != notice.section.label) %}{% if loop.index <= 3 %}{{ badge(label, "neutral", dot=False) }}{% endif %}{% endfor %}
     </div>
     <h1 id="titre-page" tabindex="-1">{{ notice.title }}</h1>
     {% if notice.subtitle %}<div class="muted hero-sub">{{ notice.subtitle }}</div>{% endif %}
-    {% if notice.contributors %}
-    <div class="hero-people">{% for person in notice.contributors %}<a class="b" href="/catalogue/contributeurs/{{ person.agent_id }}">{{ person.name }}</a> <span class="faint">{{ person.role_label | lower }}</span>{% if not loop.last %} · {% endif %}{% endfor %}</div>
-    {% endif %}
     {% if notice.series %}
-    <a class="btn btn-g btn-sm self-start hero-series" href="/catalogue/series/{{ notice.series.series_id }}">{{ icon("series", 15) }}<span>{{ notice.series.title }}{% if notice.series.volume_text %} · {{ _("numéro") if notice.profile == "periodical" else _("tome") }} {{ notice.series.volume_text }}{% endif %} — {{ _("voir le périodique") if notice.profile == "periodical" else _("voir la série") }}</span></a>
+    <div class="row gap-xs bk-pills">
+      <a class="bk-pill bk-series" href="/catalogue/series/{{ notice.series.series_id }}">{{ picto("serie", 16) }}<span>{{ notice.series.title }}</span><span class="sr"> — {{ _("voir le périodique") if notice.profile == "periodical" else _("voir la série") }}</span></a>
+      {% if notice.series.volume_text %}<span class="bk-pill">{{ _("Numéro") if notice.profile == "periodical" else _("Tome") }} {{ notice.series.volume_text }}</span>{% endif %}
+    </div>
+    {% endif %}
+    {% if notice.contributors %}
+    <ul class="bk-people hero-people" aria-label="{{ _('Auteurs et contributeurs') }}">
+      {% for person in notice.contributors %}
+      <li><a href="/catalogue/contributeurs/{{ person.agent_id }}">{{ avatar(person.name, person.agent_id, portraits.get(person.agent_id)) }}<span class="min0"><b>{{ person.name }}</b> <span class="faint">{{ person.role_label | lower }}</span></span></a></li>
+      {% endfor %}
+    </ul>
     {% endif %}
     {% set counts = notice.availability %}
-    <div class="hero-avail">{{ work_summary(counts) }}{% if counts.next_due and not counts.available and counts.out %}<span class="muted small">{{ _("Prochain retour prévu le") }} {{ counts.next_due[8:10] }}/{{ counts.next_due[5:7] }}/{{ counts.next_due[:4] }}</span>{% endif %}</div>
-    <div class="notice-facts">
-      {% if edition.publisher %}<span><span class="faint">{{ _("Éditeur") }}</span> <b>{{ edition.publisher.label }}</b></span>{% elif edition.printer %}<span><span class="faint">{{ _("Imprimeur") }}</span> <b>{{ edition.printer }}</b></span>{% endif %}
-      {% if edition.issue_number or edition.special_issue %}<span><span class="faint">{{ _("Numéro") }}</span> <b>{{ edition.issue_number or edition.special_issue }}</b></span>{% endif %}
-      {% if principal_dates.get(edition.id) %}<span><span class="faint">{{ _("Publication") }}</span> <b>{{ principal_dates[edition.id] }}</b></span>{% elif edition.year %}<span><span class="faint">{{ _("Année") }}</span> <b>{{ edition.year }}</b></span>{% endif %}
-      {% set main_panel = panels[edition.id] %}
-      {% for family in main_panel.families if family.is_expected and family.values %}<span><span class="faint">{{ family.label }}</span> <b class="mono">{{ family.values[0].value }}</b></span>{% endfor %}
-      <span><span class="faint">{{ _("Éditions") }}</span> <b>{{ notice.editions | length }}</b></span>
-      <span><span class="faint">{{ _("Exemplaires") }}</span> <b>{{ notice.copies | length }}</b></span>
-    </div>
+    <div class="hero-avail" id="entete-dispo">{{ work_summary(counts) }}{% if counts.next_due and not counts.available and counts.out %}<span class="muted small">{{ _("Prochain retour prévu le") }} {{ counts.next_due[8:10] }}/{{ counts.next_due[5:7] }}/{{ counts.next_due[:4] }}</span>{% endif %}{% if counts.total and counts.segments | length == 1 %}<span class="bk-count">{{ picto("exemplaire", 16) }}{{ ngettext("%(num)d exemplaire", "%(num)d exemplaires", notice.copies | length) }}</span>{% endif %}</div>
     {% set can_lend = can("circulation.lend") and can("patrons.view") %}
     <div class="row gap-s hero-acts">
       {% if can_lend and notice.copies and not notice.is_archived %}
@@ -175,17 +175,22 @@
       {% endif %}
       {% if can("circulation.lend") and notice.out_copies %}{{ link_button(_("Enregistrer le retour"), "/comptoir/livre/" ~ notice.id ~ "#retours", "s", "ret") }}{% endif %}
       {% if can("catalogue.edit") and not notice.is_archived %}{{ link_button(_("Modifier"), fiche_href, "s", "edit") }}{% endif %}
-      {% if can("holdings.edit") and not notice.is_archived %}{{ link_button(_("Exemplaire"), base ~ "?onglet=exemplaires#ajout-exemplaire", "s", "plus") }}{% endif %}
-      {% if can("holdings.edit") and notice.has_copies_in_stock %}{{ link_button(_("Déplacer"), ("/exemplaires/" ~ notice.copies[0].id ~ "/deplacer") if notice.copies | length == 1 else (base ~ "?onglet=exemplaires"), "s", "shelf") }}{% endif %}
-      {% if can("enrichment.search") and not notice.is_archived %}{{ link_button(_("Enrichir"), base ~ "/enrichir?edition=" ~ edition.id, "s", "enrich") }}{% endif %}
-      {% if can("catalogue.archive") %}
-        {% if notice.is_archived %}
-        <form method="post" action="{{ base }}/desarchiver"><input type="hidden" name="_csrf" value="{{ csrf_token }}">{{ button(_("Réactiver"), "s", "undo", type="submit") }}</form>
-        {% endif %}
-        <button type="button" class="btn btn-dg" data-open-dialog="retirer-notice">{{ icon("trash", 16) }}<span>{{ _("Retirer") }}</span></button>
+      {% if can("holdings.edit") and not notice.is_archived %}{{ link_button(_("Ajouter un exemplaire"), (base ~ "#ajout-rapide") if tab == "apercu" else (base ~ "?onglet=exemplaires#ajout-exemplaire"), "s", "plus", extra="hero-add" if tab == "apercu" else "") }}{% endif %}
+      {% if can("catalogue.archive") and notice.is_archived %}
+      <form method="post" action="{{ base }}/desarchiver"><input type="hidden" name="_csrf" value="{{ csrf_token }}">{{ button(_("Réactiver"), "s", "undo", type="submit") }}</form>
       {% endif %}
+      {% call dropdown(_("Autres actions sur ce livre"), "btn btn-s btn-ico", icon("more", 18)) %}
+        {% if can("holdings.edit") and notice.has_copies_in_stock %}<a class="mi-i" href="{{ ('/exemplaires/' ~ notice.copies[0].id ~ '/deplacer') if notice.copies | length == 1 else (base ~ '?onglet=exemplaires') }}">{{ icon("shelf", 16) }}{{ _("Déplacer") }}</a>{% endif %}
+        {% if can("enrichment.search") and not notice.is_archived %}<a class="mi-i" href="{{ base }}/enrichir?edition={{ edition.id }}">{{ icon("enrich", 16) }}{{ _("Enrichir") }}</a>{% endif %}
+        {% if can("catalogue.edit") and not notice.is_archived %}<a class="mi-i" href="{{ base }}/couverture?edition={{ edition.id }}">{{ icon("upload", 16) }}{{ _("Couverture") }}</a>{% endif %}
+        <button type="button" class="mi-i" data-open-dialog="zoom-couverture">{{ icon("zoom", 16) }}{{ _("Agrandir la couverture") }}</button>
+        <a class="mi-i" href="{{ base }}?onglet=prets">{{ icon("loans", 16) }}{{ _("Prêts de ce livre") }}</a>
+        {% if can("catalogue.archive") %}<hr><button type="button" class="mi-i is-danger" data-open-dialog="retirer-notice">{{ icon("trash", 16) }}{{ _("Retirer") }}</button>{% endif %}
+      {% endcall %}
     </div>
   </div>
+  {#- Lot L12-I : les parties de la fiche en pied d'en-tête, sans bloc intercalé avant le tableau de bord. -#}
+  <div class="bk-tabs">{{ tabs(tabs_links, _("Parties de la fiche"), "cat") }}</div>
 </section>
 
 {% call modal("zoom-couverture", _("Couverture : {title}").format(title=notice.title)) %}
@@ -210,55 +215,53 @@
 {% endcall %}
 {% endif %}
 
-{{ tabs(tabs_links, _("Parties de la fiche"), "cat") }}
 <div class="tab-body">
 {% if tab == "apercu" %}
-<div class="notice-split">
-  <div class="stack">
-    <section class="card" aria-labelledby="titre-resume">
-      <div class="card-h"><h2 id="titre-resume">{{ _("Résumé") }}</h2></div>
+{#- Lots L12-D, L12-E et L12-I : le tableau de bord du livre.
+    Lot L12-J : un seul ordre, le même pour la lecture, le clavier et tous les écrans : les exemplaires et leurs
+    actions d'abord, à côté des informations clés et de la complétude (avec « Chercher les informations
+    manquantes ») ; puis la classification et le résumé, à pleine largeur utile ; la série et l'historique à côté ;
+    la navigation entre les tomes en bas. Sur téléphone, tout se lit dans cet ordre, en une colonne. -#}
+<div class="bd-top{% if board.layout != 'single' %} is-wide{% endif %}">
+  <div class="bd-copies-cell">{{ dash.copies_block(board, quick_add, locations) }}</div>
+  <div class="bd-meta">
+    {{ dash.info_cards(board, direct_ok) }}
+    <section class="card bd-block bd-quality" id="bloc-qualite" aria-labelledby="titre-qualite">
+      <div class="card-h"><h2 id="titre-qualite">{{ picto("identifiants", 20) }}<span>{{ _("Complétude de la notice") }}</span></h2><span class="push-end bd-pct">{{ notice.completeness }} %</span></div>
       <div class="card-b">
-        {% if notice.summary %}<p class="prose">{{ notice.summary }}</p>{% else %}<p class="muted m0">{{ _("Pas de résumé.") }}</p>{% endif %}
-        {% if notice.categories or notice.genres or notice.keywords %}
-        <div class="row gap-xs mt-s">
-          {% for label in notice.categories %}<a class="chip" href="/catalogue?categorie={{ label | urlencode }}">{{ label }}</a>{% endfor %}
-          {% for label in notice.genres %}<a class="chip" href="/catalogue?genre={{ label | urlencode }}">{{ label }}</a>{% endfor %}
-          {% for label in notice.keywords %}<a class="badge" href="/catalogue?mot_cle={{ label | urlencode }}">#{{ label }}</a>{% endfor %}
-        </div>
-        {% endif %}
-      </div>
-    </section>
-    <section class="card" aria-labelledby="titre-trouver">
-      <div class="card-h"><h2 id="titre-trouver">{{ _("Où le trouver") }}</h2></div>
-      <div class="card-b col">
-        {% for item in notice.copies %}
-        <div class="where">
-          <div class="row gap-xs"><a class="mono" href="/exemplaires/{{ item.id }}">{{ item.barcode }}</a>{% if item.call_number %}<span class="mono faint small">{{ item.call_number }}</span>{% endif %}<span class="grow"></span>{{ copy_badge(item.state) }}</div>
-          {% if item.location_path %}
-          <div class="small"><a class="b" href="/emplacements/{{ item.location_id }}?localiser={{ item.id }}#dos-{{ item.id }}">{{ item.location_path }}</a>{% if item.position %} · {{ _("position") }} {{ item.position }}{% endif %}</div>
-          {% set place = places.get(item.id) %}
-          {% if place and (place.before or place.after) %}<div class="muted small">{% if place.before %}{{ _("Après « %(title)s »", title=place.before.title) }}{% else %}{{ _("En début d’étagère") }}{% endif %}{% if place.after %}, {{ _("avant « %(title)s »", title=place.after.title) }}{% endif %}</div>{% endif %}
-          {% elif not item.is_gone %}
-          <div class="muted small">{{ _("Non rangé") }}</div>
+        <progress class="tn-bar bd-meter" max="100" value="{{ notice.completeness }}" aria-hidden="true">{{ notice.completeness }} %</progress>
+        {#- Lot L12-I (proposition A) : la recherche d'enrichissement, là où le manque se voit ; mêmes sources, même
+            comparaison, même validation, même provenance que « Enrichir ». -#}
+        <div class="row gap-xs">
+          {% if can("enrichment.search") and not notice.is_archived and notice.completeness < 100 %}
+          <form method="post" action="{{ base }}/enrichir/assistant">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            <input type="hidden" name="edition" value="{{ edition.id }}">
+            {{ button(_("Chercher les informations manquantes"), "s", "enrich", type="submit") }}
+          </form>
           {% endif %}
+          {% if can("catalogue.edit") and not notice.is_archived and notice.completeness < 100 %}<a class="btn btn-g" href="{{ base }}/assistant" hx-get="{{ base }}/assistant" hx-target="#assistant-corps" hx-swap="innerHTML">{{ icon("steps", 16) }}<span>{{ _("Compléter avec l’assistant") }}</span></a>{% endif %}
         </div>
-        {% else %}
-        <p class="muted m0">{{ _("Aucun exemplaire physique : cette notice n’a pas encore d’exemplaire.") }}</p>
-        {% endfor %}
+        <details class="bd-fold mt-s">
+          <summary class="linkish">{{ _("Détail de la complétude et provenance") }}</summary>
+          {{ quality_panel(notice, base, False) }}
+          <p class="m0 mt-s"><span class="muted">{{ _("Provenance") }} :</span> <span class="badge">{{ origin_label }}</span></p>
+        </details>
       </div>
     </section>
   </div>
-  <section class="card" aria-labelledby="titre-qualite">
-    <div class="card-h"><h2 id="titre-qualite">{{ _("Qualité de la notice") }}</h2></div>
-    <div class="card-b">
-      {{ quality_panel(notice, base, can("catalogue.edit")) }}
-      <div class="mt-s">
-        <div class="eyebrow">{{ _("Provenance") }}</div>
-        <span class="badge">{{ origin_label }}</span>
-      </div>
-    </div>
-  </section>
 </div>
+<div class="bd-grid{% if not board.series %} no-series{% endif %}">
+  <div class="stack min0 bd-main">
+    {{ dash.classification_block(board, direct_ok) }}
+    {{ dash.summary_block(board, direct_ok) }}
+  </div>
+  <div class="stack min0 bd-side">
+    {% if board.series %}{{ dash.series_block(board.series) }}{% endif %}
+    {{ dash.movements_block(board) }}
+  </div>
+</div>
+{{ volume_nav_bottom(tomes) }}
 {% elif tab == "notice" %}
 <div class="stack">
   {% if editing == "identification" %}

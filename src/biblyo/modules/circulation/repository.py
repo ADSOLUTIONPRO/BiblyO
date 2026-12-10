@@ -307,6 +307,7 @@ class ListRow:
     work_id: int = 0
     version: int = 1
     copy_id: int = 0
+    loaned_at: str = ""  # lot L12-E : la date de sortie, pour les derniers mouvements d'un livre
 
     @property
     def active(self) -> bool:
@@ -414,6 +415,7 @@ def loan_list(
             work_id,
             loan.version,
             loan.copy_id,
+            loan.loaned_at,
         )
         for loan, title, barcode, work_id in found
     ]
@@ -922,11 +924,13 @@ class BookLoans:
 RECENT_ON_BOOK = 10
 
 
-def book_loans(session: Session, work_id: int, today: date, visibility: Visibility, detailed: bool) -> BookLoans:
+def book_loans(
+    session: Session, work_id: int, today: date, visibility: Visibility, detailed: bool, recent: int = RECENT_ON_BOOK
+) -> BookLoans:
     copies = select(Copy.id).join(Edition, Edition.id == Copy.edition_id).where(Edition.work_id == work_id)
     current = loan_list(session, "cours", today, visibility, page=1, size=100, copies=copies).rows
     if not detailed:
         current = [replace(row, borrower=None, responsible=None) for row in current]
         return BookLoans(work_id, tuple(current), (), 0, False)
-    finished = loan_list(session, "historique", today, visibility, page=1, size=RECENT_ON_BOOK, copies=copies)
+    finished = loan_list(session, "historique", today, visibility, page=1, size=recent, copies=copies)
     return BookLoans(work_id, tuple(current), tuple(finished.rows), finished.total, True)

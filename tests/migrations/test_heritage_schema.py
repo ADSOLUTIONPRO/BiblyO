@@ -30,7 +30,7 @@ UNTOUCHED = (
 )
 AUDIENCES = ["children", "children", "teen", None, "adult", "all"]
 #: Ce qu'ajoutent les révisions suivantes (0018 : suite à donner d'une anomalie) : absent d'une base en 0017.
-LATER = ("follow_up",)
+LATER = ("follow_up", "entity_images")
 
 
 def _differences(settings) -> list[str]:

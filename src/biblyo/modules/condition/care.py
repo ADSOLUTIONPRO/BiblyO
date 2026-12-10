@@ -151,6 +151,56 @@ def add_decision(
 
 
 @dataclass(frozen=True)
+class CareFact:
+    """Un fait daté du carnet, pour les derniers mouvements d'un livre (lot L12-E) : constat validé ou décision."""
+
+    copy_id: int
+    at: str
+    kind: str  # report, care
+    code: str  # type de constat ou décision d'entretien
+    text: str
+
+
+def recent_facts(session: Session, copy_ids: Sequence[int], limit: int) -> list[CareFact]:
+    """Constats validés (sans ceux qu'une correction remplace) et décisions d'entretien, les plus récents d'abord.
+
+    À ne montrer qu'avec le droit de voir le carnet d'état (`condition.view`) : l'appelant le vérifie."""
+    ids = list(dict.fromkeys(copy_ids))
+    if not ids or limit <= 0:
+        return []
+    reports = list(
+        session.scalars(
+            select(ConditionReport)
+            .where(ConditionReport.copy_id.in_(ids), ConditionReport.status == "validated")
+            .order_by(ConditionReport.id.desc())
+        )
+    )
+    replaced = {row.revises_id for row in reports if row.revises_id is not None}
+    facts = [_report_fact(row) for row in reports if row.id not in replaced][:limit]
+    decisions = session.scalars(
+        select(CareDecision).where(CareDecision.copy_id.in_(ids)).order_by(CareDecision.id.desc()).limit(limit)
+    )
+    facts += [
+        CareFact(row.copy_id, row.created_at, "care", row.action, str(_("Entretien — {decision}").format(
+            decision=str(ACTIONS.get(row.action, row.action)).lower())))
+        for row in decisions
+    ]  # fmt: skip
+    return sorted(facts, key=lambda fact: fact.at, reverse=True)[:limit]
+
+
+def _report_fact(row: ConditionReport) -> CareFact:
+    kind = catalog.REPORT_KINDS.get(row.kind, row.kind)
+    if row.unchanged:
+        text = _("{kind} : état vérifié, inchangé").format(kind=kind)
+    elif row.overall and row.overall != "not_assessed":
+        overall = str(catalog.OVERALL.get(row.overall, row.overall)).lower()
+        text = _("{kind} : état général {overall}").format(kind=kind, overall=overall)
+    else:
+        text = _("{kind} validé").format(kind=kind)
+    return CareFact(row.copy_id, row.validated_at or row.observed_at, "report", row.kind, str(text))
+
+
+@dataclass(frozen=True)
 class CareEntry:
     action: str
     label: str

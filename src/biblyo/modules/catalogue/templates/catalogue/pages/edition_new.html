@@ -16,6 +16,7 @@
   {% endcall %}
   <div class="form-actions">
     {{ button(_("Ajouter l’édition"), "p", "check", type="submit") }}
+    {% if can("holdings.edit") %}{{ button(_("Enregistrer et ajouter un exemplaire"), "s", "plus", type="submit", name="suite", value="exemplaire") }}{% endif %}
     {{ link_button(_("Annuler"), "/catalogue/notices/" ~ notice.id ~ "?onglet=editions", "g") }}
   </div>
 </form>

@@ -75,7 +75,7 @@ def test_upgrade_adds_two_tables_and_changes_nothing_else(at_0013):
     # informations communes des séries 0017)
     later = ("condition_", "copy_care_decisions", "bibliographic_dates", "edition_identifier", "catalogue_drafts",
              "'document_types'", "'editions'", "'works'", "series_tags", "catalogue_runs", "'series'",
-             "'work_tags'")  # fmt: skip
+             "'work_tags'", "entity_images")  # fmt: skip
     assert all(any(name in difference for name in later) for difference in schema_differences(at_0013))
     assert _counts(at_0013) == before_rows
     assert _all(at_0013, "SELECT * FROM copies") == copies

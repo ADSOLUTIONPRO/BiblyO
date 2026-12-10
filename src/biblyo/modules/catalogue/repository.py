@@ -572,6 +572,8 @@ class CardView:
     created_at: str
     call_number: str = ""
     place: str = ""
+    type_code: str = ""  # lot L12-G : le pictogramme du type de document
+    class_label: str = ""  # lot L12-G : première catégorie (sinon premier genre), pour sa classe illustrée
     availability: WorkCounts | None = None  # compteurs de circulation, sans emprunteur (holdings/availability.py)
     active_copies: int = 0  # exemplaires physiques présents au fonds : ni retirés ni perdus (L10-E)
     health: Any = None  # condition.care.HealthSummary : état physique de ces exemplaires
@@ -602,11 +604,20 @@ def load_cards(session: Session, work_ids: Sequence[int], *, private: bool = Fal
         return []
     ids = list(work_ids)
     works = session.execute(
-        select(Work, DocumentType.label, Section.label)
+        select(Work, DocumentType.label, Section.label, DocumentType.code)
         .join(DocumentType, DocumentType.id == Work.document_type_id)
         .outerjoin(Section, Section.id == Work.section_id)
         .where(Work.id.in_(ids))
     ).all()
+    # Lot L12-G : la classe illustrée d'une carte, d'après sa première catégorie (sinon son premier genre)
+    classes: dict[int, str] = {}
+    for work_id, _kind, label in session.execute(
+        select(WorkTag.work_id, Tag.kind, Tag.label)
+        .join(Tag, Tag.id == WorkTag.tag_id)
+        .where(WorkTag.work_id.in_(ids), Tag.kind.in_(("category", "genre")))
+        .order_by(WorkTag.work_id, Tag.kind, Tag.label_norm)
+    ):
+        classes.setdefault(work_id, label)
     primary = session.execute(
         select(Edition.work_id, Edition.id, Edition.publication_year, Publisher.name, MediaFile.sha256)
         .outerjoin(Publisher, Publisher.id == Edition.publisher_id)
@@ -683,7 +694,7 @@ def load_cards(session: Session, work_ids: Sequence[int], *, private: bool = Fal
 
         carnets = carnet_rules.carnets(session, [copy_id for items in active.values() for copy_id in items])
     cards: dict[int, CardView] = {}
-    for work, type_label, section_label in works:
+    for work, type_label, section_label, type_code in works:
         link = series.get(work.id)
         edition = by_primary.get(work.id)
         cards[work.id] = CardView(
@@ -691,6 +702,8 @@ def load_cards(session: Session, work_ids: Sequence[int], *, private: bool = Fal
             title=work.title,
             status=work.status,
             type_label=type_label,
+            type_code=type_code,
+            class_label=classes.get(work.id, ""),
             section_label=section_label or "",
             series_id=link[1] if link else None,
             series_title=link[2] if link else "",

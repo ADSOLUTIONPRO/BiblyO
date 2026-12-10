@@ -3,6 +3,7 @@
 {% from "components/navigation.html" import nav_entry %}
 {% from "components/feedback.html" import toast %}
 {% from "components/overlays.html" import modal, sheet %}
+{% from "components/illustrations.html" import painted %}
 {% macro sheet_link(label, path, icon_name, color, planned, soon_label) %}
 <a class="sheet-it m-{{ color }}" href="{{ path }}"><span class="icw">{{ icon(icon_name, 18) }}</span><span class="grow">{{ label }}</span>{% if planned %}<span class="soon-tag">{{ soon_label }}</span>{% endif %}</a>
 {%- endmacro %}
@@ -23,6 +24,9 @@
         {% for item in group.items %}{{ nav_entry(item, nav.soon_label) }}{% endfor %}
       </div>
       {% endfor %}
+      {#- Lot L12-I : le coin lecture, décoratif, sous les entrées ; masqué quand la hauteur manque.
+          Lot L12-J : l'illustration peinte du pack, à la largeur du menu, sans l'élargir. -#}
+      <div class="side-art is-painted">{{ painted(pack.ambiance("coin-lecture")) }}</div>
     </div>
     <div class="side-foot">
       {% for item in nav.foot %}{{ nav_entry(item, nav.soon_label) }}{% endfor %}

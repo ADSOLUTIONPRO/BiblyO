@@ -1,4 +1,5 @@
 {% from "components/icons.html" import icon %}
+{% from "components/illustrations.html" import picto %}
 {#- Navigation de tome en tome (complément L11-N1, N3, N6). Les flèches précédent/suivant, une miniature et le titre
     en aperçu ; au centre, la série (ou le parcours) et la progression. Un numéro porté par plusieurs notices : un choix
     explicite, jamais un passage silencieux de l'une à l'autre. Les tomes manquants et à vérifier restent dits. -#}
@@ -82,5 +83,34 @@
   <p class="faint small m0">{{ _("Vert : fiche complète. Orange : à compléter. Pointillés : tome manquant ou numéro à vérifier, sans notice.") }}</p>
   {% endif %}
 </section>
+{% endif %}
+{%- endmacro %}
+
+
+{#- Lot L12-I : la seconde navigation, en bas de la fiche, dans l'esprit de la maquette : les mêmes données et les mêmes
+    règles que la barre du haut (aucun numéro ni total inventé). Plusieurs notices pour un numéro : la barre du haut
+    propose le choix. Pas de raccourci clavier ici : il appartient à la barre du haut. -#}
+{% macro _bottom_side(links, direction, tomes) %}
+{% if links and links | length == 1 %}{% set link = links[0] %}
+<a class="tnb-link tnb-{{ direction }}" href="{{ link.href }}">
+  {% if direction == "prev" %}<span class="tnb-arrow" aria-hidden="true">{{ icon("chev", 20) }}</span>{% endif %}
+  {% if link.thumbnail %}<img class="tnb-cv" src="{{ link.thumbnail }}" alt="" width="44" height="66" decoding="async">{% else %}<span class="tnb-cv tn-ph" aria-hidden="true"></span>{% endif %}
+  <span class="tnb-txt"><span class="tnb-k">{{ _("Tome précédent") if direction == "prev" else _("Tome suivant") }}</span><span class="tnb-l">{{ link.label or link.title }}</span><span class="tnb-t">{{ link.caption }}</span></span>
+  {% if direction == "next" %}<span class="tnb-arrow" aria-hidden="true">{{ icon("chev", 20) }}</span>{% endif %}
+</a>
+{% elif links %}
+<a class="tnb-link tnb-{{ direction }}" href="#haut-fiche"><span class="tnb-txt"><span class="tnb-k">{{ _("Tome précédent") if direction == "prev" else _("Tome suivant") }}</span><span class="tnb-l">{{ ngettext("%(num)d notice : choisir en haut", "%(num)d notices : choisir en haut", links | length) }}</span></span></a>
+{% else %}
+<span class="tnb-link tnb-{{ direction }} is-off" aria-disabled="true"><span class="tnb-txt"><span class="tnb-k">{{ _("Tome précédent") if direction == "prev" else _("Tome suivant") }}</span><span class="tnb-l">{{ (_("Début de la série") if direction == "prev" else _("Fin de la série")) if tomes.kind == "serie" else (_("Début du parcours") if direction == "prev" else _("Fin du parcours")) }}</span></span></span>
+{% endif %}
+{%- endmacro %}
+
+{% macro volume_nav_bottom(tomes) %}
+{% if tomes and tomes.mode != "completer" %}
+<nav class="tnb" aria-label="{{ _('Navigation entre les tomes, en bas de la fiche') }}">
+  {{ _bottom_side(tomes.previous, "prev", tomes) }}
+  <a class="tnb-mid" href="{{ tomes.home_href }}">{{ picto("serie", 28) }}<span class="tnb-series">{{ tomes.title }}</span><span class="tnb-pos">{{ tomes.current_label }} · {{ tomes.position_text }}</span></a>
+  {{ _bottom_side(tomes.next, "next", tomes) }}
+</nav>
 {% endif %}
 {%- endmacro %}

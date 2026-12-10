@@ -55,7 +55,7 @@
   {% elif query %}
   <section class="card" aria-label="{{ _('Résultats') }}">{{ empty_state("search", _("Aucun résultat"), _("Aucun foyer ni aucune structure ne correspond à cette recherche.")) }}</section>
   {% else %}
-  <section class="card" aria-label="{{ _('Foyers et structures') }}">{{ empty_state("users", _("Aucun foyer"), _("Une famille ou une structure apparaît ici dès qu’elle est créée.")) }}</section>
+  <section class="card" aria-label="{{ _('Foyers et structures') }}">{{ empty_state("users", _("Aucun foyer"), _("Une famille ou une structure apparaît ici dès qu’elle est créée."), painting=pack.character("personnage-06")) }}</section>
   {% endif %}
 {% else %}
   <div class="row between gap-s mb-s"><p class="muted small m0" aria-live="polite">{{ result.total | number }} {{ _("lecteur") if result.total == 1 else _("lecteurs") }}{% if result.elsewhere %} · <button class="linkish" type="submit" name="vue" value="archives">{{ result.elsewhere | number }} {{ _("fiche archivée correspond aussi") if result.elsewhere == 1 else _("fiches archivées correspondent aussi") }}</button>{% endif %}</p>{{ size_select(size, sizes) }}</div>
@@ -82,7 +82,7 @@
   {% elif query %}
   <section class="card" aria-label="{{ _('Résultats') }}">{{ empty_state("search", _("Aucun résultat"), _("Aucun lecteur ne correspond à cette recherche dans cette vue.")) }}</section>
   {% elif view == "tous" %}
-  <section class="card" aria-label="{{ _('Lecteurs') }}">{{ empty_state("users", _("Aucun lecteur"), _("Inscrivez un premier lecteur pour commencer.")) }}</section>
+  <section class="card" aria-label="{{ _('Lecteurs') }}">{{ empty_state("users", _("Aucun lecteur"), _("Inscrivez un premier lecteur pour commencer."), painting=pack.character("personnage-09")) }}</section>
   {% else %}
   <section class="card" aria-label="{{ _('Lecteurs') }}">{{ empty_state("check", _("Rien dans cette vue"), _("Aucune fiche ne correspond à ce filtre.")) }}</section>
   {% endif %}

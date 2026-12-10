@@ -151,7 +151,7 @@ def test_the_notice_says_how_many_copies_are_available_out_and_late(client_as, s
 
 def test_the_overview_no_longer_says_in_place_for_a_copy_that_is_out(client_as, shelf):
     html = client_as("volunteer").get(f"/catalogue/notices/{shelf['out']}").text
-    where = html[html.index('id="titre-trouver"') :]
+    where = html[html.index('id="titre-exemplaires-livre"') :]  # lot L12-E : le bloc des exemplaires de l'aperçu
     assert "Emprunté · retour le" in where and "En place" not in where[: where.index("</section>")]
 
 

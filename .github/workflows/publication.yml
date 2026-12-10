@@ -160,7 +160,7 @@ jobs:
             echo "- Douchette et étiquettes : DOUCHETTE-ET-ETIQUETTES.md (mise en service, feuille test, calibration)"
             echo "- Recette : RECETTE-$VERSION.md (tests, parcours navigateur, mise à jour éprouvée) ; journal de la recette"
             echo "  de cette image : recette.txt ; vulnérabilités : trivy.txt"
-            echo "- Licence et provenance : LICENSE (EUPL-1.2), NOTICE, THIRD_PARTY_NOTICES.md"
+            echo "- Licence et provenance : LICENSE (EUPL-1.2), NOTICE, THIRD_PARTY_NOTICES.md ; illustrations : ASSETS-LICENSE.md"
             echo "- Composants : composants-image.txt (paquets Debian), composants-python.txt ; sources correspondantes des"
             echo "  paquets Debian : sources-debian-$VERSION.tar (ci-dessous) et \`$IMAGE:$VERSION-sources\`"
           } >> notes.md
@@ -170,4 +170,4 @@ jobs:
             compose.yaml "env.example#.env.example" trivy.txt composants-image.txt composants-python.txt "sources-debian-$VERSION.tar" \
             recette.txt INSTALLATION-SYNOLOGY.md docs/MISE-A-JOUR.md docs/SAUVEGARDE-RESTAURATION.md CHANGELOG.md \
             docs/DOUCHETTE-ET-ETIQUETTES.md \
-            NOTICE THIRD_PARTY_NOTICES.md LICENSE "docs/rapports/RECETTE-$VERSION.md"
+            NOTICE THIRD_PARTY_NOTICES.md ASSETS-LICENSE.md LICENSE "docs/rapports/RECETTE-$VERSION.md"

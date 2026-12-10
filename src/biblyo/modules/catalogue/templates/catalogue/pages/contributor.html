@@ -2,10 +2,22 @@
 {% from "components/layout.html" import page_header %}
 {% from "components/feedback.html" import empty_state, alert %}
 {% from "components/catalogue.html" import book_card, crumbs %}
+{% from "components/illustrations.html" import avatar %}
+{% import "catalogue/fragments/images.html" as pictures with context %}
 {% block title %}{{ agent.display_name }} — biblyO{% endblock %}
 {% block content %}
 {{ crumbs([(_("Contributeurs"), "/catalogue/contributeurs"), (agent.display_name, "")]) }}
 {{ page_header(agent.display_name, agent.dates or "", "ser", "users") }}
+{#- Lot L12-F : le portrait, choisi par le Club avec sa provenance ; sinon les initiales, jamais un visage inventé. -#}
+<section class="card im-head mb-s" id="image" aria-labelledby="titre-portrait">
+  <div class="im-visual">{% if image %}{{ pictures.figure(image, _("Portrait de %(nom)s", nom=agent.display_name), "portrait") }}{% else %}{{ avatar(agent.display_name, agent.id, large=True) }}{% endif %}</div>
+  <div class="col min0 im-body">
+    <h2 id="titre-portrait">{{ _("Portrait") }}</h2>
+    {% if not image %}<p class="muted m0">{{ _("Aucun portrait : biblyO affiche les initiales. Un portrait n’est jamais inventé ni cherché sans vous.") }}</p>{% endif %}
+    <p class="muted small m0">{{ _("Il paraît sur toutes les fiches où cette personne figure.") }}</p>
+    {% if can("catalogue.edit") %}{{ pictures.image_actions("agent", "/catalogue/contributeurs/" ~ agent.id, image, image_errors, image_values) }}{% endif %}
+  </div>
+</section>
 {% if homonyms %}
 <div class="callout m-due mb-s" role="status">
   <div><b>{{ _("Homonymes : ce n’est pas la même personne.") }}</b> {{ _("D’autres fiches portent ce nom :") }}

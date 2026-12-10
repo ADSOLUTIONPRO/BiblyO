@@ -3,6 +3,7 @@
 {% from "components/buttons.html" import link_button %}
 {% from "components/feedback.html" import empty_state, soon_tag, alert %}
 {% from "components/icons.html" import icon %}
+{% from "components/illustrations.html" import scene, painted %}
 {% from "components/catalogue.html" import book_card, mini, filter_select %}
 {% from "components/availability.html" import work_summary %}
 {% from "catalogue/fragments/metadata.html" import copy_pictos %}
@@ -90,6 +91,23 @@
   {% endif %}
 </div>
 
+{#- Lot L12-I : la catégorie ou le genre qui filtre la liste, avec son badge illustré (le même que sur la fiche). -#}
+{% set cls = namespace(items=[]) %}
+{% for key, kind, opts in (("cat", _("Catégorie"), options.categories), ("genre", _("Genre"), options.genres)) %}
+  {% set label = dict(opts).get(criteria[key]) if criteria[key] else none %}
+  {% if label %}{% set found = illus.classify(label) %}{% set cls.items = cls.items + [(("badge-" ~ found.key) if found else "badge-autre", label, kind, criteria.without(key))] %}{% endif %}
+{% endfor %}
+{% if cls.items %}
+<div class="cat-cls" role="group" aria-label="{{ _('Classement filtré') }}">
+  {% for name, label, kind, href in cls.items %}
+  {#- Lot L12-J : le badge peint (texte identique ou équivalent validé ; le vrai libellé reste lu, et écrit s'il diffère),
+      sinon le dessin SVG. -#}
+  {% set art = pack.badge(label) %}
+  <div class="cat-cl{% if art %} is-painted{% endif %}"><span class="cat-cl-ill">{% if art %}{{ painted(art, eager=True) }}{% else %}{{ scene(name, 96, 96) }}{% endif %}</span><span class="cat-cl-t"><span class="muted small">{{ kind }}</span><b{% if pack.says(art, label) %} class="sr"{% endif %}>{{ label }}</b><a class="small" href="{{ href }}">{{ icon("x", 13) }}{{ _("Retirer ce filtre") }}</a></span></div>
+  {% endfor %}
+</div>
+{% endif %}
+
 <div class="row between gap-s mb-s">
   <span class="muted small" aria-live="polite">{{ result.total | number }} {{ _("notice") if result.total == 1 else _("notices") }} · {{ result.copies | number }} {{ _("exemplaire") if result.copies == 1 else _("exemplaires") }}</span>
   <span class="row gap-xs">
@@ -162,9 +180,9 @@
   {% endif %}
   {% if selectable %}{{ works_bar(result.total, result.cards | length, criteria.query_string(page=1), criteria.url(page=result.page)) }}{% endif %}
 {% elif criteria.has_filters %}
-<section class="card" aria-label="{{ _('Résultats') }}">{{ empty_state("search", _("Aucun résultat"), _("Aucune notice ne correspond à ces critères. Élargissez la recherche.")) }}</section>
+<section class="card" aria-label="{{ _('Résultats') }}">{{ empty_state("search", _("Aucun résultat"), _("Aucune notice ne correspond à ces critères. Élargissez la recherche."), painting=pack.ambiance("loupe-livre")) }}</section>
 {% else %}
-<section class="card" aria-label="{{ _('Catalogue') }}">{{ empty_state("book", _("Le catalogue est vide"), _("Ajoutez un premier livre pour commencer.")) }}</section>
+<section class="card" aria-label="{{ _('Catalogue') }}">{{ empty_state("book", _("Le catalogue est vide"), _("Ajoutez un premier livre pour commencer."), painting=pack.ambiance("etagere")) }}</section>
 {% endif %}
 </div>
 {% endblock %}
